@@ -32,6 +32,7 @@ test('a student measures the LED circuit a row at a time, and keeps the table', 
 
   // Running, every column has its value: the LED's current in milliamperes.
   await page.getByTestId('run').click();
+  // The hint stays until the circuit's first values have arrived.
   await expect(page.getByTestId('observe-off')).toHaveCount(0);
   await page.getByTestId('observe-take').click();
   await expect(rows).toHaveCount(2);

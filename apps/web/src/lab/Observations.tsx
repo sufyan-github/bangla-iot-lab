@@ -73,8 +73,9 @@ export function useAutoReadingsTimer(): void {
   useEffect(() => {
     if (every === null) return;
     const tick = () => {
-      const { running, paused, observations } = useLab.getState();
-      if (!running || paused) return;
+      const { running, paused, result, observations } = useLab.getState();
+      // Switched on, the circuit has no values until its first measurement arrives.
+      if (!running || paused || !result) return;
       if (observations.rows.length >= MAX_OBSERVATION_ROWS) {
         useAutoReadings.setState({ every: null });
         return;
@@ -113,7 +114,8 @@ function useHeading() {
 export function ObservationsPanel() {
   const table = useLab((s) => s.observations);
   const circuit = useLab((s) => s.circuit);
-  const running = useLab((s) => s.running);
+  /** The circuit has been measured: it is running, and its first values have arrived. */
+  const measured = useLab((s) => s.result !== null);
   const name = useLab((s) => s.name);
   const every = useAutoReadings((s) => s.every);
   const { t, number, locale } = useT();
@@ -312,7 +314,7 @@ export function ObservationsPanel() {
       {table.columns.length === 0 && (
         <p className="mt-2 text-sm text-ink-soft">{t('observe.noColumns')}</p>
       )}
-      {!running && table.columns.some(isReadingColumn) && (
+      {!measured && table.columns.some(isReadingColumn) && (
         <p className="mt-2 text-sm text-ink-soft" data-testid="observe-off">
           {t('observe.offHint')}
         </p>
