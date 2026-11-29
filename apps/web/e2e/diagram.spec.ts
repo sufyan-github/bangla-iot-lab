@@ -147,3 +147,49 @@ test('the notebook view: black on white, named and dated, with its parts, printe
   await page.getByTestId('view-diagram').click();
   await expect(page.getByTestId('diagram')).toHaveAttribute('data-notebook', 'true');
 });
+
+test('measured values on the diagram: each part’s voltage and current under its name', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByTestId('open-example').click();
+  await page.getByTestId('view-diagram').click();
+  const diagram = page.getByTestId('diagram');
+
+  // Stopped, there is nothing to show yet, and the switch says so.
+  await page.getByTestId('diagram-values').click();
+  await expect(page.getByTestId('diagram-values')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('diagram-values-off')).toBeVisible();
+  await expect(diagram.locator('[data-reading]')).toHaveCount(0);
+
+  // Running, each part has its values: the LED's current in milliamperes.
+  await page.getByTestId('run').click();
+  await expect(page.getByTestId('diagram-values-off')).toHaveCount(0);
+  await expect(diagram.locator('[data-reading]')).toHaveCount(3);
+  await expect(diagram.locator('[data-reading="LED1"]')).toHaveText(/^[০-৯.]+ V, [০-৯.]+ mA$/);
+  await expect(diagram.locator('[data-reading="R1"]')).toHaveText(/^[০-৯.]+ V, [০-৯.]+ mA$/);
+  // Each is the line under its part's name.
+  const under = await diagram.locator('[data-symbol="R1"]').evaluate((symbol) => {
+    const texts = [...symbol.querySelectorAll('text')];
+    const name = texts.find((t) => t.textContent?.startsWith('R1'))!;
+    const values = symbol.querySelector('[data-reading]')!;
+    return Number(values.getAttribute('y')) - Number(name.getAttribute('y'));
+  });
+  expect(under).toBe(13);
+
+  // In the notebook view and its files too.
+  await page.getByTestId('diagram-notebook').click();
+  await expect(diagram.locator('[data-reading="LED1"]')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByTestId('diagram-svg').click();
+  const svg = readFileSync((await (await download).path())!, 'utf8');
+  expect(svg).toMatch(/data-reading="LED1"[^>]*>[০-৯.]+ V, [০-৯.]+ mA</);
+
+  // Switched off, they go; the choice is remembered.
+  await page.getByTestId('diagram-values').click();
+  await expect(diagram.locator('[data-reading]')).toHaveCount(0);
+  await page.getByTestId('diagram-values').click();
+  await page.reload();
+  await page.getByTestId('view-diagram').click();
+  await expect(page.getByTestId('diagram-values')).toHaveAttribute('aria-pressed', 'true');
+});

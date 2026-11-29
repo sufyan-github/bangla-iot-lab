@@ -2713,3 +2713,18 @@ Nothing leaves the device.
 The diagram itself is unchanged here: where the layout writes a net's name
 (as "BAT1−") instead of drawing the wire, it still does. Drawing more of
 those as wires is a later step.
+
+## D-122 — Measured values on the diagram
+
+Chosen by the owner on 29 November 2026. A "measured values" switch above
+the diagram writes, while the circuit runs, each part's voltage and current
+on the line under its name ("R1 330 Ω", then "7.18 V, 21.8 mA"). Under the
+part's own name, always: where two parts' names meet between rows, a line
+of values can then belong to only one of them, so a name above its symbol
+moves up a line to make room. The values have an edge of paper round their
+letters, so a wire behind them does not hide them; below a millivolt a
+voltage is shown as 0 V, as leakage in the model is not something a meter
+would show. The drawing leaves room for them on every side. Boards and
+modules drawn as boxes have none. In the notebook view (D-121) they are
+black, and are printed and saved with the drawing. Stopped, the switch says
+to run the circuit. The choice is remembered on the device.

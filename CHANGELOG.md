@@ -69,6 +69,10 @@ make no promise of compatibility, except that saved circuits are always migrated
 
 ### Added
 
+- **Measured values on the diagram**: a "Measured values" switch above the
+  diagram writes each part's voltage and current under its name while the
+  circuit runs, on screen, in the notebook view and in what is printed or
+  saved.
 - **The diagram for a notebook**: a "Notebook view" switch above the circuit
   diagram draws it black on white, with the circuit's name, the date and a
   list of its parts and their values. Print it, or save it as a picture

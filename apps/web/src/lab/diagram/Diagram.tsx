@@ -12,6 +12,8 @@ const INK = 'var(--color-ink)';
 const SELECTION = '#e8a21a';
 /** Where the notebook view is remembered on the device. */
 const NOTEBOOK_KEY = 'banglalab.diagramNotebook';
+/** Where showing the measured values is remembered (D-122). */
+const VALUES_KEY = 'banglalab.diagramValues';
 /** The notebook view's heading (the circuit's name and the date) and the gap before its parts list. */
 const HEAD = 56;
 const LIST_GAP = 22;
@@ -19,12 +21,40 @@ const LIST_LINE = 18;
 /** Text for a file or a printer, in the fonts a computer or phone is likely to have. */
 const FONTS = "'Noto Sans Bengali', 'Noto Sans', 'Nirmala UI', 'Vrinda', sans-serif";
 
-function readNotebook(): boolean {
+function readFlag(key: string): boolean {
   try {
-    return localStorage.getItem(NOTEBOOK_KEY) === '1';
+    return localStorage.getItem(key) === '1';
   } catch {
     return false;
   }
+}
+
+function saveFlag(key: string, on: boolean): void {
+  try {
+    localStorage.setItem(key, on ? '1' : '0');
+  } catch {
+    // Private mode: the choice lasts for this visit.
+  }
+}
+
+/** How far apart the lines of a part's name and values are. */
+const LINE = 13;
+
+/**
+ * Where a part's name and its measured values are written (D-122). The
+ * values are always the line under the part's own name, so two parts whose
+ * names meet between rows are never mixed up: a name above the symbol moves
+ * up a line to make room for them.
+ */
+function namePlaces(part: DiagramPart, withValues: boolean) {
+  const place = labelPlace(part);
+  if (!withValues) return { name: place, values: null };
+  // A battery's name has its voltage under it, and the values under that.
+  if (part.component.type === 'battery') {
+    return { name: place, values: { ...place, y: place.y + 2 * LINE + 2 } };
+  }
+  const name = place.y < 0 ? { ...place, y: place.y - LINE } : place;
+  return { name, values: { ...name, y: name.y + LINE } };
 }
 
 /** Which way a flag's stem leaves the wire. */
@@ -67,15 +97,24 @@ export function Diagram() {
   const name = useLab((s) => s.name);
   const { t, quantity, locale } = useT();
   const layout = useMemo(() => layoutDiagram(circuit), [circuit]);
-  const [notebook, setNotebook] = useState(readNotebook);
+  const [notebook, setNotebook] = useState(() => readFlag(NOTEBOOK_KEY));
+  const [showValues, setShowValues] = useState(() => readFlag(VALUES_KEY));
   const svgRef = useRef<SVGSVGElement>(null);
   const chooseNotebook = (on: boolean) => {
     setNotebook(on);
-    try {
-      localStorage.setItem(NOTEBOOK_KEY, on ? '1' : '0');
-    } catch {
-      // Private mode: the choice lasts for this visit.
-    }
+    saveFlag(NOTEBOOK_KEY, on);
+  };
+  const chooseValues = (on: boolean) => {
+    setShowValues(on);
+    saveFlag(VALUES_KEY, on);
+  };
+  /** A part's voltage and current now, as they are written beside it; null while stopped. */
+  const measured = (id: string): string | null => {
+    const reading = showValues ? result?.readings[id] : undefined;
+    if (!reading) return null;
+    // Below a millivolt is leakage in the model, not something a meter would show.
+    const volts = Math.abs(reading.voltage) < 1e-3 ? 0 : reading.voltage;
+    return `${quantity(volts, 'V')}, ${quantity(Math.abs(reading.current), 'A')}`;
   };
   // While the circuit runs, moving dashes show where current flows and which way.
   const legCurrents = result?.legCurrents;
@@ -85,18 +124,22 @@ export function Diagram() {
   );
 
   const frameRef = useRef<HTMLDivElement>(null);
+  // Measured values reach further than names: room for them on every side.
+  const side = showValues && result ? 72 : 0;
+  const over = showValues && result ? 14 : 0;
+  const fitWidth = layout.width + 2 * side;
   const [zoom, setZoom] = useState(1);
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
     // Fill the width when the diagram is small; never shrink below a readable size.
     const measure = () =>
-      setZoom(Math.min(1.7, Math.max(0.85, (frame.clientWidth - 24) / layout.width)));
+      setZoom(Math.min(1.7, Math.max(0.85, (frame.clientWidth - 24) / fitWidth)));
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(frame);
     return () => observer.disconnect();
-  }, [layout.width]);
+  }, [fitWidth]);
 
   const valueOf = (component: CircuitComponent): string | null => {
     if (component.type === 'battery') return quantity(component.props.voltage, 'V');
@@ -126,12 +169,14 @@ export function Diagram() {
     value:
       valueOf(component) ?? (component.type === 'led' ? t(`color.${component.props.color}`) : ''),
   }));
-  const pageWidth = Math.max(layout.width, 400);
+  const drawingWidth = fitWidth;
+  const drawingHeight = layout.height + 2 * over;
+  const pageWidth = Math.max(drawingWidth, 400);
   const columns = listed.length > 8 && pageWidth >= 640 ? 2 : 1;
   const perColumn = Math.ceil(listed.length / columns);
-  const listTop = HEAD + layout.height + LIST_GAP;
-  const viewWidth = notebook ? pageWidth : layout.width;
-  const viewHeight = notebook ? listTop + 24 + perColumn * LIST_LINE + 10 : layout.height;
+  const listTop = HEAD + drawingHeight + LIST_GAP;
+  const viewWidth = notebook ? pageWidth : drawingWidth;
+  const viewHeight = notebook ? listTop + 24 + perColumn * LIST_LINE + 10 : drawingHeight;
   const fileName = `${(name || 'lab').replace(/[\\/:*?"<>|]+/g, ' ').trim()} - ${t('diagram.fileName')}`;
 
   if (partsOf(circuit).length === 0) {
@@ -161,6 +206,21 @@ export function Diagram() {
         >
           {t('diagram.notebook')}
         </button>
+        <button
+          type="button"
+          data-testid="diagram-values"
+          aria-pressed={showValues}
+          title={t('diagram.valuesHint')}
+          onClick={() => chooseValues(!showValues)}
+          className="chip min-h-9 px-3 text-sm font-semibold"
+        >
+          {t('diagram.values')}
+        </button>
+        {showValues && !result && (
+          <span className="text-sm text-ink-soft" data-testid="diagram-values-off">
+            {t('diagram.valuesOff')}
+          </span>
+        )}
         {notebook && (
           <>
             <button
@@ -222,7 +282,11 @@ export function Diagram() {
           )}
           <g
             transform={
-              notebook ? `translate(${(pageWidth - layout.width) / 2} ${HEAD})` : undefined
+              notebook
+                ? `translate(${(pageWidth - layout.width) / 2} ${HEAD + over})`
+                : side || over
+                  ? `translate(${side} ${over})`
+                  : undefined
             }
           >
             <g
@@ -347,7 +411,8 @@ export function Diagram() {
               })}
 
               {layout.parts.map((part) => {
-                const place = labelPlace(part);
+                const reading = part.box ? null : measured(part.id);
+                const { name: place, values: readingAt } = namePlaces(part, reading !== null);
                 const value = valueOf(part.component);
                 const selected = part.id === selectedId;
                 const top = part.box ? part.box.top - 14 : -34;
@@ -396,6 +461,23 @@ export function Diagram() {
                             {value}
                           </tspan>
                         )}
+                      </text>
+                    )}
+                    {reading !== null && readingAt && (
+                      <text
+                        x={readingAt.x}
+                        y={readingAt.y}
+                        textAnchor={readingAt.anchor}
+                        fontSize={10.5}
+                        fontWeight={600}
+                        // An edge of paper round the letters, so a wire behind them does not hide them.
+                        stroke="var(--color-surface)"
+                        strokeWidth={4}
+                        paintOrder="stroke"
+                        fill={notebook ? INK : 'var(--color-accent)'}
+                        data-reading={part.id}
+                      >
+                        {reading}
                       </text>
                     )}
                   </g>
