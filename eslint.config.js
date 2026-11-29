@@ -11,6 +11,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/.cache/**',
       '**/.wrangler/**',
+      '**/worker-configuration.d.ts',
       '**/playwright-report/**',
       '**/test-results/**',
       'third_party/**',

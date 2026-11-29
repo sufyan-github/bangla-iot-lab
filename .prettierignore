@@ -18,3 +18,4 @@ apps/web/public/licences
 .claude/worktrees
 apps/web/public/esp32sim
 .wrangler
+worker-configuration.d.ts

@@ -1,0 +1,17 @@
+{
+  "name": "@banglalab/compile-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 4180",
+    "types": "wrangler types",
+    "typecheck": "wrangler types >/dev/null && tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@cloudflare/containers": "0.3.7"
+  },
+  "devDependencies": {
+    "wrangler": "^4.168.0"
+  }
+}

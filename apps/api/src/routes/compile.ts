@@ -1,6 +1,20 @@
+import { createHash } from 'node:crypto';
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { Type } from 'typebox';
 import type { AppDependencies } from '../app';
+import { signedIn } from '../auth/session';
+
+/**
+ * Whose job it is, for the compile gateway to keep one student's code away
+ * from another's (D-124): a one-way hash of the account, so the gateway never
+ * learns who it is, or "guest" when no one is signed in.
+ */
+async function compiledFor(deps: AppDependencies, request: Parameters<typeof signedIn>[1]) {
+  const who = await signedIn(deps.database, request);
+  return who
+    ? createHash('sha256').update(`compile:${who.userId}`).digest('hex').slice(0, 32)
+    : 'guest';
+}
 
 // One flat description, checked further below. A choice between two descriptions
 // would let the validator strip a field while it tries the description that does
@@ -59,7 +73,13 @@ export const compileRoutes =
         try {
           response = await deps.fetch(`${deps.config.compileWorkerUrl}/compile`, {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            headers: {
+              'content-type': 'application/json',
+              'x-compile-for': await compiledFor(deps, request),
+              ...(deps.config.compileWorkerSecret
+                ? { 'x-compile-secret': deps.config.compileWorkerSecret }
+                : {}),
+            },
             body: JSON.stringify(request.body),
             signal: AbortSignal.timeout(30_000),
           });

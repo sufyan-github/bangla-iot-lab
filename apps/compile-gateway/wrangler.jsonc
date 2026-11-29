@@ -1,0 +1,32 @@
+// The compile gateway (D-124): a Worker in front of the compile worker, which
+// runs as a Cloudflare Container built from apps/compile-worker/Dockerfile. It
+// answers only requests that carry the shared secret (COMPILE_SECRET, a Worker
+// secret; .dev.vars when run here), and passes on only /compile and /health.
+// Deploying needs the owner's account and approval; no script here deploys.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "bangla-iot-lab-compile",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "containers": [
+    {
+      "class_name": "CompileContainer",
+      "image": "../compile-worker/Dockerfile",
+      "image_build_context": "../..",
+      // 1/4 vCPU, 1 GiB memory, 4 GB disk: room for the 2.1 GB image.
+      "instance_type": "basic",
+      "max_instances": 20,
+    },
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "COMPILE", "class_name": "CompileContainer" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CompileContainer"] }],
+  "vars": {
+    // "student": a container for each student's jobs, so no one's code shares a machine
+    // with another's; for while bubblewrap is not shown to work on Cloudflare.
+    // "pool": a few containers shared, for when it is.
+    "ISOLATION": "student",
+    "POOL_SIZE": "3",
+  },
+}

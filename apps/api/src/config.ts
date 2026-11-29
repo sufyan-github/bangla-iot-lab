@@ -4,6 +4,11 @@ export interface ApiConfig {
   databaseUrl: string;
   webOrigin: string;
   compileWorkerUrl: string;
+  /**
+   * Sent to the compile worker with every job when set: the Cloudflare gateway
+   * in front of it refuses any request without it (D-124).
+   */
+  compileWorkerSecret: string | null;
   /** How many compiles one address may ask for in a minute. */
   compilesPerMinute: number;
   /**
@@ -65,6 +70,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     databaseUrl: env.DATABASE_URL ?? DEV_DATABASE_URL,
     webOrigin: env.WEB_ORIGIN ?? 'http://localhost:5173',
     compileWorkerUrl: env.COMPILE_WORKER_URL ?? 'http://127.0.0.1:4100',
+    compileWorkerSecret: env.COMPILE_WORKER_SECRET || null,
     compilesPerMinute: Number(env.COMPILES_PER_MINUTE ?? 20),
     signInsPerMinute: Number(env.SIGN_INS_PER_MINUTE ?? 10),
     requestsPerMinute: Number(env.REQUESTS_PER_MINUTE ?? 1200),

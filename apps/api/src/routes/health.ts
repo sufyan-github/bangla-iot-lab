@@ -14,7 +14,13 @@ export function registerHealthRoutes(app: FastifyInstance, deps: AppDependencies
         () => 'unreachable' as const,
       ),
       deps
-        .fetch(`${deps.config.compileWorkerUrl}/health`, { signal: AbortSignal.timeout(2_000) })
+        .fetch(`${deps.config.compileWorkerUrl}/health`, {
+          signal: AbortSignal.timeout(2_000),
+          // The Cloudflare gateway answers only with its secret (D-124).
+          ...(deps.config.compileWorkerSecret
+            ? { headers: { 'x-compile-secret': deps.config.compileWorkerSecret } }
+            : {}),
+        })
         .then(
           (response) => (response.ok ? ('ok' as const) : ('unreachable' as const)),
           () => 'unreachable' as const,

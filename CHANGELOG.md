@@ -69,6 +69,11 @@ make no promise of compatibility, except that saved circuits are always migrated
 
 ### Added
 
+- **The compile service ready for Cloudflare Containers** (not deployed): its
+  image now compiles for the ESP32 as well as the UNO and starts in about a
+  second; it uses bubblewrap where the host allows it and says so; and a
+  gateway Worker lets only the lab's server use it, with each student's code
+  in a container of its own.
 - **Wires in place of labels on the diagram**: a connection the diagram used
   to show as two matching labels (such as "D26" at the board and after a
   resistor) is now drawn as a wire round the outside of the drawing, as it

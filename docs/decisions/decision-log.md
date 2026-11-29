@@ -2758,3 +2758,57 @@ ending on another net's, none through a symbol).
 A flag that remains is named so a student can find it on the breadboard: the
 board pin when it has one, otherwise a module's or chip's printed pin
 ("CHG1 IN+", "ESP2 D5"), otherwise a part's leg; never "N7".
+
+## D-124 — The compile service on Cloudflare Containers (stage 2 of D-118)
+
+Planned with and approved by the owner on 29 November 2026; built and tested
+here, not deployed. Cloudflare's facts, from its documentation and from
+Wrangler's own configuration schema, checked on 29 November 2026 (VERIFIED):
+instance types from lite (1/16 vCPU, 256 MiB, 2 GB disk) to standard-4 (4
+vCPU, 12 GiB, 20 GB), an image no larger than its instance's disk;
+`enableInternet = false` blocks a container's outbound internet; Workers Paid
+($5 a month) includes 25 GiB-hours of memory, 375 vCPU-minutes and 200
+GB-hours of disk a month, then $0.0000025 per GiB-second and $0.000020 per
+vCPU-second (CPU counted only while working); cold starts often 1 to 3
+seconds; `wrangler dev` runs the container locally on Docker. Not documented:
+whether bubblewrap works inside a Cloudflare container.
+
+- **The image** (`apps/compile-worker/Dockerfile`) moves to Debian 13, whose
+  clang 19 builds the ESP32 board library for WebAssembly; bookworm's clang
+  14 could not, so the image used to compile for the UNO only. It is 2.1 GB.
+  The Arduino core and the ESP32 board library are built into it, so a
+  container is ready about a second after it starts (half a minute before).
+- **The sandbox.** A new setting, `auto`, tries bubblewrap at start-up and
+  uses it where the host allows, else the container is the boundary; /health
+  says which, and what bubblewrap said. In Docker here bubblewrap is refused
+  (no user namespaces), and with Docker's restrictions relaxed it stops at
+  mounting /proc; on Cloudflare it is to be tried.
+- **The gateway** (`apps/compile-gateway`), a Worker with the container
+  behind it (`@cloudflare/containers`, MIT or Apache-2.0): it answers only
+  requests with the shared secret (anything else gets a 404, as if nothing
+  were there), passes on only `POST /compile` and `GET /health`, refuses a
+  body over 256 KiB, and forwards no cookies, secret or address. The
+  container has no internet and sleeps after five minutes without a job.
+  Instance type basic (1/4 vCPU, 1 GiB, 4 GB disk), at most 20 at once.
+- **Keeping students apart.** Until bubblewrap is shown to work on
+  Cloudflare, each student gets a container of their own (`ISOLATION:
+student`), named by a hash of their account that the API sends; the gateway
+  never learns who they are. Everyone not signed in shares one ("guest").
+  With bubblewrap working, `ISOLATION: pool` shares a few.
+- **The API** sends the secret (`COMPILE_WORKER_SECRET`) and the hash with
+  every compile, and the secret with its readiness check. Compiling still
+  needs no sign-in, as before; it must before the server faces the internet
+  (stage 3).
+- **Tested here**: `scripts/smoke.mjs` (UNO C, UNO sketch, ESP32 sketch, and
+  a sketch that tries to read /etc/passwd) passes against the image
+  locked down in Docker and through the gateway under `wrangler dev`; the
+  gateway's refusals; the browser tests for the UNO, the ESP32 and sketches
+  with several files, through the API and the gateway: 29 passed.
+- **Not yet in the image**: real ESP32 firmware for the chip emulator (the
+  "emulator" engine), which needs the 1.3 GB ESP32 toolchain; the two
+  browser tests of that engine fail through the gateway for that reason.
+  Adding it would make the image about 3.5 GB and need a larger instance.
+- **Waiting for the owner**: a Cloudflare account on Workers Paid, a
+  `wrangler login`, and approval to deploy the gateway under a test name, to
+  see whether bubblewrap works there and how fast a quarter of a vCPU
+  compiles.

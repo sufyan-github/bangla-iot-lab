@@ -31,6 +31,25 @@ describe('POST /v1/compile', () => {
     );
   });
 
+  it('sends the gateway its secret and whose job it is, never who (D-124)', async () => {
+    const fetch = vi.fn(async () => json({ ok: true, hex: ':00000001FF', cached: false }));
+    const database = {
+      db: { execute: () => Promise.resolve() },
+    } as unknown as Database;
+    app = await buildApp({
+      config: { ...config, compileWorkerSecret: 'a-long-random-secret' },
+      database,
+      fetch,
+    });
+    await app.inject({ method: 'POST', url: '/v1/compile', payload: body });
+    const sent = (fetch.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(sent.headers).toMatchObject({
+      'x-compile-secret': 'a-long-random-secret',
+      // No one is signed in.
+      'x-compile-for': 'guest',
+    });
+  });
+
   it("passes on a sketch's other files, and the worker's refusal of a bad name", async () => {
     const fetch = vi.fn(async () => json({ ok: true, hex: ':00000001FF', cached: false }));
     app = await build(fetch);
