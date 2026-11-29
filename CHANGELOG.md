@@ -69,6 +69,12 @@ make no promise of compatibility, except that saved circuits are always migrated
 
 ### Added
 
+- **Wires in place of labels on the diagram**: a connection the diagram used
+  to show as two matching labels (such as "D26" at the board and after a
+  resistor) is now drawn as a wire round the outside of the drawing, as it
+  would be by hand. In the 50 finished lessons, 13 of the 16 drawings that
+  had labels now have none. A label that remains is named after a pin you
+  can find on the breadboard, such as "CHG1 IN+", not "N7".
 - **Measured values on the diagram**: a "Measured values" switch above the
   diagram writes each part's voltage and current under its name while the
   circuit runs, on screen, in the notebook view and in what is printed or

@@ -257,6 +257,19 @@ function expectSound(layout: DiagramLayout) {
     }
   }
 
+  // A wire never ends on another net's wire: that would look like a joint.
+  for (const a of runs) {
+    for (const b of runs) {
+      if (a.net === b.net) continue;
+      for (const end of [
+        { x: a.x1, y: a.y1 },
+        { x: a.x2, y: a.y2 },
+      ]) {
+        expect(on(end, b), `a wire of one net ends on another's at ${end.x},${end.y}`).toBe(false);
+      }
+    }
+  }
+
   // No wire through the body of a symbol.
   for (const part of layout.parts) {
     const body = part.box
@@ -439,7 +452,7 @@ describe('diagrams of busier board circuits', () => {
     expectSound(layout);
   });
 
-  it('names a connection it cannot draw, at both ends', () => {
+  it('draws a connection the tree cannot close round the outside, as a wire (D-123)', () => {
     // The button's far leg goes back to another board pin: a loop the tree cannot close.
     let circuit = placed(unoCircuitExample(), [['button', 'BB1.h3']]); // SW2: h3, h5
     circuit = wired(circuit, [
@@ -447,8 +460,11 @@ describe('diagrams of busier board circuits', () => {
       ['SW2.b', 'UNO1.d7'],
     ]);
     const layout = layoutDiagram(circuit);
-    const flags = layout.terminals.filter((terminal) => terminal.kind === 'flag');
-    expect(flags.map((flag) => flag.text)).toEqual(['D7', 'D7']);
+    expect(layout.terminals.filter((terminal) => terminal.kind === 'flag')).toEqual([]);
+    // The wire back to D7 runs in a lane beyond everything else drawn.
+    const d7 = layout.nets.find((net) => net.legs.includes('UNO1.d7'))!;
+    const partsEnd = Math.max(...layout.parts.flatMap((part) => part.pins.map((pin) => pin.x)));
+    expect(Math.max(...d7.segments.map((s) => Math.max(s.x1, s.x2)))).toBeGreaterThan(partsEnd);
     expectSound(layout);
   });
 

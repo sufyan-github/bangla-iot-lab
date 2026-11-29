@@ -2728,3 +2728,33 @@ would show. The drawing leaves room for them on every side. Boards and
 modules drawn as boxes have none. In the notebook view (D-121) they are
 black, and are printed and saved with the drawing. Stopped, the switch says
 to run the circuit. The choice is remembered on the device.
+
+## D-123 — Wires in place of flags on the diagram
+
+Chosen by the owner on 29 November 2026, so the diagram can be copied into a
+notebook as it is drawn by hand. The layout for a circuit with a board draws
+a tree, and a connection that would close a loop in it used to end in two
+flags with the same name ("D26" at the board and again after a resistor;
+"N7" at a motor driver's output and at the motor; "BAT1−" at an LED and at a
+second battery).
+
+Now such a connection is drawn as a wire round the outside of the drawing:
+from each end straight out to a lane on the right (a leg pointing down drops
+to a lane underneath first), and along the lane to the other ends, with a dot
+where three or more meet. Each net has its own lane. A wire may cross
+another, without a dot, as in any schematic; it is never drawn over a part,
+a name or measured values, a supply or ground symbol or a flag, along another
+wire, or ending on one, which would look like a joint. A net that cannot be
+drawn so keeps its flags, which are always correct, and so does a net with a
+leg pointing left, away from the lanes. At most four nets in one drawing are
+drawn this way.
+
+Measured on the 50 finished lessons: 16 had flags; 13 now have none, and the
+three left are the busiest (solar charging, the two LoRa boards, the counter
+with its display), where a few connections still carry flags. Every one of
+the 50 drawings passes the layout's checks (each net joined, no wire along or
+ending on another net's, none through a symbol).
+
+A flag that remains is named so a student can find it on the breadboard: the
+board pin when it has one, otherwise a module's or chip's printed pin
+("CHG1 IN+", "ESP2 D5"), otherwise a part's leg; never "N7".

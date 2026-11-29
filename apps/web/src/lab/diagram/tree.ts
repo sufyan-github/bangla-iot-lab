@@ -106,10 +106,18 @@ export function layoutTree(
 
   const keyOf = (component: CircuitComponent, pin: string) => `${component.id}.${pin}`;
   const hubLegOn = (net: number) => netLegs[net]!.find((leg) => leg.component.id === hub.id);
-  /** The name on a net's flags: the board pin it belongs to, when it has one. */
+  /**
+   * The name on a net's flags: the board pin it belongs to, when it has one;
+   * otherwise a leg on it, as a student would find it on the breadboard (D-123):
+   * a module's or chip's printed pin first ("CHG1 IN+"), then any part's leg.
+   */
   const flagName = (net: number) => {
     const leg = hubLegOn(net);
-    return leg ? pinLabel(hub, leg.pin) : `N${net + 1}`;
+    if (leg) return pinLabel(hub, leg.pin);
+    const legs = netLegs[net]!;
+    const named =
+      legs.find((l) => BOX_TYPES.has(l.component.type) || isLogicChipPart(l.component)) ?? legs[0];
+    return named ? `${named.component.id} ${pinLabel(named.component, named.pin)}` : `N${net + 1}`;
   };
   // The ground everything is measured against: the board's. Any other ground net is only named.
   const mainGround = (() => {
@@ -158,7 +166,7 @@ export function layoutTree(
     const symbol = supply || net === mainGround;
     // A second, separate ground is named after its battery rather than drawn as the ground symbol.
     const battery = netLegs[net]!.find((leg) => leg.component.type === 'battery');
-    const text = symbol ? null : `${battery?.component.id ?? `N${net + 1}`}−`;
+    const text = symbol ? null : battery ? `${battery.component.id}−` : flagName(net);
     const kind = !symbol ? 'flag' : supply ? 'supply' : 'ground';
     return {
       up: 34,

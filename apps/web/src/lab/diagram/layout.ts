@@ -1,6 +1,7 @@
 import { isProgrammable, withoutBreadboards, type CircuitDocument } from '@banglalab/shared';
 import { analyse, type DiagramLayout } from './nets';
 import { layoutRails } from './rails';
+import { routeFlags } from './route';
 import { layoutTree } from './tree';
 
 export * from './nets';
@@ -19,5 +20,6 @@ export function layoutDiagram(drawn: CircuitDocument): DiagramLayout {
   const circuit = withoutBreadboards(drawn);
   const analysis = analyse(circuit);
   const board = circuit.components.find(isProgrammable);
-  return board ? layoutTree(circuit, board, analysis) : layoutRails(circuit, analysis);
+  // A board's tree ends a loop in two flags; where there is room, the wire is drawn instead.
+  return board ? routeFlags(layoutTree(circuit, board, analysis)) : layoutRails(circuit, analysis);
 }
