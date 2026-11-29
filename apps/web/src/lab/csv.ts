@@ -16,7 +16,12 @@ export function toCsv(header: readonly string[], rows: readonly (readonly unknow
 /** Hands the browser a text file to save. Nothing leaves the device. */
 export function downloadText(name: string, text: string, type = 'text/csv'): void {
   // A byte-order mark, so spreadsheets read Bangla text as UTF-8.
-  const url = URL.createObjectURL(new Blob(['﻿', text], { type: `${type};charset=utf-8` }));
+  downloadBlob(name, new Blob(['﻿', text], { type: `${type};charset=utf-8` }));
+}
+
+/** Hands the browser a file to save. Nothing leaves the device. */
+export function downloadBlob(name: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = name;

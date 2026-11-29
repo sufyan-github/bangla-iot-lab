@@ -762,3 +762,22 @@ input {
 .print-sheet td.print-note {
   text-align: left;
 }
+
+/* The diagram's notebook view (D-121): black ink on white paper, in either theme. */
+.diagram-notebook {
+  --color-ink: #000000;
+  --color-ink-soft: #000000;
+  --color-surface: #ffffff;
+  --color-danger: #000000;
+  --color-amber-soft: #ffffff;
+  --color-amber-deep: #000000;
+  background: #ffffff;
+  color: #000000;
+}
+@media print {
+  html.printing .print-diagram svg {
+    width: 100%;
+    height: auto;
+    max-height: 25cm;
+  }
+}

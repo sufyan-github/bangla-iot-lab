@@ -2692,3 +2692,24 @@ different readings, both by a press and by a timer.
   and a printed sheet of the table alone. Nothing leaves the device for
   either. The printing (`print.ts`) is shared with the notebook view of the
   diagram, which comes next.
+
+## D-121 — The diagram's notebook view
+
+Chosen by the owner on 29 November 2026, so students can copy the circuit
+into their practical notebooks. A "notebook view" switch above the diagram
+draws it black on white in either theme, with the circuit's name and the
+date above it and a list of its parts and their values below (BAT1 battery
+9 V, R1 resistor 330 Ω, LED1 LED red). While the circuit runs it stays plain:
+no moving current, no lit LED. The choice is remembered on the device.
+
+In the notebook view it can be printed (the drawing alone, the width of the
+page), or saved as an SVG file or a PNG picture at three times its size. A
+file has no page around it, so the page's colours are written into it as
+black and white. The fonts are named in the file, and Bangla text in a PNG
+is drawn in a Bangla font the computer or phone has (Noto Sans Bengali,
+Nirmala UI or Vrinda); a device with none would show it in another font.
+Nothing leaves the device.
+
+The diagram itself is unchanged here: where the layout writes a net's name
+(as "BAT1−") instead of drawing the wire, it still does. Drawing more of
+those as wires is a later step.

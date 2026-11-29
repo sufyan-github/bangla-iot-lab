@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { pick } from './pick';
 
@@ -82,4 +83,67 @@ test('the diagram shows where current flows while the circuit runs', async ({ pa
   await page.getByTestId('view-diagram').click();
   await expect(page.locator('[data-symbol]')).toHaveCount(2);
   await expect(flow).toHaveCount(0);
+});
+
+test('the notebook view: black on white, named and dated, with its parts, printed or saved', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByTestId('open-example').click();
+  await page.getByTestId('view-diagram').click();
+  const diagram = page.getByTestId('diagram');
+  await expect(page.getByTestId('diagram-print')).toHaveCount(0);
+
+  await page.getByTestId('diagram-notebook').click();
+  await expect(diagram).toHaveAttribute('data-notebook', 'true');
+  // Ink on paper, whatever the theme.
+  expect(await diagram.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+    'rgb(255, 255, 255)',
+  );
+  await expect(page.getByTestId('diagram-heading')).toContainText('আমার প্রথম LED সার্কিট');
+  await expect(page.getByTestId('diagram-heading')).toContainText('তারিখ:');
+  const listed = page.getByTestId('diagram-parts');
+  await expect(listed.locator('[data-listed]')).toHaveText([
+    'BAT1ব্যাটারি৯ V',
+    'R1রেজিস্টর৩৩০ Ω',
+    'LED1LEDলাল',
+  ]);
+  // Running, it stays plain: no moving current, no lit LED.
+  await page.getByTestId('run').click();
+  await expect(page.getByTestId('run')).toContainText('বন্ধ করো');
+  await expect(diagram.getByTestId('diagram-flow')).toHaveCount(0);
+
+  // Saved as SVG: a file of its own, its colours written out, with the heading and list.
+  const svgDownload = page.waitForEvent('download');
+  await page.getByTestId('diagram-svg').click();
+  const svgFile = await svgDownload;
+  expect(svgFile.suggestedFilename()).toBe('আমার প্রথম LED সার্কিট - সার্কিট ডায়াগ্রাম.svg');
+  const svg = readFileSync((await svgFile.path())!, 'utf8');
+  expect(svg).toMatch(/^<svg[^>]*xmlns="http:\/\/www.w3.org\/2000\/svg"/);
+  expect(svg).not.toContain('var(--');
+  expect(svg).toContain('যন্ত্রাংশের তালিকা');
+  expect(svg).toContain('LED1');
+
+  // As a picture.
+  const pngDownload = page.waitForEvent('download');
+  await page.getByTestId('diagram-png').click();
+  const pngFile = await pngDownload;
+  expect(pngFile.suggestedFilename()).toMatch(/\.png$/);
+  const png = readFileSync((await pngFile.path())!);
+  expect(png.subarray(1, 4).toString()).toBe('PNG');
+  expect(png.length).toBeGreaterThan(5000);
+
+  // Printed, the sheet is the drawing alone.
+  await page.evaluate(() => {
+    window.print = () => undefined;
+  });
+  await page.getByTestId('diagram-print').click();
+  await expect(page.locator('.print-sheet svg [data-listed="R1"]')).toHaveCount(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await expect(page.locator('.print-sheet')).toHaveCount(0);
+
+  // The view is remembered.
+  await page.reload();
+  await page.getByTestId('view-diagram').click();
+  await expect(page.getByTestId('diagram')).toHaveAttribute('data-notebook', 'true');
 });
