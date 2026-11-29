@@ -2652,3 +2652,14 @@ in the conversation's research notes; VERIFIED unless said otherwise).
   and is not shipped.
 - Nothing is deployed. The server's address is still set at build time
   (`VITE_API_URL`), as before; on Cloudflare it will be the stage 3 server.
+
+## D-119 — The parts list starts open beside the board
+
+Chosen by the owner on 29 November 2026. Students follow lessons and build
+circuits with the parts list in view, so on a wide screen it now starts kept
+open beside the board (D-106 had it folded until the pointer was on it). Its
+own button, at the head of the list, hides it to the column of drawings and
+brings it back; the arrow on the button points the way the list will go, and
+the choice is remembered on that computer. Hidden, it still opens under the
+pointer as before. The work panel still starts folded, and a phone is
+unchanged: there the list is a narrow column that opens on a tap.

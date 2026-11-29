@@ -310,15 +310,53 @@ function KeepButton(props: { kept: boolean; testid: string; onClick(): void }) {
 }
 
 /**
- * The parts, as a rail beside the board (D-106): one column of drawings that
- * widens to show their names while the pointer is on it, and folds away the
- * moment a part is picked, so the board is clear to place it. On a phone it
- * opens on a tap.
+ * The parts list's own button (D-119): it hides the list to a column of
+ * drawings, and brings it back. The arrow points the way the list will go.
+ */
+function PartsToggle(props: { kept: boolean; onClick(): void }) {
+  const { t } = useT();
+  const label = t(props.kept ? 'drawer.hide' : 'drawer.show');
+  return (
+    <button
+      type="button"
+      data-testid="parts-keep"
+      aria-pressed={props.kept}
+      aria-label={label}
+      title={label}
+      onClick={props.onClick}
+      className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-ink-soft hover:bg-paper hover:text-ink"
+    >
+      {/* A panel with its edge, and an arrow. */}
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" aria-hidden>
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2" strokeWidth="1.8" />
+        <path d="M9 4.5v15" strokeWidth="1.8" />
+        <path
+          d={props.kept ? 'M16 9.5L13.5 12l2.5 2.5' : 'M13.5 9.5L16 12l-2.5 2.5'}
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </button>
+  );
+}
+
+/**
+ * The parts, as a rail beside the board (D-106). On a wide screen it starts
+ * kept open beside the board (D-119); hidden with its button, it is one column
+ * of drawings that widens to show their names while the pointer is on it, and
+ * folds away the moment a part is picked, so the board is clear to place it.
+ * On a phone it opens on a tap.
  */
 function PartsRail({ wide }: { wide: boolean }) {
   const kept = useWorkspace((s) => s.parts) && wide;
   const rail = useRail(kept, 'keyboard');
   const { t } = useT();
+  const toggle = () => {
+    useWorkspace.getState().keep('parts', !kept);
+    // Hidden by its button, the list folds at once, though the pointer is still on it.
+    if (kept) rail.dismiss();
+  };
   // On a touch screen a first tap opens the list, so a part is picked by name, not by guess.
   const swallow = useRef(false);
   const folded = wide ? '4rem' : '3rem';
@@ -383,15 +421,8 @@ function PartsRail({ wide }: { wide: boolean }) {
           withTools={wide}
           icon={wide ? 'w-16' : 'w-12'}
           onChosen={rail.dismiss}
-          header={
-            wide ? (
-              <KeepButton
-                kept={kept}
-                testid="parts-keep"
-                onClick={() => useWorkspace.getState().keep('parts', !kept)}
-              />
-            ) : null
-          }
+          header={wide ? <PartsToggle kept={kept} onClick={toggle} /> : null}
+          foldedHeader={wide ? <PartsToggle kept={kept} onClick={toggle} /> : null}
         />
       </div>
     </aside>

@@ -8,6 +8,9 @@ make no promise of compatibility, except that saved circuits are always migrated
 
 ### Changed
 
+- **The parts list stays open**: on a computer it starts open beside the
+  board, in lessons and in your own circuits. Its button at the top hides it,
+  and brings it back; the lab remembers which you chose.
 - **The street-light lesson** no longer asks for the LDR module's AO on D34,
   which its program never reads.
 - **Account, licences and ESP32 pages in the new design**: the same title

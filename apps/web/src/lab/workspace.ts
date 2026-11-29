@@ -6,6 +6,10 @@ import { create } from 'zustand';
  * panel are narrow rails beside the board, so the circuit has the room; each
  * opens over the board while the pointer is on it, and can be kept open, which
  * puts it back beside the board. "Canvas only" puts both away.
+ *
+ * The parts list starts kept open (D-119): students build and follow lessons
+ * with it beside the board, and fold it with its own button when they want
+ * the room. The work panel starts folded.
  */
 const KEY = 'banglalab.panels';
 
@@ -17,10 +21,10 @@ interface Kept {
 function readKept(): Kept {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Kept>;
-    return { parts: saved.parts === true, panel: saved.panel === true };
+    return { parts: saved.parts !== false, panel: saved.panel === true };
   } catch {
-    // Private mode or a damaged value: start folded.
-    return { parts: false, panel: false };
+    // Private mode or a damaged value: start as on a first visit.
+    return { parts: true, panel: false };
   }
 }
 

@@ -682,6 +682,7 @@ export function PartsDrawer({
   withTools = false,
   icon = 'w-16',
   header,
+  foldedHeader,
   onChosen,
 }: {
   open?: boolean;
@@ -690,6 +691,8 @@ export function PartsDrawer({
   icon?: string;
   /** Something for the end of the search row while the list is open. */
   header?: ReactNode;
+  /** Something in place of the search row while the list is folded. */
+  foldedHeader?: ReactNode;
   onChosen?: () => void;
 }) {
   const tool = useLab((s) => s.tool);
@@ -845,7 +848,7 @@ export function PartsDrawer({
           </>
         ) : (
           <span className={`grid shrink-0 place-items-center text-ink-faint ${icon}`}>
-            <SearchIcon />
+            {foldedHeader ?? <SearchIcon />}
           </span>
         )}
       </div>

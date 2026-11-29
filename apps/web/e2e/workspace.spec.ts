@@ -4,8 +4,9 @@ import { pick } from './pick';
 
 /**
  * How the lab's screen is shared out (D-106): the parts list and the work
- * panel are narrow rails, so the board has the room. These tests start from a
- * browser that has chosen nothing.
+ * panel are narrow rails, so the board has the room. The parts list starts
+ * kept open beside it (D-119). These tests start from a browser that has
+ * chosen nothing.
  */
 test.use({ storageState: nothingChosen });
 
@@ -21,11 +22,53 @@ async function openLedExample(page: Page) {
 test.describe('on a wide screen', () => {
   test.skip(({ isMobile }) => isMobile, 'the rails open under a mouse');
 
-  test('the rails leave the board the room, and the parts open under the pointer', async ({
+  test('the parts list starts beside the board; its button hides it and brings it back', async ({
     page,
   }) => {
     await openLedExample(page);
     const rail = page.getByTestId('parts-rail');
+    const toggle = page.getByTestId('parts-keep');
+    // Open beside the board (D-119): the board is narrower, nothing covers it.
+    await expect(rail).toHaveAttribute('data-kept', 'true');
+    await expect(rail).toHaveAttribute('data-open', 'true');
+    await expect(page.getByTestId('parts-search')).toBeVisible();
+    await expect(toggle).toHaveAccessibleName('যন্ত্রাংশের তালিকা লুকাও');
+    const besideIt = await widthOf(page, 'canvas-frame');
+    expect(besideIt).toBeLessThan(1200);
+
+    // Picking a part leaves it open.
+    await page.getByTestId('tool-led').click();
+    await expect(page.getByTestId('tool-led')).toHaveAttribute('aria-pressed', 'true');
+    await expect(rail).toHaveAttribute('data-open', 'true');
+
+    // Its button hides it at once, though the pointer is on it, and the board has the room.
+    await toggle.click();
+    await expect(rail).toHaveAttribute('data-kept', 'false');
+    await expect(rail).toHaveAttribute('data-open', 'false');
+    await expect(page.getByTestId('parts-search')).toHaveCount(0);
+    expect(await widthOf(page, 'canvas-frame')).toBeGreaterThan(1200);
+
+    // Still hidden after a reload; the same button, folded, brings it back.
+    await page.reload();
+    await expect(page.getByTestId('parts-rail')).toHaveAttribute('data-kept', 'false');
+    await page.mouse.move(700, 400);
+    await expect(page.getByTestId('parts-rail')).toHaveAttribute('data-open', 'false');
+    await expect(toggle).toHaveAccessibleName('যন্ত্রাংশের তালিকা খুলে রাখো');
+    await toggle.click();
+    await expect(page.getByTestId('parts-rail')).toHaveAttribute('data-kept', 'true');
+    await expect(page.getByTestId('parts-search')).toBeVisible();
+    await page.mouse.move(700, 400);
+    await expect(page.getByTestId('parts-rail')).toHaveAttribute('data-open', 'true');
+    expect(await widthOf(page, 'canvas-frame')).toBe(besideIt);
+  });
+
+  test('hidden, the parts leave the board the room and open under the pointer', async ({
+    page,
+  }) => {
+    await openLedExample(page);
+    const rail = page.getByTestId('parts-rail');
+    await page.getByTestId('parts-keep').click();
+    await page.mouse.move(700, 400);
     await expect(rail).toHaveAttribute('data-open', 'false');
     // Of 1366 px, the two rails take 140: the board has the rest.
     expect(await widthOf(page, 'canvas-frame')).toBeGreaterThan(1200);
@@ -104,6 +147,7 @@ test.describe('on a wide screen', () => {
   test('a part is still picked and placed with the rails folded', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('new-project').click();
+    await page.getByTestId('parts-keep').click();
     await pick(page, 'resistor');
     await page.locator('[data-endpoint="BB1.a5"]').click();
     await expect(page.locator('[data-part="R1"]')).toBeVisible();
