@@ -1,7 +1,4 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { promisify } from 'node:util';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import Fastify from 'fastify';
@@ -10,9 +7,9 @@ import { Compiler, QueueFullError } from './compiler';
 import { MAX_SKETCH_FILES, sketchFilesProblem } from './sketch';
 import type { WorkerConfig } from './config';
 import { findEsp32FirmwareToolchain } from './esp32-firmware';
-import { assertSandboxWorks } from './sandbox';
+import { settleSandbox } from './sandbox';
 
-async function detectToolchain(): Promise<string> {
+export async function detectToolchain(): Promise<string> {
   const { stdout } = await promisify(execFile)('avr-gcc', ['-dumpfullversion']).catch(() => {
     throw new Error('avr-gcc is not installed (needed: avr-gcc, avr-libc, binutils-avr)');
   });
@@ -23,14 +20,9 @@ async function detectToolchain(): Promise<string> {
  * The compile worker: turns submitted source into firmware. It holds no
  * secrets and no database access, and is only ever called by the API.
  */
-export async function buildServer(config: WorkerConfig) {
+export async function buildServer(configured: WorkerConfig) {
   const toolchain = await detectToolchain();
-  const probeDir = await mkdtemp(path.join(tmpdir(), 'banglalab-probe-'));
-  try {
-    await assertSandboxWorks(config.sandbox, probeDir);
-  } finally {
-    await rm(probeDir, { recursive: true, force: true });
-  }
+  const { config, bubblewrap } = await settleSandbox(configured);
 
   const compiler = new Compiler(config, toolchain);
   const app = Fastify({
@@ -38,6 +30,12 @@ export async function buildServer(config: WorkerConfig) {
     bodyLimit: config.maxSourceBytes * 2,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
+  if (configured.sandbox === 'auto' && config.sandbox === 'container') {
+    app.log.warn(
+      `COMPILE_SANDBOX=auto: bubblewrap does not work here (${bubblewrap}); ` +
+        'jobs share this container, which must be the boundary.',
+    );
+  }
   if (config.sandbox === 'none') {
     app.log.warn(
       'COMPILE_SANDBOX=none: submitted code is compiled WITHOUT isolation. Development only.',
@@ -71,6 +69,8 @@ export async function buildServer(config: WorkerConfig) {
   app.get('/health', async () => ({
     status: 'ok',
     sandbox: config.sandbox,
+    // Whether bubblewrap was tried, and what it said: how a new host is checked (D-124).
+    ...(bubblewrap === null ? {} : { bubblewrap }),
     toolchain,
     arduino,
     esp32,

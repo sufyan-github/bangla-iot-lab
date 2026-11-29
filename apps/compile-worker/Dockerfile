@@ -1,23 +1,27 @@
-# Compile worker image. The container is the security boundary here
-# (COMPILE_SANDBOX=container): it holds the toolchain and nothing else, runs as
-# an unprivileged user on a read-only filesystem, and must be started with the
-# restrictions shown in infra/docker/compose.dev.yml. Never give it secrets.
-FROM node:22-bookworm-slim
+# Compile worker image, for Docker here and Cloudflare Containers (D-124). It
+# holds the toolchains and nothing else, runs as an unprivileged user, and is
+# never given secrets. Each job runs in a bubblewrap sandbox when the host
+# allows one (COMPILE_SANDBOX=auto); where it does not, the container itself is
+# the boundary, and must be started with the restrictions shown in
+# infra/docker/compose.dev.yml.
+#
+# Debian 13 (trixie), for a clang new enough to build the ESP32 board library
+# for WebAssembly (bookworm's clang 14 is not).
+FROM node:22-trixie-slim
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends gcc-avr avr-libc binutils-avr git ca-certificates \
+ && apt-get install -y --no-install-recommends \
+      gcc-avr avr-libc binutils-avr git ca-certificates bubblewrap \
  && rm -rf /var/lib/apt/lists/* \
  && corepack enable
 
-# For ESP32 sketches (experimental): clang for WebAssembly, its C and C++
-# libraries, and binaryen. NOT YET BUILT OR TESTED in this image: the versions
-# Debian bookworm carries are older than the ones the tests ran with. Without a
-# complete toolchain the worker still starts, serves the UNO, and reports
+# For ESP32 sketches: clang for WebAssembly, its C and C++ libraries, and
+# binaryen. Without them the worker still starts, serves the UNO, and reports
 # "esp32": "unavailable" on /health.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      clang-14 lld-14 wasi-libc libc++-14-dev-wasm32 libc++abi-14-dev-wasm32 \
-      libclang-rt-14-dev-wasm32 binaryen \
+      clang-19 lld-19 wasi-libc libc++-19-dev-wasm32 libc++abi-19-dev-wasm32 \
+      libclang-rt-19-dev-wasm32 binaryen \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -36,9 +40,11 @@ COPY third_party third_party
 # Pinned Arduino core; the script verifies the commit it fetched.
 RUN bash apps/compile-worker/scripts/fetch-arduino-core.sh
 
-RUN useradd --system --no-create-home worker && mkdir /cache && chown worker /cache
+# The Arduino core and the ESP32 board library, built now rather than at every start.
+RUN cd apps/compile-worker && COMPILE_CACHE_DIR=/cache node --import tsx scripts/warm-cache.ts
+RUN useradd --system --no-create-home worker && chown -R worker /cache
 USER worker
-ENV NODE_ENV=production COMPILE_SANDBOX=container COMPILE_WORKER_HOST=0.0.0.0 COMPILE_CACHE_DIR=/cache
+ENV NODE_ENV=production COMPILE_SANDBOX=auto COMPILE_WORKER_HOST=0.0.0.0 COMPILE_CACHE_DIR=/cache
 EXPOSE 4100
 WORKDIR /app/apps/compile-worker
 CMD ["node", "--import", "tsx", "src/main.ts"]

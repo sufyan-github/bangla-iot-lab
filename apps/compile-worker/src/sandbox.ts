@@ -1,5 +1,8 @@
 import { execFile } from 'node:child_process';
-import type { SandboxMode } from './config';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { RunningConfig, SandboxMode, SandboxSetting, WorkerConfig } from './config';
 
 export interface RunResult {
   exitCode: number;
@@ -106,14 +109,51 @@ export function runTool(
   });
 }
 
-/** Fails fast at start-up when the configured isolation cannot actually be provided. */
-export async function assertSandboxWorks(mode: SandboxMode, probeDir: string): Promise<void> {
-  if (mode !== 'bwrap') return;
-  const probe = await runTool('bwrap', probeDir, 'avr-gcc', ['--version'], 5_000);
-  if (probe.exitCode !== 0) {
+/** Whether bubblewrap can start a tool here, and if not, what it said. */
+export async function probeBubblewrap(
+  probeDir: string,
+): Promise<{ works: true } | { works: false; reason: string }> {
+  try {
+    const probe = await runTool('bwrap', probeDir, 'avr-gcc', ['--version'], 5_000);
+    if (probe.exitCode === 0) return { works: true };
+    return { works: false, reason: probe.stderr.trim().slice(0, 200) || `exit ${probe.exitCode}` };
+  } catch (error) {
+    return { works: false, reason: (error as Error).message };
+  }
+}
+
+/**
+ * The isolation the worker will use, decided at start-up: `bwrap` must work
+ * where it is asked for (or the worker refuses to start); `auto` takes it when
+ * it works and falls back to the container itself (D-124).
+ */
+export async function chooseSandbox(
+  setting: SandboxSetting,
+  probeDir: string,
+  /** How bubblewrap is tried: replaced in tests. */
+  tryBubblewrap = probeBubblewrap,
+): Promise<{ mode: SandboxMode; bubblewrap: 'works' | string | null }> {
+  if (setting !== 'bwrap' && setting !== 'auto') return { mode: setting, bubblewrap: null };
+  const probe = await tryBubblewrap(probeDir);
+  if (probe.works) return { mode: 'bwrap', bubblewrap: 'works' };
+  if (setting === 'bwrap') {
     throw new Error(
-      `COMPILE_SANDBOX=bwrap but bubblewrap could not start avr-gcc: ${probe.stderr.trim()}\n` +
+      `COMPILE_SANDBOX=bwrap but bubblewrap could not start avr-gcc: ${probe.reason}\n` +
         'Install bubblewrap and avr-gcc, or run the worker in its container with COMPILE_SANDBOX=container.',
     );
+  }
+  return { mode: 'container', bubblewrap: probe.reason };
+}
+
+/** The configuration with its isolation decided, and what bubblewrap said when it was tried. */
+export async function settleSandbox(
+  configured: WorkerConfig,
+): Promise<{ config: RunningConfig; bubblewrap: 'works' | string | null }> {
+  const probeDir = await mkdtemp(path.join(tmpdir(), 'banglalab-probe-'));
+  try {
+    const { mode, bubblewrap } = await chooseSandbox(configured.sandbox, probeDir);
+    return { config: { ...configured, sandbox: mode }, bubblewrap };
+  } finally {
+    await rm(probeDir, { recursive: true, force: true });
   }
 }

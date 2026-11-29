@@ -7,10 +7,12 @@ import { execFileSync } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { Compiler } from '../src/compiler';
 import { loadConfig } from '../src/config';
+import { settleSandbox } from '../src/sandbox';
 
 const dir = new URL('../../../packages/board-emulators/fixtures/starters/', import.meta.url);
 const toolchain = `avr-gcc ${execFileSync('avr-gcc', ['-dumpfullversion']).toString().trim()}`;
-const compiler = new Compiler(loadConfig(), toolchain);
+const { config } = await settleSandbox(loadConfig());
+const compiler = new Compiler(config, toolchain);
 
 for (const file of (await readdir(dir)).filter((f) => f.endsWith('.ino')).sort()) {
   const source = await readFile(new URL(file, dir), 'utf8');

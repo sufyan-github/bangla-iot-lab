@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { WorkerConfig } from './config';
+import type { RunningConfig } from './config';
 import {
   ARDUINO_CORE_VERSION,
   ARDUINO_FLAGS,
@@ -165,7 +165,7 @@ export class Compiler {
   private readonly queue: JobQueue;
 
   constructor(
-    private readonly config: WorkerConfig,
+    private readonly config: RunningConfig,
     /** e.g. "avr-gcc 14.3.0"; part of every cache key. */
     readonly toolchain: string,
   ) {

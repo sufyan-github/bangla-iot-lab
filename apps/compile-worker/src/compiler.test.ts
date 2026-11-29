@@ -1,3 +1,4 @@
+import { chooseSandbox } from './sandbox';
 import { describe, expect, it } from 'vitest';
 import { Compiler, parseGccDiagnostics } from './compiler';
 import { loadConfig } from './config';
@@ -30,7 +31,7 @@ describe('gcc diagnostics parser', () => {
 
 describe('cache key', () => {
   const request = { board: 'uno', language: 'c', source: 'int main(void){}' } as const;
-  const config = loadConfig({});
+  const config = { ...loadConfig({}), sandbox: 'bwrap' as const };
 
   it('is stable for identical input', () => {
     const compiler = new Compiler(config, 'avr-gcc 14.3.0');
@@ -54,5 +55,39 @@ describe('configuration', () => {
     expect(loadConfig({}).sandbox).toBe('bwrap');
     expect(() => loadConfig({ COMPILE_SANDBOX: 'none', NODE_ENV: 'production' })).toThrow();
     expect(() => loadConfig({ COMPILE_SANDBOX: 'docker' })).toThrow();
+    expect(loadConfig({ COMPILE_SANDBOX: 'auto' }).sandbox).toBe('auto');
+  });
+});
+
+describe('choosing the sandbox (D-124)', () => {
+  const works = async () => ({ works: true as const });
+  const fails = async () => ({
+    works: false as const,
+    reason: 'No permissions to create new namespace',
+  });
+
+  it('takes bubblewrap under auto where it works, and says so', async () => {
+    expect(await chooseSandbox('auto', '/tmp', works)).toEqual({
+      mode: 'bwrap',
+      bubblewrap: 'works',
+    });
+  });
+
+  it('falls back to the container under auto, keeping bubblewrap’s reason', async () => {
+    expect(await chooseSandbox('auto', '/tmp', fails)).toEqual({
+      mode: 'container',
+      bubblewrap: 'No permissions to create new namespace',
+    });
+  });
+
+  it('refuses to start when bubblewrap was asked for and does not work', async () => {
+    await expect(chooseSandbox('bwrap', '/tmp', fails)).rejects.toThrow(/could not start/);
+  });
+
+  it('does not try bubblewrap for the container or none', async () => {
+    expect(await chooseSandbox('container', '/tmp', fails)).toEqual({
+      mode: 'container',
+      bubblewrap: null,
+    });
   });
 });

@@ -11,10 +11,12 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { Compiler } from '../src/compiler';
 import { loadConfig } from '../src/config';
+import { settleSandbox } from '../src/sandbox';
 import { esp32SourceHash } from '../src/esp32-library';
 
 const dir = new URL('../../../packages/board-emulators/fixtures/esp32-starters/', import.meta.url);
-const compiler = new Compiler(loadConfig(), 'esp32-starters');
+const { config } = await settleSandbox(loadConfig());
+const compiler = new Compiler(config, 'esp32-starters');
 const { toolchain } = await compiler.prepareEsp32();
 
 const built: Record<string, { sourceHash: string; bytes: number }> = {};
