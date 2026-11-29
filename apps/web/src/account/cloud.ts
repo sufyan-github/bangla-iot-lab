@@ -1,4 +1,4 @@
-import { isCircuitDocument, migrateCircuit } from '@banglalab/shared';
+import { isCircuitDocument, isObservationTable, migrateCircuit } from '@banglalab/shared';
 import { projectStore, type BoardProgram, type ProjectRecord } from '../storage/projects';
 import { call, type Answer } from './client';
 
@@ -10,20 +10,21 @@ export interface CloudProject {
 }
 
 /**
- * What goes to the cloud: the name, the circuit and the programs' source. The
- * compiled firmware stays behind (it is large, and is built again on upload).
+ * What goes to the cloud: the name, the circuit, the programs' source, the
+ * logic sheet and the observation table. The compiled firmware stays behind
+ * (it is large, and is built again on upload).
  */
 function documentOf(project: ProjectRecord) {
   const programs: Record<string, BoardProgram> = {};
   for (const [boardId, program] of Object.entries(project.programs)) {
     programs[boardId] = { ...program, hex: null, hexSource: null };
   }
-  const extra = project as ProjectRecord & { sheet?: unknown };
   return {
     name: project.name,
     circuit: project.circuit,
     programs,
-    ...(extra.sheet === undefined ? {} : { sheet: extra.sheet }),
+    ...(project.sheet === undefined ? {} : { sheet: project.sheet }),
+    ...(project.observations === undefined ? {} : { observations: project.observations }),
   };
 }
 
@@ -51,6 +52,7 @@ export async function openFromCloud(id: string): Promise<Answer<ProjectRecord>> 
       circuit: unknown;
       programs?: Record<string, BoardProgram>;
       sheet?: unknown;
+      observations?: unknown;
     };
   }>(`/v1/projects/${id}`);
   if (!answer.ok) return answer;
@@ -62,6 +64,8 @@ export async function openFromCloud(id: string): Promise<Answer<ProjectRecord>> 
     circuit,
     programs: document.programs ?? {},
     ...(document.sheet === undefined ? {} : ({ sheet: document.sheet } as object)),
+    // A table the lab cannot read is left behind, not the whole project.
+    ...(isObservationTable(document.observations) ? { observations: document.observations } : {}),
   });
   await projectStore.setCloud(record.id, id, version);
   return { ok: true, value: record };

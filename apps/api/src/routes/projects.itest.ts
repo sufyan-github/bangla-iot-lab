@@ -54,11 +54,16 @@ describe('projects in the cloud', () => {
     expect(first.statusCode).toBe(201);
     const { id } = first.json();
     expect(first.json().version).toBe(1);
+    // The observation table (D-120) goes with the project.
+    const secondDocument = {
+      ...doc('LED ২', 470),
+      observations: { columns: ['R1:V'], rows: [{ at: 0, values: { 'R1:V': 2.1 } }] },
+    };
     const second = await app.inject({
       method: 'POST',
       url: '/v1/projects',
       headers,
-      payload: { id, document: doc('LED ২', 470) },
+      payload: { id, document: secondDocument },
     });
     expect(second.json()).toEqual({ id, version: 2 });
 
@@ -67,7 +72,8 @@ describe('projects in the cloud', () => {
       expect.objectContaining({ id, title: 'LED ২', version: 2 }),
     ]);
     const opened = await app.inject({ method: 'GET', url: `/v1/projects/${id}`, headers });
-    expect(opened.json()).toMatchObject({ version: 2, document: doc('LED ২', 470) });
+    expect(opened.json()).toMatchObject({ version: 2 });
+    expect(opened.json().document).toEqual(secondDocument);
     // The first version is still kept: saving never rewrites one.
     const { rows } = await database.pool.query(
       'select version from project_versions order by version',

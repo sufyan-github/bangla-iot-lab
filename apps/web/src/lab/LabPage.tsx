@@ -26,6 +26,7 @@ import { setBuzzing } from './sound';
 import { matchingStarter } from './starters';
 import { useLab } from './store';
 import { useRail, useWorkspace } from './workspace';
+import { ObservationsPanel, useAutoReadingsTimer } from './Observations';
 
 const SAVE_DELAY_MS = 400;
 
@@ -64,10 +65,10 @@ function useAutosave(enabled: boolean) {
     const save = () => {
       clearTimeout(timer);
       timer = undefined;
-      const { projectId, name, circuit, programs, settings, sheet, setSaveState } =
+      const { projectId, name, circuit, programs, settings, sheet, observations, setSaveState } =
         useLab.getState();
       if (!projectId) return;
-      projectStore.save(projectId, { name, circuit, programs, settings, sheet }).then(
+      projectStore.save(projectId, { name, circuit, programs, settings, sheet, observations }).then(
         () => setSaveState('saved'),
         () => setSaveState('error'),
       );
@@ -78,7 +79,8 @@ function useAutosave(enabled: boolean) {
         state.name === previous.name &&
         state.programs === previous.programs &&
         state.settings === previous.settings &&
-        state.sheet === previous.sheet
+        state.sheet === previous.sheet &&
+        state.observations === previous.observations
       ) {
         return;
       }
@@ -508,6 +510,7 @@ const TAB_LABELS = {
   circuit: 'code.tabCircuit',
   code: 'code.tabCode',
   signals: 'code.tabSignals',
+  observe: 'observe.tab',
   network: 'network.tab',
 } as const;
 
@@ -559,6 +562,7 @@ export function LabPage() {
     }
   });
   useBuzzerSound(muted);
+  useAutoReadingsTimer();
   const toggleMute = () => {
     setMuted(!muted);
     try {
@@ -567,7 +571,9 @@ export function LabPage() {
       // Private mode: the choice lasts for this visit.
     }
   };
-  const [tab, setTab] = useState<'lesson' | 'circuit' | 'code' | 'signals' | 'network'>('circuit');
+  const [tab, setTab] = useState<'lesson' | 'circuit' | 'code' | 'signals' | 'observe' | 'network'>(
+    'circuit',
+  );
   const [networkView, setNetworkView] = useState<'web' | 'iot' | 'ble'>('web');
   const canvasOnly = useWorkspace((s) => s.canvasOnly);
   const messages = useLab((s) => s.result?.diagnostics.length ?? 0);
@@ -600,7 +606,7 @@ export function LabPage() {
   }
 
   const saveText = { saved: 'lab.saved', saving: 'lab.saving', error: 'lab.saveError' } as const;
-  const tabs = (['lesson', 'circuit', 'code', 'signals', 'network'] as const)
+  const tabs = (['lesson', 'circuit', 'code', 'signals', 'observe', 'network'] as const)
     .filter((id) => id !== 'code' || boardId !== undefined)
     .filter((id) => id !== 'network' || esp32Id !== undefined)
     .filter((id) => id !== 'lesson' || hasLesson);
@@ -643,7 +649,7 @@ export function LabPage() {
   const workPanel = !(wide && canvasOnly) && (
     <WorkPanel
       wide={wide}
-      width={showCode ? '34rem' : '22rem'}
+      width={showCode ? '34rem' : tab === 'observe' ? '30rem' : '22rem'}
       panelRef={panelRef}
       tabs={(upright) =>
         tabs.map((id) => (
@@ -713,6 +719,8 @@ export function LabPage() {
         </>
       ) : tab === 'signals' ? (
         <SignalsPanel />
+      ) : tab === 'observe' ? (
+        <ObservationsPanel />
       ) : tab === 'network' && esp32Id !== undefined ? (
         <>
           <div

@@ -5,7 +5,9 @@ import {
   emptyCircuit,
   blockAsSheet,
   emptySheet,
+  emptyObservations,
   isLogicSheet,
+  isObservationTable,
   updateBlock,
   flipPart,
   isHole,
@@ -17,6 +19,7 @@ import {
   type BoardPartType,
   type CircuitDocument,
   type LogicSheet,
+  type ObservationTable,
   type SheetEdit,
   type EditError,
   type EditResult,
@@ -89,6 +92,9 @@ interface LabState {
   settings: Record<string, string>;
   /** The project's logic sheet: a circuit of logic symbols, apart from the breadboard. */
   sheet: LogicSheet;
+  /** What the student has measured, a row at a time (D-120); kept with the project. */
+  observations: ObservationTable;
+  setObservations(observations: ObservationTable): void;
   selectedId: string | null;
   tool: Tool;
   /** A part that stands beside the breadboards, picked from the list and not yet put down (D-108). */
@@ -338,6 +344,8 @@ export const useLab = create<LabState>((set, get) => {
     programs: {},
     settings: {},
     sheet: emptySheet(),
+    observations: emptyObservations(),
+    setObservations: (observations) => set({ observations }),
     uploads: {},
     probes: [],
     selectedId: null,
@@ -364,6 +372,9 @@ export const useLab = create<LabState>((set, get) => {
         programs: project.programs,
         settings: project.settings ?? {},
         sheet: isLogicSheet(project.sheet) ? project.sheet : emptySheet(),
+        observations: isObservationTable(project.observations)
+          ? project.observations
+          : emptyObservations(),
         openBlockId: null,
         sheetPast: [],
         sheetFuture: [],

@@ -11,6 +11,23 @@ import { describe, expect, it } from 'vitest';
 import { projectStore } from './projects';
 
 describe('local project storage', () => {
+  it('keeps the observation table, and refuses one it could not reopen', async () => {
+    const project = await projectStore.create({ name: 'x', circuit: emptyCircuit(), programs: {} });
+    const observations = {
+      columns: ['BAT1:voltage', 'LED1:I'],
+      rows: [{ at: 1000, values: { 'BAT1:voltage': 9, 'LED1:I': 0.02 }, note: 'প্রথম' }],
+    };
+    const content = { name: 'x', circuit: emptyCircuit(), programs: {} };
+    await projectStore.save(project.id, { ...content, observations });
+    expect((await projectStore.get(project.id))!.observations).toEqual(observations);
+    await expect(
+      projectStore.save(project.id, {
+        ...content,
+        observations: { columns: ['LED1'], rows: [] },
+      }),
+    ).rejects.toThrow('observation table');
+  });
+
   it('keeps the logic sheet, and refuses one it could not reopen', async () => {
     const project = await projectStore.create({ name: 'x', circuit: emptyCircuit(), programs: {} });
     const placed = addSheetElement(emptySheet(), 'AND', 4, 4);

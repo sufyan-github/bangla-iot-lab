@@ -1,9 +1,11 @@
 import {
   isCircuitDocument,
   isLogicSheet,
+  isObservationTable,
   migrateCircuit,
   type CircuitDocument,
   type LogicSheet,
+  type ObservationTable,
 } from '@banglalab/shared';
 import Dexie, { type Table } from 'dexie';
 
@@ -79,6 +81,8 @@ export interface ProjectRecord {
   settings?: Record<string, string>;
   /** The logic sheet, when the project has one. */
   sheet?: LogicSheet;
+  /** The observation table (D-120), when the student has started one. */
+  observations?: ObservationTable;
   /** The project's id in the cloud, and the version last saved there or taken from there. */
   cloudId?: string;
   cloudVersion?: number;
@@ -86,7 +90,7 @@ export interface ProjectRecord {
 
 export type ProjectContent = Pick<
   ProjectRecord,
-  'name' | 'circuit' | 'programs' | 'lesson' | 'settings' | 'sheet'
+  'name' | 'circuit' | 'programs' | 'lesson' | 'settings' | 'sheet' | 'observations'
 >;
 
 class LabDatabase extends Dexie {
@@ -143,6 +147,9 @@ export const projectStore = {
     if (!isCircuitDocument(content.circuit)) throw new Error('Refusing to save an invalid circuit');
     if (content.sheet !== undefined && !isLogicSheet(content.sheet)) {
       throw new Error('Refusing to save an invalid logic sheet');
+    }
+    if (content.observations !== undefined && !isObservationTable(content.observations)) {
+      throw new Error('Refusing to save an invalid observation table');
     }
     const updated = await database.projects.update(id, { ...content, updatedAt: Date.now() });
     if (updated === 0) throw new Error(`Project ${id} no longer exists`);

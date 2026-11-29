@@ -69,6 +69,12 @@ make no promise of compatibility, except that saved circuits are always migrated
 
 ### Added
 
+- **Observation table**: a new "Table" tab, like a practical notebook.
+  Choose what to measure (a part's voltage, current or power, or a setting
+  such as a battery's voltage or a resistor's value), then add rows with
+  "Take a reading", or let the timer add one every few seconds. Each row can
+  have a note. The table is saved with the project, in the cloud too, and
+  can be downloaded as CSV or printed on its own.
 - **A build of the web app for Cloudflare Workers**, with security and
   caching headers and a check that no private material is in it; the browser
   tests run against it in Cloudflare's own runtime. Not deployed.

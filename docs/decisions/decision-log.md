@@ -2663,3 +2663,32 @@ brings it back; the arrow on the button points the way the list will go, and
 the choice is remembered on that computer. Hidden, it still opens under the
 pointer as before. The work panel still starts folded, and a phone is
 unchanged: there the list is a narrow column that opens on a tap.
+
+## D-120 — The observation table
+
+Chosen by the owner on 29 November 2026: a table of measured values, as in a
+practical notebook, where students choose what to measure and keep rows of
+different readings, both by a press and by a timer.
+
+- **Columns.** Each is one quantity of one part, named "part:what": a
+  reading of the running circuit (V, I, P) or one of the part's settings
+  (a battery's voltage, a resistor's value, the light on an LDR, a switch
+  being closed). One unit for the whole column, in its heading: volts,
+  milliamperes, milliwatts, ohms, a fraction as a percentage. At most 10.
+- **Rows.** "Take a reading" adds a row of the chosen columns as they are
+  now; the timer adds one every 1, 2, 5, 10 or 30 seconds. Time is the lab's
+  own clock for a circuit that changes over time (it stops when paused), and
+  the time since it was switched on for a steady one, which has no clock.
+  Stopped, a reading has no value and is shown as a dash; a setting still
+  has its value. Each row can have a note (up to 200 characters) and can be
+  removed. At most 500 rows.
+- **Kept with the project**, apart from the circuit (the field
+  `observations`, like the logic sheet), so the circuit's format and its
+  version do not change. A row keeps its values by column, so choosing other
+  columns never mixes a row up. It goes to the cloud with the project; the
+  server checks only its shape, and the lab leaves behind a table it cannot
+  read rather than the whole project.
+- **Out**: a CSV file (headings with units, the time in seconds, the note)
+  and a printed sheet of the table alone. Nothing leaves the device for
+  either. The printing (`print.ts`) is shared with the notebook view of the
+  diagram, which comes next.

@@ -10,8 +10,8 @@ export const MAX_DOCUMENT_BYTES = 1024 * 1024;
 export const MAX_PROJECTS = 200;
 
 /**
- * A project as the lab saves it: the circuit, the programs' source and the
- * logic sheet. Checked only for shape here; the lab checks it fully when it
+ * A project as the lab saves it: the circuit, the programs' source, the
+ * logic sheet and the observation table. Checked only for shape here; the lab checks it fully when it
  * opens it, as it does for a project saved on the device.
  */
 const ProjectDocument = Type.Object({
@@ -22,6 +22,7 @@ const ProjectDocument = Type.Object({
   ),
   programs: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
   sheet: Type.Optional(Type.Unknown()),
+  observations: Type.Optional(Type.Unknown()),
 });
 const ProjectId = Type.Object({ id: Type.String({ format: 'uuid' }) });
 
