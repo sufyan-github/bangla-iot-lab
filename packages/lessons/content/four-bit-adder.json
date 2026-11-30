@@ -1,0 +1,237 @@
+{
+  "id": "four-bit-adder",
+  "order": 53,
+  "after": ["half-adder"],
+  "parts": [],
+  "sheet": true,
+  "title": {
+    "bn": "৪-বিট অ্যাডার: দুটো সংখ্যা যোগ",
+    "en": "A 4-bit adder: adding two numbers"
+  },
+  "summary": {
+    "bn": "আটটা সুইচে দুটো ৪-বিট সংখ্যা দাও, অ্যাডার যোগফল হেক্স অঙ্কে দেখায়, আর ১৫ পেরোলে ক্যারি বাতি জ্বলে।",
+    "en": "Set two 4-bit numbers on eight switches; the adder shows their sum on a hex digit, and a carry lamp lights past 15."
+  },
+  "setup": {
+    "board": "esp32"
+  },
+  "steps": [
+    {
+      "text": {
+        "bn": "একটা **৪-বিট অ্যাডার** চারটা ফুল অ্যাডার পাশাপাশি জোড়ার মতো: প্রতিটার ক্যারি পরেরটায় যায়। **গাণিতিক** দল থেকে একটা **৪-বিট অ্যাডার** আর **ব্লক** দল থেকে একটা **হেক্স অঙ্ক** বসাও। অ্যাডারের S0–S3-এর দণ্ড থেকে অঙ্কের D0–D3-এর দণ্ডে একটা **বাস** দাও।",
+        "en": "A **4-bit adder** is like four full adders side by side, each one’s carry going to the next. Place a **4-bit adder** from the **Arithmetic** group and a **Hex digit** from the **Blocks** group. Join the adder’s S0–S3 bar to the digit’s D0–D3 bar with a **bus**."
+      },
+      "checks": [
+        {
+          "kind": "sheet-part",
+          "type": "ADD4"
+        },
+        {
+          "kind": "sheet-part",
+          "type": "HEX"
+        },
+        {
+          "kind": "sheet-wired",
+          "from": {
+            "type": "ADD4",
+            "port": "s0"
+          },
+          "to": {
+            "type": "HEX",
+            "port": "d0"
+          }
+        },
+        {
+          "kind": "sheet-wired",
+          "from": {
+            "type": "ADD4",
+            "port": "s3"
+          },
+          "to": {
+            "type": "HEX",
+            "port": "d3"
+          }
+        }
+      ]
+    },
+    {
+      "text": {
+        "bn": "আটটা **সুইচ** বসাও, বাঁয়ে একটার নিচে আরেকটা। প্রথম চারটা A0–A3-এ, পরের চারটা B0–B3-এ দাও। (A0 আর B0 সবচেয়ে ছোট বিট।) **Ci** (ক্যারি ইন) খালি থাকলে LOW ধরা হয়; চাইলে একটা ধ্রুবক 0 দাও।",
+        "en": "Place eight **Switches**, one below another on the left. Join the first four to A0–A3 and the next four to B0–B3. (A0 and B0 are the smallest bits.) **Ci** (carry in) is read as LOW when it is left unjoined; you may give it a constant 0."
+      },
+      "checks": [
+        {
+          "kind": "sheet-part",
+          "type": "input",
+          "count": 8
+        },
+        {
+          "kind": "sheet-wired",
+          "from": {
+            "type": "input",
+            "port": "q"
+          },
+          "to": {
+            "type": "ADD4",
+            "port": "a0"
+          }
+        },
+        {
+          "kind": "sheet-wired",
+          "from": {
+            "type": "input",
+            "port": "q"
+          },
+          "to": {
+            "type": "ADD4",
+            "port": "a3"
+          }
+        },
+        {
+          "kind": "sheet-wired",
+          "from": {
+            "type": "input",
+            "port": "q"
+          },
+          "to": {
+            "type": "ADD4",
+            "port": "b0"
+          }
+        },
+        {
+          "kind": "sheet-wired",
+          "from": {
+            "type": "input",
+            "port": "q"
+          },
+          "to": {
+            "type": "ADD4",
+            "port": "b3"
+          }
+        }
+      ]
+    },
+    {
+      "text": {
+        "bn": "৫ + ৩ করো: ৫ = 0101, তাই A0 আর A2 চালু; ৩ = 0011, তাই B0 আর B1 চালু। হেক্স অঙ্কে ৮ দেখাবে।",
+        "en": "Work out 5 + 3: 5 = 0101, so turn on A0 and A2; 3 = 0011, so turn on B0 and B1. The hex digit shows 8."
+      },
+      "checks": [
+        {
+          "kind": "sheet-value",
+          "type": "HEX",
+          "equals": 8,
+          "label": {
+            "bn": "হেক্স অঙ্কে ৮ দেখিয়েছে",
+            "en": "The hex digit showed 8"
+          }
+        }
+      ]
+    },
+    {
+      "text": {
+        "bn": "অ্যাডারের **Co** (ক্যারি আউট) একটা **বাতিতে** দাও। এবার ৯ + ৯ করো: ৯ = 1001, তাই A0, A3, B0, B3 চালু, বাকিগুলো বন্ধ। যোগফল ১৮, চার বিটে আঁটে না: অঙ্কে ২ দেখায় আর ক্যারি বাতি জ্বলে, মানে ১৬ + ২।",
+        "en": "Join the adder’s **Co** (carry out) to a **Lamp**. Now work out 9 + 9: 9 = 1001, so A0, A3, B0 and B3 on, the rest off. The sum, 18, does not fit in four bits: the digit shows 2 and the carry lamp lights, meaning 16 + 2."
+      },
+      "checks": [
+        {
+          "kind": "sheet-wired",
+          "from": {
+            "type": "ADD4",
+            "port": "cout"
+          },
+          "to": {
+            "type": "output",
+            "port": "a"
+          }
+        },
+        {
+          "kind": "sheet-value",
+          "type": "ADD4",
+          "equals": 18,
+          "label": {
+            "bn": "অ্যাডার ১৮ যোগ করেছে",
+            "en": "The adder added up 18"
+          }
+        },
+        {
+          "kind": "sheet-value",
+          "type": "output",
+          "equals": 1,
+          "label": {
+            "bn": "ক্যারি বাতি জ্বলেছে",
+            "en": "The carry lamp lit"
+          }
+        }
+      ]
+    }
+  ],
+  "learned": {
+    "bn": [
+      "৪-বিট অ্যাডার চারটা ফুল অ্যাডারের মতো, প্রতিটার ক্যারি পরেরটায় যায়।",
+      "চার বিটে ১৫ পর্যন্ত আঁটে; বেশি হলে ক্যারি আউট HIGH হয়, যার মান ১৬।",
+      "বাস দিয়ে অনেকগুলো বিট একবারে জোড়া যায়।"
+    ],
+    "en": [
+      "A 4-bit adder is like four full adders, each one’s carry going to the next.",
+      "Four bits hold up to 15; past that the carry out goes HIGH, worth 16.",
+      "A bus joins many bits at once."
+    ]
+  },
+  "tryNext": {
+    "bn": "একই সুইচ দিয়ে **৪-বিট সাবট্রাক্টর** আর **৪-বিট কম্পারেটর** চালাও: ৪ − ৯ দিলে কী দেখায়, আর ধার (Bo) কখন HIGH হয়?",
+    "en": "Drive a **4-bit subtractor** and a **4-bit comparator** from the same switches: what does 4 − 9 show, and when does the borrow (Bo) go HIGH?"
+  },
+  "quiz": [
+    {
+      "question": {
+        "bn": "চার বিটে সবচেয়ে বড় কোন সংখ্যা রাখা যায়?",
+        "en": "What is the largest number four bits hold?"
+      },
+      "choices": [
+        {
+          "bn": "৮",
+          "en": "8"
+        },
+        {
+          "bn": "১৫",
+          "en": "15"
+        },
+        {
+          "bn": "১৬",
+          "en": "16"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "bn": "চার বিটে ১৬টা সংখ্যা, ০ থেকে ১৫।",
+        "en": "Four bits hold 16 numbers, 0 to 15."
+      }
+    },
+    {
+      "question": {
+        "bn": "১২ + ৭ করলে হেক্স অঙ্ক কী দেখায়, আর ক্যারি বাতি?",
+        "en": "Working out 12 + 7, what does the hex digit show, and the carry lamp?"
+      },
+      "choices": [
+        {
+          "bn": "৩, বাতি জ্বলে",
+          "en": "3, lamp lit"
+        },
+        {
+          "bn": "১৯, বাতি নেভা",
+          "en": "19, lamp dark"
+        },
+        {
+          "bn": "F, বাতি জ্বলে",
+          "en": "F, lamp lit"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "bn": "১২ + ৭ = ১৯ = ১৬ + ৩: অঙ্কে ৩, আর ক্যারি ১৬-এর জন্য বাতি জ্বলে।",
+        "en": "12 + 7 = 19 = 16 + 3: the digit shows 3, and the carry lamp lights for the 16."
+      }
+    }
+  ]
+}

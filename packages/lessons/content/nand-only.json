@@ -1,0 +1,162 @@
+{
+  "id": "nand-only",
+  "order": 52,
+  "after": ["half-adder"],
+  "parts": [],
+  "sheet": true,
+  "title": {
+    "bn": "শুধু NAND দিয়ে সব গেট",
+    "en": "Every gate from NAND alone"
+  },
+  "summary": {
+    "bn": "NAND গেট দিয়ে NOT, AND আর OR বানাও, তারপর শিটকে দিয়ে শুধু NAND-এ একটা XOR বানিয়ে নাও।",
+    "en": "Make NOT, AND and OR from NAND gates, then have the sheet build an XOR from NAND gates only."
+  },
+  "setup": {
+    "board": "esp32"
+  },
+  "steps": [
+    {
+      "text": {
+        "bn": "NAND-কে বলে **সর্বজনীন গেট**: শুধু NAND দিয়েই যেকোনো লজিক সার্কিট বানানো যায়। শুরু NOT দিয়ে।\n\nএকটা **সুইচ**, একটা **NAND** আর একটা **বাতি** বসাও। সুইচ থেকে NAND-এর **দুটো** ইনপুটেই তার দাও, আর NAND-এর আউটপুট বাতিতে। **সারণি বানাও** চেপে দেখো: এটা NOT।",
+        "en": "NAND is called a **universal gate**: any logic circuit can be built from NAND gates alone. Start with NOT.\n\nPlace a **Switch**, a **NAND** and a **Lamp**. Wire the switch to **both** of the NAND’s inputs, and its output to the lamp. Press **Make the table** and see: this is NOT."
+      },
+      "checks": [
+        {
+          "kind": "sheet-part",
+          "type": "NAND"
+        },
+        {
+          "kind": "sheet-column",
+          "column": "10"
+        }
+      ]
+    },
+    {
+      "text": {
+        "bn": "এবার AND: একটা NAND, তারপর তার আউটপুট উল্টাতে আরেকটা NAND-কে NOT হিসেবে। দুটো সুইচ লাগবে: A আর B প্রথম NAND-এ, তার আউটপুট দ্বিতীয় NAND-এর দুই ইনপুটে, আর দ্বিতীয়টার আউটপুট বাতিতে।",
+        "en": "Now AND: a NAND, and then a second NAND used as a NOT to turn its output over. You need two switches: A and B to the first NAND, its output to both inputs of the second, and the second’s output to the lamp."
+      },
+      "checks": [
+        {
+          "kind": "sheet-part",
+          "type": "NAND",
+          "count": 2
+        },
+        {
+          "kind": "sheet-column",
+          "column": "0001"
+        }
+      ]
+    },
+    {
+      "text": {
+        "bn": "এবার OR, তিনটা NAND দিয়ে: দুটো NAND NOT হিসেবে A আর B উল্টায়, আর তৃতীয় NAND দুটো উল্টানো সংকেত নেয়। (A̅ NAND B̅ = A + B: এটাই ডি মরগানের সূত্র।)",
+        "en": "Now OR, from three NAND gates: two NANDs used as NOT turn A and B over, and a third NAND takes the two turned-over signals. (A̅ NAND B̅ = A + B: this is De Morgan’s law.)"
+      },
+      "checks": [
+        {
+          "kind": "sheet-part",
+          "type": "NAND",
+          "count": 3
+        },
+        {
+          "kind": "sheet-column",
+          "column": "0111"
+        }
+      ]
+    },
+    {
+      "text": {
+        "bn": "হাতে না বানিয়ে শিটকেও বলতে পারো। **সারণি থেকে সার্কিট** চাপো, সমীকরণে লেখো `A'B + AB'` (XOR), **শুধু NAND গেট দিয়ে** বেছে নাও, তারপর **সার্কিট বানাও**। শিটে যা আছে তা সরিয়ে নতুন সার্কিট বসবে।",
+        "en": "Instead of building by hand, you can ask the sheet. Press **Circuit from a table**, type `A'B + AB'` (XOR) as the expression, tick **NAND gates only**, then **Build the circuit**. It takes away what is on the sheet and puts the new circuit there."
+      },
+      "checks": [
+        {
+          "kind": "sheet-part",
+          "type": "NAND",
+          "count": 4
+        },
+        {
+          "kind": "sheet-column",
+          "column": "0110"
+        }
+      ]
+    },
+    {
+      "text": {
+        "bn": "সারণি বানিয়ে দেখো, বাতির কলাম 0110: দুটো সুইচ আলাদা হলেই বাতি জ্বলে। কারখানায় একটাই ধরনের গেট বানানো সহজ আর সস্তা, তাই অনেক চিপ ভেতরে শুধু NAND দিয়েই তৈরি।",
+        "en": "Make the table and see that the lamp’s column is 0110: the lamp lights only when the two switches differ. A factory finds one kind of gate easier and cheaper to make, so many chips are built from NAND gates alone inside."
+      },
+      "checks": []
+    }
+  ],
+  "learned": {
+    "bn": [
+      "NAND-এর দুই ইনপুট জুড়ে দিলে সেটা NOT।",
+      "NAND-এর পর NOT দিলে AND; উল্টানো দুই ইনপুটের NAND হলো OR।",
+      "শুধু NAND দিয়েই যেকোনো সার্কিট বানানো যায়।"
+    ],
+    "en": [
+      "A NAND with its two inputs joined is a NOT.",
+      "A NAND followed by a NOT is an AND; a NAND of two turned-over inputs is an OR.",
+      "Any circuit can be built from NAND gates alone."
+    ]
+  },
+  "tryNext": {
+    "bn": "একই কাজ NOR দিয়ে করো: NOR-ও সর্বজনীন গেট। দুই ইনপুট জোড়া NOR কী দেয়?",
+    "en": "Do the same with NOR: NOR is a universal gate too. What does a NOR with its two inputs joined give?"
+  },
+  "quiz": [
+    {
+      "question": {
+        "bn": "NAND-এর দুটো ইনপুট একসঙ্গে জুড়লে সেটা কোন গেট?",
+        "en": "A NAND with both inputs joined together is which gate?"
+      },
+      "choices": [
+        {
+          "bn": "AND",
+          "en": "AND"
+        },
+        {
+          "bn": "NOT",
+          "en": "NOT"
+        },
+        {
+          "bn": "OR",
+          "en": "OR"
+        }
+      ],
+      "answer": 1,
+      "why": {
+        "bn": "দুই ইনপুটই A হলে A NAND A = A̅।",
+        "en": "With both inputs A, A NAND A = A̅."
+      }
+    },
+    {
+      "question": {
+        "bn": "শুধু NAND দিয়ে OR বানাতে কয়টা NAND লাগে?",
+        "en": "How many NAND gates make an OR?"
+      },
+      "choices": [
+        {
+          "bn": "১টা",
+          "en": "1"
+        },
+        {
+          "bn": "২টা",
+          "en": "2"
+        },
+        {
+          "bn": "৩টা",
+          "en": "3"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "bn": "দুটো A আর B উল্টায়, তৃতীয়টা A̅ NAND B̅ = A + B দেয়।",
+        "en": "Two turn A and B over, and the third gives A̅ NAND B̅ = A + B."
+      }
+    }
+  ]
+}

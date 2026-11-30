@@ -32,6 +32,8 @@ export function standaloneSvg(svg: SVGSVGElement): string {
   copy.setAttribute('color', '#000000');
   copy.removeAttribute('class');
   copy.removeAttribute('style');
+  // What is only there for the screen (the logic sheet's grid dots) stays off the paper.
+  for (const skipped of copy.querySelectorAll('[data-print="skip"]')) skipped.remove();
   // Paper behind it, so it is white wherever it is opened.
   const paper = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
   paper.setAttribute('width', '100%');

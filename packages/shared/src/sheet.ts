@@ -25,6 +25,17 @@ export const SHEET_KINDS = [
   'DFF',
   'JKFF',
   'TFF',
+  'SRFF',
+  'SRL',
+  'DL',
+  'MUX4',
+  'MUX8',
+  'DMX4',
+  'ENC4',
+  'PENC',
+  'ADD4',
+  'SUB4',
+  'CMP4',
   'HEX',
   'SEG7',
   'BCD7',
@@ -34,8 +45,15 @@ export const SHEET_KINDS = [
   'RAM',
   'SUB',
 ] as const;
-/** Flip-flops: their outputs change only on their clock's rising edge. */
-export const SHEET_MEMORY_KINDS = ['DFF', 'JKFF', 'TFF'] as const;
+/**
+ * Elements that remember one bit: the flip-flops, which change only on their
+ * clock's rising edge, and the latches, which follow their inputs while enabled.
+ */
+export const SHEET_MEMORY_KINDS = ['DFF', 'JKFF', 'TFF', 'SRFF', 'SRL', 'DL'] as const;
+/** Latches: they have no clock, and change as soon as their inputs say so. */
+export const SHEET_LATCH_KINDS = ['SRL', 'DL'] as const;
+/** Flip-flops that may be given PRE and CLR pins, which set or clear them at once. */
+export const SHEET_PRESET_KINDS = ['DFF', 'JKFF', 'TFF', 'SRFF'] as const;
 /** Blocks that hold a number (a count, a register's value, a memory's words), changed on a clock edge. */
 export const SHEET_STORE_KINDS = ['CNT', 'REG', 'RAM'] as const;
 /** How many 4-bit words the RAM block holds. */
@@ -73,6 +91,40 @@ export const SHEET_PORTS: Record<
   DFF: { inputs: ['d', 'clk'], outputs: ['q', 'nq'] },
   JKFF: { inputs: ['j', 'clk', 'k'], outputs: ['q', 'nq'] },
   TFF: { inputs: ['t', 'clk'], outputs: ['q', 'nq'] },
+  /** A clocked SR flip-flop: S sets it and R clears it at the rising edge; both HIGH is not allowed. */
+  SRFF: { inputs: ['s', 'clk', 'r'], outputs: ['q', 'nq'] },
+  /** An SR latch (two NOR gates): S sets it, R clears it, at once; both HIGH is not allowed. */
+  SRL: { inputs: ['s', 'r'], outputs: ['q', 'nq'] },
+  /** A gated D latch: while EN is HIGH, Q follows D; while it is LOW, Q holds. */
+  DL: { inputs: ['d', 'en'], outputs: ['q', 'nq'] },
+  /** Four data inputs, and S1 S0 choosing which one Y is. */
+  MUX4: { inputs: ['d0', 'd1', 'd2', 'd3', 's0', 's1'], outputs: ['y'] },
+  /** Eight data inputs, and S2 S1 S0 choosing which one Y is. */
+  MUX8: {
+    inputs: ['d0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 's0', 's1', 's2'],
+    outputs: ['y'],
+  },
+  /** A demultiplexer: D goes to the output S1 S0 chooses; the others are LOW. */
+  DMX4: { inputs: ['d', 's0', 's1'], outputs: ['y0', 'y1', 'y2', 'y3'] },
+  /** A 4-to-2 encoder: the number of the input that is HIGH (one at a time). */
+  ENC4: { inputs: ['d0', 'd1', 'd2', 'd3'], outputs: ['a0', 'a1'] },
+  /** A priority encoder: the number of the highest input that is HIGH; V is HIGH if any is. */
+  PENC: { inputs: ['d0', 'd1', 'd2', 'd3'], outputs: ['a0', 'a1', 'v'] },
+  /** A 4-bit adder: S and the carry out of A + B + Cin. */
+  ADD4: {
+    inputs: ['a0', 'a1', 'a2', 'a3', 'b0', 'b1', 'b2', 'b3', 'cin'],
+    outputs: ['s0', 's1', 's2', 's3', 'cout'],
+  },
+  /** A 4-bit subtractor: D is A − B − Bin, and Bout is HIGH when it had to borrow. */
+  SUB4: {
+    inputs: ['a0', 'a1', 'a2', 'a3', 'b0', 'b1', 'b2', 'b3', 'bin'],
+    outputs: ['d0', 'd1', 'd2', 'd3', 'bout'],
+  },
+  /** A 4-bit comparator: whether A is less than, equal to or greater than B. */
+  CMP4: {
+    inputs: ['a0', 'a1', 'a2', 'a3', 'b0', 'b1', 'b2', 'b3'],
+    outputs: ['lt', 'eq', 'gt'],
+  },
   /** Shows its four inputs (D0 the smallest) as one hexadecimal digit. */
   HEX: { inputs: ['d0', 'd1', 'd2', 'd3'], outputs: [] },
   /** A seven-segment display: each segment, and the dot, lit while its input is HIGH. */
@@ -107,13 +159,23 @@ export const MAX_BLOCKS = 12;
 /** How much of the grid each kind takes, wide by high: most take 3 × 3; blocks with many ports are taller. */
 const SIZES: Partial<Record<SheetKind, { w: number; h: number }>> = {
   DEC: { w: 3, h: 4 },
+  MUX4: { w: 3, h: 7 },
+  MUX8: { w: 3, h: 12 },
+  DMX4: { w: 3, h: 5 },
+  ENC4: { w: 3, h: 5 },
+  PENC: { w: 3, h: 5 },
+  ADD4: { w: 4, h: 10 },
+  SUB4: { w: 4, h: 10 },
+  CMP4: { w: 4, h: 9 },
   SEG7: { w: 4, h: 9 },
   BCD7: { w: 3, h: 8 },
   CNT: { w: 3, h: 5 },
   REG: { w: 3, h: 5 },
   RAM: { w: 4, h: 9 },
 };
-export function sheetSize(element: Pick<SheetElement, 'kind'> & { pins?: number[] }): {
+export function sheetSize(
+  element: Pick<SheetElement, 'kind'> & { pins?: number[]; preset?: boolean },
+): {
   w: number;
   h: number;
 } {
@@ -121,8 +183,13 @@ export function sheetSize(element: Pick<SheetElement, 'kind'> & { pins?: number[
     const [ins = 1, outs = 1] = element.pins ?? [];
     return { w: SIZE, h: Math.max(SIZE, Math.max(ins, outs) + 1) };
   }
+  // With PRE and CLR, a flip-flop grows so each input has a grid line of its own.
+  if (element.preset && PRESET_KINDS.includes(element.kind))
+    return { w: SIZE, h: SHEET_PORTS[element.kind].inputs.length + 3 };
   return SIZES[element.kind] ?? { w: SIZE, h: SIZE };
 }
+
+const PRESET_KINDS: readonly SheetKind[] = SHEET_PRESET_KINDS;
 
 /** Most elements take a 3 × 3 block of the grid. */
 const SIZE = 3;
@@ -131,7 +198,9 @@ const WIDE_GATES: readonly SheetKind[] = SHEET_WIDE_GATES;
 const GATE_INPUTS = ['a', 'b', 'c', 'd'];
 
 /** An element's ports: a gate has as many inputs as it was given. */
-export function sheetPorts(element: Pick<SheetElement, 'kind' | 'inputs'> & { pins?: number[] }): {
+export function sheetPorts(
+  element: Pick<SheetElement, 'kind' | 'inputs'> & { pins?: number[]; preset?: boolean },
+): {
   inputs: readonly string[];
   outputs: readonly string[];
 } {
@@ -143,6 +212,9 @@ export function sheetPorts(element: Pick<SheetElement, 'kind' | 'inputs'> & { pi
     };
   }
   const base = SHEET_PORTS[element.kind];
+  // PRE at the top and CLR at the bottom, as a textbook draws them.
+  if (element.preset && PRESET_KINDS.includes(element.kind))
+    return { inputs: ['pre', ...base.inputs, 'clr'], outputs: base.outputs };
   if (WIDE_GATES.includes(element.kind) && element.inputs) {
     return { inputs: GATE_INPUTS.slice(0, element.inputs), outputs: base.outputs };
   }
@@ -199,6 +271,17 @@ export const SheetElementSchema = Type.Object({
     Type.Literal('DFF'),
     Type.Literal('JKFF'),
     Type.Literal('TFF'),
+    Type.Literal('SRFF'),
+    Type.Literal('SRL'),
+    Type.Literal('DL'),
+    Type.Literal('MUX4'),
+    Type.Literal('MUX8'),
+    Type.Literal('DMX4'),
+    Type.Literal('ENC4'),
+    Type.Literal('PENC'),
+    Type.Literal('ADD4'),
+    Type.Literal('SUB4'),
+    Type.Literal('CMP4'),
     Type.Literal('HEX'),
     Type.Literal('SEG7'),
     Type.Literal('BCD7'),
@@ -218,6 +301,18 @@ export const SheetElementSchema = Type.Object({
   on: Type.Optional(Type.Boolean()),
   /** A gate: how many inputs it has, 2 (the default) to 4. */
   inputs: Type.Optional(Type.Integer({ minimum: 2, maximum: 4 })),
+  /**
+   * A flip-flop: true when it has PRE and CLR pins, which (HIGH) set or clear
+   * it at once, whatever the clock does.
+   */
+  preset: Type.Optional(Type.Literal(true)),
+  /**
+   * A gate, a switch, a lamp or a clock: the way its output points, when not
+   * to the right (east).
+   */
+  facing: Type.Optional(
+    Type.Union([Type.Literal('south'), Type.Literal('west'), Type.Literal('north')]),
+  ),
   /** A clock: how many times a second it ticks. */
   hz: Type.Optional(Type.Number({ minimum: 0.2, maximum: 10 })),
   /** A name the student gives it ("A", "Sum"), shown instead of its id. */
@@ -358,6 +453,17 @@ const PREFIX: Record<SheetKind, string> = {
   DFF: 'FF',
   JKFF: 'FF',
   TFF: 'FF',
+  SRFF: 'FF',
+  SRL: 'L',
+  DL: 'L',
+  MUX4: 'MX',
+  MUX8: 'MX',
+  DMX4: 'DMX',
+  ENC4: 'ENC',
+  PENC: 'ENC',
+  ADD4: 'ADD',
+  SUB4: 'SB',
+  CMP4: 'CMP',
   HEX: 'HEX',
   SEG7: 'SEG',
   BCD7: 'BCD',
@@ -386,15 +492,15 @@ function nextId(sheet: LogicSheet, prefix: string): string {
   for (let n = 1; ; n++) if (!used.has(`${prefix}${n}`)) return `${prefix}${n}`;
 }
 
-type Placed = Pick<SheetElement, 'kind' | 'x' | 'y' | 'pins'>;
+type Placed = Pick<SheetElement, 'kind' | 'x' | 'y' | 'pins' | 'preset'>;
 /** True when two elements' blocks of the grid share any square. */
 const overlaps = (a: Placed, b: Placed) => {
   const [sa, sb] = [sheetSize(a), sheetSize(b)];
   return a.x < b.x + sb.w && b.x < a.x + sa.w && a.y < b.y + sb.h && b.y < a.y + sa.h;
 };
 /** The nearest place to (x, y) where the element lies wholly on the sheet. */
-const onSheet = (kind: SheetKind, x: number, y: number, pins?: number[]) => {
-  const { w, h } = sheetSize({ kind, pins });
+const onSheet = (element: Pick<SheetElement, 'kind' | 'pins' | 'preset'>, x: number, y: number) => {
+  const { w, h } = sheetSize(element);
   return {
     x: Math.max(0, Math.min(SHEET_WIDTH - w, Math.round(x))),
     y: Math.max(0, Math.min(SHEET_HEIGHT - h, Math.round(y))),
@@ -416,7 +522,7 @@ export function addSheetElement(
   const extra = block
     ? { block: block.id, pins: [block.inputs.length, block.outputs.length] as [number, number] }
     : {};
-  const at = onSheet(kind, x, y, extra.pins);
+  const at = onSheet({ kind, pins: extra.pins }, x, y);
   if (sheet.elements.some((e) => overlaps(e, { kind, ...at, ...extra })))
     return { ok: false, error: 'taken' };
   const id = nextId(sheet, PREFIX[kind]);
@@ -437,7 +543,7 @@ export function addSheetElement(
 export function moveSheetElement(sheet: LogicSheet, id: string, x: number, y: number): SheetEdit {
   const element = sheet.elements.find((e) => e.id === id);
   if (!element) return { ok: false, error: 'missing' };
-  const at = onSheet(element.kind, x, y, element.pins);
+  const at = onSheet(element, x, y);
   if (sheet.elements.some((e) => e.id !== id && overlaps(e, { ...element, ...at })))
     return { ok: false, error: 'taken' };
   return {
@@ -451,14 +557,36 @@ export function moveSheetElement(sheet: LogicSheet, id: string, x: number, y: nu
 export const sheetName = (element: Pick<SheetElement, 'id' | 'label'>) =>
   element.label ?? element.id;
 
+/** Elements that may be turned to face another way: their pins go round with them. */
+export const SHEET_TURNING_KINDS = [
+  'input',
+  'button',
+  'const',
+  'output',
+  'clock',
+  ...SHEET_GATES,
+] as const;
+const TURNING_KINDS: readonly SheetKind[] = SHEET_TURNING_KINDS;
+export type SheetFacing = 'east' | 'south' | 'west' | 'north';
+/** The way an element faces next, turned a quarter clockwise. */
+export const nextFacing = (facing: SheetFacing = 'east'): SheetFacing =>
+  (({ east: 'south', south: 'west', west: 'north', north: 'east' }) as const)[facing];
+
 /**
- * Changes a switch's position or a constant's value, a clock's speed, a gate's inputs, or the name
- * shown (an empty name takes it away).
+ * Changes a switch's position or a constant's value, a clock's speed, a gate's inputs, the name
+ * shown (an empty name takes it away), whether a flip-flop has PRE and CLR, or the way it faces.
  */
 export function setSheetElement(
   sheet: LogicSheet,
   id: string,
-  change: { on?: boolean; hz?: number; inputs?: number; label?: string },
+  change: {
+    on?: boolean;
+    hz?: number;
+    inputs?: number;
+    label?: string;
+    preset?: boolean;
+    facing?: SheetFacing;
+  },
 ): SheetEdit {
   const element = sheet.elements.find((e) => e.id === id);
   if (!element) return { ok: false, error: 'missing' };
@@ -472,7 +600,22 @@ export function setSheetElement(
     next.on = change.on;
   if (change.hz !== undefined && element.kind === 'clock')
     next.hz = Math.max(0.2, Math.min(10, change.hz));
+  if (change.facing !== undefined && TURNING_KINDS.includes(element.kind)) {
+    if (change.facing === 'east') delete next.facing;
+    else next.facing = change.facing;
+  }
   let wires = sheet.wires;
+  if (change.preset !== undefined && PRESET_KINDS.includes(element.kind)) {
+    if (change.preset) next.preset = true;
+    else {
+      delete next.preset;
+      wires = wires.filter((w) => w.to !== `${id}.pre` && w.to !== `${id}.clr`);
+    }
+    // Grown taller, it must still fit where it is.
+    const others = sheet.elements.filter((e) => e.id !== id);
+    if (!inside(next) || others.some((e) => overlaps(e, next)))
+      return { ok: false, error: 'taken' };
+  }
   if (change.inputs !== undefined && WIDE_GATES.includes(element.kind)) {
     next.inputs = Math.max(2, Math.min(4, Math.round(change.inputs)));
     // Wires to inputs the gate no longer has go with them.
@@ -801,6 +944,40 @@ const GROUPS: Partial<
   DEC: [
     { letter: 'a', side: 'input' },
     { letter: 'y', side: 'output' },
+  ],
+  MUX4: [
+    { letter: 'd', side: 'input' },
+    { letter: 's', side: 'input' },
+  ],
+  MUX8: [
+    { letter: 'd', side: 'input' },
+    { letter: 's', side: 'input' },
+  ],
+  DMX4: [
+    { letter: 's', side: 'input' },
+    { letter: 'y', side: 'output' },
+  ],
+  ENC4: [
+    { letter: 'd', side: 'input' },
+    { letter: 'a', side: 'output' },
+  ],
+  PENC: [
+    { letter: 'd', side: 'input' },
+    { letter: 'a', side: 'output' },
+  ],
+  ADD4: [
+    { letter: 'a', side: 'input' },
+    { letter: 'b', side: 'input' },
+    { letter: 's', side: 'output' },
+  ],
+  SUB4: [
+    { letter: 'a', side: 'input' },
+    { letter: 'b', side: 'input' },
+    { letter: 'd', side: 'output' },
+  ],
+  CMP4: [
+    { letter: 'a', side: 'input' },
+    { letter: 'b', side: 'input' },
   ],
 };
 

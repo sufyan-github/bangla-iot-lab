@@ -4,9 +4,13 @@ import {
   SHEET_DELAYS,
   SHEET_GATES,
   SHEET_HEIGHT,
+  SHEET_MEMORY_KINDS,
+  SHEET_PRESET_KINDS,
+  SHEET_TURNING_KINDS,
   SHEET_WIDE_GATES,
   SHEET_WIDTH,
   addSheetElement,
+  nextFacing,
   blockAsSheet,
   connectBus,
   connectSheet,
@@ -21,7 +25,6 @@ import {
   sheetPinGroups,
   setSheetDelay,
   setSheetElement,
-  sevenSegmentDigit,
   sheetName,
   sheetPorts,
   sheetSize,
@@ -29,11 +32,15 @@ import {
   type SheetElement,
   type SheetError,
   type SheetClip,
+  type SheetFacing,
   type SheetKind,
 } from '@banglalab/shared';
 import {
+  circuitFromTable,
   evaluateSheet,
+  readExpression,
   nextSheetClockChange,
+  sheetShownValues,
   sheetTruthTable,
   simplestSum,
   simplestTerms,
@@ -43,6 +50,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useT } from '../i18n';
 import { useLab } from './store';
+import { downloadPng, printDiagram } from './diagram/export';
 import { KMap } from './KMap';
 import { CELL, ElementBody, HIGH, ToolGlyph, type SheetTool } from './sheet-parts';
 import { TimingDiagram } from './TimingDiagram';
@@ -53,19 +61,58 @@ const LOW = 'var(--color-line)';
 /** What was copied last; it outlives the view, so it can be pasted into another project. */
 let sheetClipboard: SheetClip | null = null;
 
-/** Where a port sits, in grid steps: inputs on the left edge, outputs on the right. */
-function portPoint(element: SheetElement, port: string): { x: number; y: number } {
+type Point = { x: number; y: number };
+/** A step (dx, dy) as it is once an element facing this way has turned with it, about its middle. */
+const TURN: Record<SheetFacing, (dx: number, dy: number) => [number, number]> = {
+  east: (dx, dy) => [dx, dy],
+  south: (dx, dy) => [-dy, dx],
+  west: (dx, dy) => [-dx, -dy],
+  north: (dx, dy) => [dy, -dx],
+};
+/** How far each way of facing turns a gate's symbol, in degrees. */
+const ANGLE: Record<SheetFacing, number> = { east: 0, south: 90, west: 180, north: 270 };
+const RIGHT: Point = { x: 1, y: 0 };
+const LEFT: Point = { x: -1, y: 0 };
+
+/**
+ * Where a port sits, in grid steps: inputs on the left edge and outputs on the
+ * right, turned round with the element when it faces another way.
+ */
+function portPoint(element: SheetElement, port: string): Point {
   const { inputs, outputs } = sheetPorts(element);
   const side = inputs.includes(port) ? inputs : outputs;
   const index = side.indexOf(port);
   // Spread evenly down the side: one in the middle, two at the thirds, and so on.
   const { w, h } = sheetSize(element);
-  const y = element.y + (h * (index + 1)) / (side.length + 1);
-  return { x: inputs.includes(port) ? element.x : element.x + w, y };
+  const [dx, dy] = TURN[element.facing ?? 'east'](
+    (inputs.includes(port) ? 0 : w) - w / 2,
+    (h * (index + 1)) / (side.length + 1) - h / 2,
+  );
+  return { x: element.x + w / 2 + dx, y: element.y + h / 2 + dy };
 }
 
-/** A wire's path from an output at a to an input at b, in grid steps, drawn in right angles. */
-function wirePath(a: { x: number; y: number }, b: { x: number; y: number }): string {
+/** The way out of an element at a port, one grid step: right of an output, left of an input, turned. */
+function portOutward(element: SheetElement, port: string): Point {
+  const [dx, dy] = TURN[element.facing ?? 'east'](
+    sheetPorts(element).inputs.includes(port) ? -1 : 1,
+    0,
+  );
+  return { x: dx, y: dy };
+}
+
+/**
+ * A wire's path from an output at a to an input at b, in grid steps, drawn in
+ * right angles; leaving and reaching a turned element the way its pins point.
+ */
+function wirePath(a: Point, b: Point, out: Point = RIGHT, into: Point = LEFT): string {
+  if (out.x !== 1 || into.x !== -1) {
+    const [a1, b1] = [
+      { x: a.x + out.x, y: a.y + out.y },
+      { x: b.x + into.x, y: b.y + into.y },
+    ];
+    const middle = (a1.x + b1.x) / 2;
+    return `M${a.x * CELL} ${a.y * CELL}L${a1.x * CELL} ${a1.y * CELL}H${middle * CELL}V${b1.y * CELL}H${b1.x * CELL}L${b.x * CELL} ${b.y * CELL}`;
+  }
   const middle = b.x > a.x ? (a.x + b.x) / 2 : a.x + 1;
   return b.x > a.x
     ? `M${a.x * CELL} ${a.y * CELL}H${middle * CELL}V${b.y * CELL}H${b.x * CELL}`
@@ -137,12 +184,35 @@ function useSheetState(
 
 /** The toolbar's groups: what is placed on the sheet, by what it does. */
 const TOOL_GROUPS: { id: string; items: SheetTool[] }[] = [
-  { id: 'select', items: ['select'] },
+  { id: 'select', items: ['select', 'pan'] },
   { id: 'io', items: ['input', 'button', 'const', 'output', 'clock'] },
   { id: 'gates', items: ['AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR', 'XNOR', 'BUF'] },
-  { id: 'blocks', items: ['MUX', 'DEC', 'BCD7', 'FA', 'HEX', 'SEG7'] },
-  { id: 'memory', items: ['DFF', 'JKFF', 'TFF', 'CNT', 'REG', 'RAM'] },
+  {
+    id: 'blocks',
+    items: ['MUX', 'MUX4', 'MUX8', 'DMX4', 'DEC', 'ENC4', 'PENC', 'BCD7', 'HEX', 'SEG7'],
+  },
+  { id: 'arith', items: ['FA', 'ADD4', 'SUB4', 'CMP4'] },
+  { id: 'memory', items: ['SRL', 'DL', 'SRFF', 'DFF', 'JKFF', 'TFF', 'CNT', 'REG', 'RAM'] },
 ];
+
+/** How much bigger than the page's width the sheet may be drawn. */
+const ZOOMS = [1, 1.5, 2, 3] as const;
+const MEMORY: readonly string[] = SHEET_MEMORY_KINDS;
+const PRESETS: readonly string[] = SHEET_PRESET_KINDS;
+const TURNING: readonly string[] = SHEET_TURNING_KINDS;
+const GATES: readonly string[] = SHEET_GATES;
+
+/** A truth table being written to build a circuit from, with what was typed for it. */
+interface Building {
+  inputs: number;
+  outputs: boolean[];
+  text: string;
+  /** True when the text typed cannot be read. */
+  bad: boolean;
+  nand: boolean;
+  /** True while asking whether to replace what is on the sheet. */
+  asking: boolean;
+}
 
 /**
  * The logic sheet: switches, lamps, clocks, gates and flip-flops drawn as
@@ -219,23 +289,7 @@ export function SheetView() {
   const [timing, setTiming] = useState(false);
   // What the displays and lamps show, for a lesson's checks.
   useEffect(() => {
-    const values = sheet.elements.flatMap((e): { type: string; value: number }[] => {
-      const level = (port: string) => state.levels[`${e.id}.${port}`] === true;
-      if (e.kind === 'output') return [{ type: e.kind, value: level('a') ? 1 : 0 }];
-      if (e.kind === 'HEX') {
-        const value = [0, 1, 2, 3].reduce((sum, bit) => sum + (level(`d${bit}`) ? 1 << bit : 0), 0);
-        return [{ type: e.kind, value }];
-      }
-      // The digit a seven-segment display shows, or -1 when its segments make none.
-      if (e.kind === 'SEG7') {
-        const lit = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].filter((segment) => level(segment));
-        return [{ type: e.kind, value: sevenSegmentDigit(lit.join('')) ?? -1 }];
-      }
-      if (e.kind === 'CNT' || e.kind === 'REG')
-        return [{ type: e.kind, value: state.store[e.id]?.[0] ?? 0 }];
-      return [];
-    });
-    useLab.getState().setSheetValues(values);
+    useLab.getState().setSheetValues(sheetShownValues(sheet, state));
   }, [sheet, state]);
   const [tool, setTool] = useState<SheetTool>('select');
   /** The elements chosen, or one wire. */
@@ -267,6 +321,17 @@ export function SheetView() {
     moved: boolean;
   } | null>(null);
   const svg = useRef<SVGSVGElement>(null);
+  /** The box the sheet scrolls in, when it is drawn bigger than it. */
+  const scroller = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState<(typeof ZOOMS)[number]>(1);
+  /** The sheet being moved by hand: where the pointer and the scroll were when it started. */
+  const [panning, setPanning] = useState<{
+    x: number;
+    y: number;
+    left: number;
+    top: number;
+  } | null>(null);
+  const [building, setBuilding] = useState<Building | null>(null);
 
   // A table made earlier no longer fits a changed sheet.
   useEffect(() => setTable(null), [sheet]);
@@ -294,6 +359,17 @@ export function SheetView() {
   const onBackground = (event: PointerEvent) => {
     setPending(null);
     const at = gridAt(event);
+    if (tool === 'pan') {
+      const box = scroller.current;
+      if (box)
+        setPanning({
+          x: event.clientX,
+          y: event.clientY,
+          left: box.scrollLeft,
+          top: box.scrollTop,
+        });
+      return;
+    }
     if (tool === 'select') {
       // Dragging over the background chooses what the box takes in.
       const adding = event.shiftKey || event.ctrlKey || event.metaKey;
@@ -349,6 +425,12 @@ export function SheetView() {
     } else if (event.key === 'Escape') {
       setSelection([]);
       setPending(null);
+    } else if (event.key.toLowerCase() === 'r' && !command) {
+      // R turns the chosen gate, switch or lamp a quarter clockwise.
+      const [only] = selection;
+      const element = selection.length === 1 && sheet.elements.find((e) => e.id === only);
+      if (!element || !TURNING.includes(element.kind)) return;
+      apply((s) => setSheetElement(s, element.id, { facing: nextFacing(element.facing) }));
     } else if (event.key === ' ' && !target?.closest('button, a')) {
       // Space holds down the push button that is chosen, as a finger would.
       const [only] = selection;
@@ -399,8 +481,8 @@ export function SheetView() {
   const floating = state.floating.filter((port) => !port.startsWith('OUT'));
   const blocks = sheet.blocks ?? [];
   const toolName = (id: SheetTool) =>
-    id === 'select'
-      ? t('sheet.tool.select')
+    id === 'select' || id === 'pan'
+      ? t(`sheet.tool.${id}`)
       : id.startsWith('block:')
         ? (blocks.find((b) => `block:${b.id}` === id)?.name ?? id)
         : kindName(id as SheetKind);
@@ -486,15 +568,58 @@ export function SheetView() {
           />
         )}
       </div>
-      <p className="border-b border-line bg-paper px-4 py-1.5 text-sm text-ink-soft">
-        {pending && pinGroupOf(sheet, pending)
-          ? t('sheet.hint.bus')
-          : pending
-            ? t('sheet.hint.wire')
-            : tool === 'select'
-              ? t('sheet.hint.select')
-              : t('sheet.hint.place')}
-      </p>
+      <div className="flex items-center gap-3 border-b border-line bg-paper px-4 py-1.5">
+        <p className="min-w-0 flex-1 text-sm text-ink-soft">
+          {pending && pinGroupOf(sheet, pending)
+            ? t('sheet.hint.bus')
+            : pending
+              ? t('sheet.hint.wire')
+              : tool === 'select' || tool === 'pan'
+                ? t('sheet.hint.select')
+                : t('sheet.hint.place')}
+        </p>
+        {/* How big the sheet is drawn: bigger than the page, it scrolls, or is moved by hand. */}
+        <div className="flex shrink-0 items-center gap-1" data-testid="sheet-zoom">
+          <button
+            type="button"
+            data-testid="sheet-zoom-out"
+            aria-label={t('lab.zoomOut')}
+            title={t('lab.zoomOut')}
+            disabled={zoom === ZOOMS[0]}
+            onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)]!)}
+            className="chip min-h-9 min-w-9 justify-center px-2 text-base disabled:opacity-40"
+          >
+            −
+          </button>
+          <span className="w-12 text-center text-sm tabular-nums" data-testid="sheet-zoom-level">
+            {Math.round(zoom * 100)}%
+          </span>
+          <button
+            type="button"
+            data-testid="sheet-zoom-in"
+            aria-label={t('lab.zoomIn')}
+            title={t('lab.zoomIn')}
+            disabled={zoom === ZOOMS.at(-1)}
+            onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)]!)}
+            className="chip min-h-9 min-w-9 justify-center px-2 text-base disabled:opacity-40"
+          >
+            +
+          </button>
+          {zoom !== 1 && (
+            <button
+              type="button"
+              data-testid="sheet-zoom-fit"
+              onClick={() => {
+                setZoom(1);
+                if (tool === 'pan') setTool('select');
+              }}
+              className="chip min-h-9 px-2.5 text-sm"
+            >
+              {t('sheet.zoomFit')}
+            </button>
+          )}
+        </div>
+      </div>
       {openBlockId && (
         <div
           data-testid="sheet-block-open"
@@ -516,14 +641,30 @@ export function SheetView() {
           </button>
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-auto bg-paper p-3">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-auto bg-paper p-3">
         <svg
           ref={svg}
           data-testid="sheet-canvas"
+          data-zoom={zoom}
           viewBox={`0 0 ${SHEET_WIDTH * CELL} ${SHEET_HEIGHT * CELL}`}
-          className="block w-full max-w-[60rem] touch-none rounded-xl bg-surface text-ink"
-          onPointerDown={(event) => event.target === event.currentTarget && onBackground(event)}
+          // Zoomed in, the sheet is wider than its box, which scrolls; the grid stays 40 × 24.
+          style={{ width: `${zoom * 100}%`, maxWidth: `${zoom * 60}rem` }}
+          className={`block touch-none rounded-xl bg-surface text-ink ${
+            tool === 'pan' ? (panning ? 'cursor-grabbing' : 'cursor-grab') : ''
+          }`}
+          onPointerDown={(event) => {
+            // Moving the sheet by hand starts wherever the pointer goes down on it.
+            if (tool === 'pan' || event.target === event.currentTarget) onBackground(event);
+          }}
           onPointerMove={(event) => {
+            if (panning) {
+              const box = scroller.current;
+              if (box) {
+                box.scrollLeft = panning.left - (event.clientX - panning.x);
+                box.scrollTop = panning.top - (event.clientY - panning.y);
+              }
+              return;
+            }
             const at = gridAt(event);
             if (box) setBox({ ...box, x1: at.x, y1: at.y });
             if (!drag) return;
@@ -531,7 +672,9 @@ export function SheetView() {
             const dy = Math.round(at.y - drag.sy);
             if (dx !== drag.dx || dy !== drag.dy) setDrag({ ...drag, dx, dy, moved: true });
           }}
+          onPointerLeave={() => setPanning(null)}
           onPointerUp={() => {
+            setPanning(null);
             if (box) {
               const [left, right] = [Math.min(box.x0, box.x1), Math.max(box.x0, box.x1)];
               const [top, bottom] = [Math.min(box.y0, box.y1), Math.max(box.y0, box.y1)];
@@ -571,6 +714,7 @@ export function SheetView() {
             height={SHEET_HEIGHT * CELL}
             fill="url(#sheet-grid)"
             pointerEvents="none"
+            data-print="skip"
           />
           {[...new Set(sheet.wires.flatMap((w) => (w.bus ? [w.bus] : [])))].map((bus) => {
             const wires = sheet.wires.filter((w) => w.bus === bus);
@@ -602,7 +746,13 @@ export function SheetView() {
             const chosenBus = selected === bus;
             const label = { x: ((a.x + b.x) / 2) * CELL, y: Math.min(a.y, b.y) * CELL };
             return (
-              <g key={bus} data-bus={bus} data-value={value} data-width={wires.length}>
+              <g
+                key={bus}
+                data-bus={bus}
+                data-value={value}
+                data-width={wires.length}
+                pointerEvents={tool === 'pan' ? 'none' : undefined}
+              >
                 <path
                   d={d}
                   fill="none"
@@ -643,10 +793,20 @@ export function SheetView() {
               const from = sheet.elements.find((e) => e.id === fromId);
               const to = sheet.elements.find((e) => e.id === toId);
               if (!from || !to) return null;
-              const d = wirePath(portPoint(place(from), fromPort!), portPoint(place(to), toPort!));
+              const d = wirePath(
+                portPoint(place(from), fromPort!),
+                portPoint(place(to), toPort!),
+                portOutward(from, fromPort!),
+                portOutward(to, toPort!),
+              );
               const high = state.levels[wire.from] === true;
               return (
-                <g key={wire.id} data-wire={wire.id} data-high={high ? 'true' : 'false'}>
+                <g
+                  key={wire.id}
+                  data-wire={wire.id}
+                  data-high={high ? 'true' : 'false'}
+                  pointerEvents={tool === 'pan' ? 'none' : undefined}
+                >
                   <path
                     d={d}
                     fill="none"
@@ -677,12 +837,13 @@ export function SheetView() {
                     ? String(state.levels[`${element.id}.a`] === true)
                     : element.kind === 'input' ||
                         element.kind === 'button' ||
-                        element.kind === 'const'
+                        element.kind === 'const' ||
+                        MEMORY.includes(element.kind)
                       ? String(state.levels[`${element.id}.q`] === true)
-                      : element.kind === 'DFF'
-                        ? String(state.memory[element.id] === true)
-                        : undefined
+                      : undefined
                 }
+                data-facing={element.facing}
+                pointerEvents={tool === 'pan' ? 'none' : undefined}
                 transform={`translate(${at.x * CELL} ${at.y * CELL})`}
               >
                 <rect
@@ -724,12 +885,26 @@ export function SheetView() {
                   }}
                 />
                 <g pointerEvents="none">
-                  <ElementBody
-                    element={element}
-                    state={state}
-                    label={sheetName(element)}
-                    block={blocks.find((b) => b.id === element.block)}
-                  />
+                  {/* A turned gate's symbol turns with it; its name stays upright, in a corner. */}
+                  <g
+                    transform={
+                      element.facing && GATES.includes(element.kind)
+                        ? `rotate(${ANGLE[element.facing]} ${(sheetSize(element).w * CELL) / 2} ${(sheetSize(element).h * CELL) / 2})`
+                        : undefined
+                    }
+                  >
+                    <ElementBody
+                      element={element}
+                      state={state}
+                      label={element.facing ? '' : sheetName(element)}
+                      block={blocks.find((b) => b.id === element.block)}
+                    />
+                  </g>
+                  {element.facing && GATES.includes(element.kind) && (
+                    <text x={3} y={9} fontSize={8} fill="var(--color-ink-soft)">
+                      {sheetName(element)}
+                    </text>
+                  )}
                   <text
                     x={sheetSize(element).w * CELL - 3}
                     y={9}
@@ -742,7 +917,7 @@ export function SheetView() {
                     element.kind === 'const' ||
                     element.kind === 'output' ||
                     element.kind === 'clock' ||
-                    element.kind === 'DFF' ||
+                    MEMORY.includes(element.kind) ||
                     (element.label && !(SHEET_GATES as readonly string[]).includes(element.kind))
                       ? sheetName(element)
                       : ''}
@@ -777,11 +952,13 @@ export function SheetView() {
                 {[...ports.inputs, ...ports.outputs].map((port) => {
                   const point = portPoint({ ...element, x: 0, y: 0 }, port);
                   const name = `${element.id}.${port}`;
-                  const isInput = ports.inputs.includes(port);
+                  // A short leg from the pin into the symbol, the way the element faces.
+                  const outward = portOutward(element, port);
+                  const leg = ports.inputs.includes(port) ? 12 : 10;
                   return (
                     <g key={port}>
                       <path
-                        d={`M${point.x * CELL} ${point.y * CELL}H${point.x * CELL + (isInput ? 12 : -10)}`}
+                        d={`M${point.x * CELL} ${point.y * CELL}l${-outward.x * leg} ${-outward.y * leg}`}
                         stroke={state.levels[name] ? HIGH : 'currentColor'}
                         strokeWidth={1.6}
                         pointerEvents="none"
@@ -976,6 +1153,38 @@ export function SheetView() {
                 />
               </label>
             )}
+            {selectedElement && PRESETS.includes(selectedElement.kind) && (
+              <label className="flex min-h-11 items-center gap-2 rounded-lg border-2 border-line px-3">
+                <input
+                  type="checkbox"
+                  data-testid="sheet-preset"
+                  checked={selectedElement.preset === true}
+                  onChange={(event) =>
+                    apply((s) =>
+                      setSheetElement(s, selectedElement.id, { preset: event.target.checked }),
+                    )
+                  }
+                  className="size-4 accent-amber"
+                />
+                <span className="font-medium">{t('sheet.preset')}</span>
+              </label>
+            )}
+            {selectedElement && TURNING.includes(selectedElement.kind) && (
+              <button
+                type="button"
+                data-testid="sheet-turn"
+                onClick={() =>
+                  apply((s) =>
+                    setSheetElement(s, selectedElement.id, {
+                      facing: nextFacing(selectedElement.facing),
+                    }),
+                  )
+                }
+                className="min-h-11 rounded-lg border-2 border-line px-3 font-medium hover:border-ink-soft"
+              >
+                {t('sheet.turn')}
+              </button>
+            )}
             <button
               type="button"
               data-testid="sheet-undo"
@@ -1026,6 +1235,46 @@ export function SheetView() {
             </fieldset>
             <button
               type="button"
+              data-testid="sheet-build"
+              aria-expanded={building !== null}
+              onClick={() =>
+                setBuilding(
+                  building
+                    ? null
+                    : {
+                        inputs: 2,
+                        outputs: [false, false, false, false],
+                        text: '',
+                        bad: false,
+                        nand: false,
+                        asking: false,
+                      },
+                )
+              }
+              className={`min-h-11 rounded-lg border-2 px-3 font-medium hover:border-ink-soft ${
+                building ? 'border-amber bg-amber-soft' : 'border-line'
+              }`}
+            >
+              {t('sheet.build')}
+            </button>
+            <button
+              type="button"
+              data-testid="sheet-png"
+              onClick={() => svg.current && void downloadPng(svg.current, t('sheet.fileName'))}
+              className="min-h-11 rounded-lg border-2 border-line px-3 font-medium hover:border-ink-soft"
+            >
+              {t('sheet.picture')}
+            </button>
+            <button
+              type="button"
+              data-testid="sheet-print"
+              onClick={() => svg.current && printDiagram(svg.current)}
+              className="min-h-11 rounded-lg border-2 border-line px-3 font-medium hover:border-ink-soft"
+            >
+              {t('sheet.print')}
+            </button>
+            <button
+              type="button"
               data-testid="sheet-timing"
               aria-pressed={timing}
               onClick={() => setTiming(!timing)}
@@ -1069,6 +1318,29 @@ export function SheetView() {
                 {t('sheet.cancel')}
               </button>
             </form>
+          )}
+          {building && (
+            <BuildForm
+              building={building}
+              onChange={setBuilding}
+              onBuild={() => {
+                if (sheet.elements.length > 0 && !building.asking) {
+                  setBuilding({ ...building, asking: true });
+                  return;
+                }
+                const built = circuitFromTable(building, { nand: building.nand });
+                const result = apply((s) =>
+                  built
+                    ? { ok: true, sheet: { ...s, elements: built.elements, wires: built.wires } }
+                    : { ok: false, error: 'full' },
+                );
+                if (result.ok) {
+                  setBuilding(null);
+                  setSelection([]);
+                  setTool('select');
+                }
+              }}
+            />
           )}
           {timing && <TimingDiagram sheet={sheet} trace={trace} clock={clock} />}
           {table && table !== 'none' && (
@@ -1130,5 +1402,160 @@ export function SheetView() {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The truth table (or expression) a circuit is built from: how many inputs,
+ * the output Y on each row, NAND gates only or not; and, for a sheet that is
+ * not empty, whether to replace what is there.
+ */
+function BuildForm({
+  building,
+  onChange,
+  onBuild,
+}: {
+  building: Building;
+  onChange: (next: Building | null) => void;
+  onBuild: () => void;
+}) {
+  const { t } = useT();
+  const { inputs, outputs } = building;
+  const letters = ['A', 'B', 'C', 'D'].slice(0, inputs);
+  return (
+    <form
+      data-testid="sheet-build-form"
+      className="space-y-3 rounded-[var(--radius-card)] border border-line bg-paper p-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onBuild();
+      }}
+    >
+      <p className="text-sm text-ink-soft">{t('sheet.buildAbout')}</p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-sm text-ink-soft">{t('sheet.inputs')}</span>
+        {[1, 2, 3, 4].map((count) => (
+          <button
+            key={count}
+            type="button"
+            data-testid={`sheet-build-inputs-${count}`}
+            aria-pressed={inputs === count}
+            onClick={() =>
+              onChange({
+                ...building,
+                inputs: count,
+                outputs: new Array<boolean>(1 << count).fill(false),
+                text: '',
+                bad: false,
+                asking: false,
+              })
+            }
+            className={`min-h-11 min-w-11 rounded-lg border-2 font-semibold ${
+              inputs === count ? 'border-amber bg-amber-soft' : 'border-line'
+            }`}
+          >
+            {count}
+          </button>
+        ))}
+      </div>
+      <label className="block space-y-1">
+        <span className="text-sm text-ink-soft">{t('sheet.expression')}</span>
+        <input
+          data-testid="sheet-build-expression"
+          value={building.text}
+          spellCheck={false}
+          autoCapitalize="characters"
+          onChange={(event) => {
+            const text = event.target.value;
+            const read = text.trim() ? readExpression(text) : null;
+            onChange(
+              read
+                ? { ...building, ...read, text, bad: false, asking: false }
+                : { ...building, text, bad: text.trim() !== '', asking: false },
+            );
+          }}
+          className="field min-h-11 w-full max-w-sm font-mono"
+          aria-describedby="sheet-build-expression-hint"
+        />
+        <span id="sheet-build-expression-hint" className="block text-xs text-ink-faint">
+          {t('sheet.expressionHint')}
+        </span>
+      </label>
+      {building.bad && (
+        <p role="alert" className="text-sm font-medium text-danger">
+          {t('sheet.expressionBad')}
+        </p>
+      )}
+      <table className="tabular-nums" data-testid="sheet-build-table">
+        <thead>
+          <tr>
+            {letters.map((letter) => (
+              <th key={letter} className="px-3 py-1 text-left font-semibold">
+                {letter}
+              </th>
+            ))}
+            <th className="px-3 py-1 text-left font-semibold">Y</th>
+          </tr>
+        </thead>
+        <tbody>
+          {outputs.map((high, row) => (
+            <tr key={row} className="border-t border-line">
+              {letters.map((letter, i) => (
+                <td key={letter} className="px-3 py-0.5">
+                  {(row >> (inputs - 1 - i)) & 1}
+                </td>
+              ))}
+              <td className="px-1 py-0.5">
+                <button
+                  type="button"
+                  data-testid="sheet-build-cell"
+                  aria-pressed={high}
+                  onClick={() =>
+                    onChange({
+                      ...building,
+                      outputs: outputs.map((level, r) => (r === row ? !level : level)),
+                      text: '',
+                      bad: false,
+                      asking: false,
+                    })
+                  }
+                  className={`min-h-9 min-w-11 rounded-lg border-2 font-semibold ${
+                    high ? 'border-amber bg-amber-soft' : 'border-line'
+                  }`}
+                >
+                  {high ? 1 : 0}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="font-mono text-lg" data-testid="sheet-build-sum">
+        Y = {simplestSum(inputs, outputs)}
+      </p>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          data-testid="sheet-build-nand"
+          checked={building.nand}
+          onChange={(event) => onChange({ ...building, nand: event.target.checked })}
+          className="size-4 accent-amber"
+        />
+        <span>{t('sheet.nandOnly')}</span>
+      </label>
+      {building.asking && (
+        <p role="alert" className="text-sm font-medium" data-testid="sheet-build-asking">
+          {t('sheet.buildReplace')}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" data-testid="sheet-build-go" className="btn btn-primary">
+          {building.asking ? t('sheet.buildReplaceGo') : t('sheet.buildGo')}
+        </button>
+        <button type="button" className="btn btn-quiet" onClick={() => onChange(null)}>
+          {t('sheet.cancel')}
+        </button>
+      </div>
+    </form>
   );
 }

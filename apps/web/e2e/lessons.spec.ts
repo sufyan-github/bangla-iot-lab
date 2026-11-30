@@ -30,9 +30,9 @@ test('the lessons page lists the kit lessons, then the projects, in order', asyn
   await page.getByTestId('nav-lessons').click();
   await expect(page).toHaveURL(/\/lessons$/);
   const parts = page.getByTestId('lesson-list').getByTestId('lesson-card');
-  await expect(parts).toHaveCount(40);
+  await expect(parts).toHaveCount(43);
   await expect(parts.first()).toHaveAttribute('data-lesson', 'esp32-blink');
-  await expect(parts.last()).toHaveAttribute('data-lesson', 'majority-vote');
+  await expect(parts.last()).toHaveAttribute('data-lesson', 'four-bit-adder');
   await expect(parts.first()).toHaveAttribute('data-state', 'new');
   const projects = page.getByTestId('project-lesson-list').getByTestId('lesson-card');
   await expect(projects).toHaveCount(10);
@@ -42,8 +42,8 @@ test('the lessons page lists the kit lessons, then the projects, in order', asyn
   await expect(projects.first().getByTestId('lesson-after')).toBeVisible();
   // Progress is a row of LEDs: one for every lesson, none lit in a fresh lab.
   const leds = page.getByTestId('led-row').first().locator('.led');
-  await expect(leds).toHaveCount(50);
-  await expect(leds.and(page.locator('[data-led="off"]'))).toHaveCount(50);
+  await expect(leds).toHaveCount(53);
+  await expect(leds.and(page.locator('[data-led="off"]'))).toHaveCount(53);
 });
 
 test('Run in a lesson says what the lesson asked for is still missing, and points at it', async ({

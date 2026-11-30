@@ -2,9 +2,11 @@ import {
   CD4511_DIGITS,
   RAM_WORDS,
   SHEET_GATES,
+  SHEET_LATCH_KINDS,
   SHEET_MEMORY_KINDS,
   SHEET_STORE_KINDS,
   sheetGateOutput,
+  sevenSegmentDigit,
   sheetPorts,
   type LogicSheet,
   type SheetBlock,
@@ -41,6 +43,13 @@ const isGate = (kind: string): kind is (typeof SHEET_GATES)[number] =>
   (SHEET_GATES as readonly string[]).includes(kind);
 const remembers = (kind: string) => (SHEET_MEMORY_KINDS as readonly string[]).includes(kind);
 const stores = (kind: string) => (SHEET_STORE_KINDS as readonly string[]).includes(kind);
+const isLatch = (kind: string) => (SHEET_LATCH_KINDS as readonly string[]).includes(kind);
+/** The number on ports named with a letter and 0 up, the 0 port the smallest bit. */
+const bits = (bit: (port: string) => boolean, letter: string, count: number) =>
+  Array.from({ length: count }, (_, i) => i).reduce(
+    (sum, i) => sum + (bit(`${letter}${i}`) ? 1 << i : 0),
+    0,
+  );
 /** The number on four ports named with a letter and 0 to 3, the 0 port the smallest bit. */
 const nibble = (bit: (port: string) => boolean, letter: string) =>
   [0, 1, 2, 3].reduce((sum, i) => sum + (bit(`${letter}${i}`) ? 1 << i : 0), 0);
@@ -239,8 +248,59 @@ function evaluateFlat(
           put(`${id}.q`, element.on === true);
         else if (kind === 'clock') put(`${id}.q`, sheetClockLevel(element, timeMs));
         else if (remembers(kind)) {
-          put(`${id}.q`, memory[id]!);
-          put(`${id}.nq`, !memory[id]!);
+          const read = (port: string) => input(element, port);
+          // Both outputs LOW (a latch's S and R) or both HIGH (PRE and CLR): a state not allowed.
+          let both: boolean | null = null;
+          if (kind === 'SRL') {
+            // Two NOR gates: S sets it and R clears it at once; with both HIGH, Q and Q̅ are LOW.
+            if (read('s') && read('r')) both = false;
+            else if (read('s')) memory[id] = true;
+            else if (read('r')) memory[id] = false;
+          } else if (kind === 'DL') {
+            if (read('en')) memory[id] = read('d');
+          } else if (element.preset) {
+            // PRE and CLR work at once, whatever the clock does; both HIGH, Q and Q̅ are both HIGH.
+            if (read('pre') && read('clr')) both = true;
+            else if (read('pre')) memory[id] = true;
+            else if (read('clr')) memory[id] = false;
+          }
+          put(`${id}.q`, both ?? memory[id]!);
+          put(`${id}.nq`, both ?? !memory[id]!);
+        } else if (kind === 'MUX4' || kind === 'MUX8') {
+          const choice = bits((port) => input(element, port), 's', kind === 'MUX4' ? 2 : 3);
+          put(`${id}.y`, input(element, `d${choice}`));
+        } else if (kind === 'DMX4') {
+          const choice = bits((port) => input(element, port), 's', 2);
+          for (let n = 0; n < 4; n++) put(`${id}.y${n}`, choice === n && input(element, 'd'));
+        } else if (kind === 'ENC4' || kind === 'PENC') {
+          const d = [0, 1, 2, 3].map((n) => input(element, `d${n}`));
+          if (kind === 'ENC4') {
+            // Two OR gates, as one is built: right while only one input is HIGH.
+            put(`${id}.a0`, d[1]! || d[3]!);
+            put(`${id}.a1`, d[2]! || d[3]!);
+          } else {
+            // The highest input that is HIGH wins.
+            const top = d.lastIndexOf(true);
+            put(`${id}.a0`, top >= 0 && (top & 1) === 1);
+            put(`${id}.a1`, top >= 2);
+            put(`${id}.v`, top >= 0);
+          }
+        } else if (kind === 'ADD4' || kind === 'SUB4' || kind === 'CMP4') {
+          const read = (port: string) => input(element, port);
+          const [a, b] = [nibble(read, 'a'), nibble(read, 'b')];
+          if (kind === 'CMP4') {
+            put(`${id}.lt`, a < b);
+            put(`${id}.eq`, a === b);
+            put(`${id}.gt`, a > b);
+          } else {
+            const result =
+              kind === 'ADD4' ? a + b + (read('cin') ? 1 : 0) : a - b - (read('bin') ? 1 : 0);
+            const out = kind === 'ADD4' ? 's' : 'd';
+            for (let bit = 0; bit < 4; bit++)
+              put(`${id}.${out}${bit}`, ((result >> bit) & 1) === 1);
+            if (kind === 'ADD4') put(`${id}.cout`, result > 15);
+            else put(`${id}.bout`, result < 0);
+          }
         } else if (kind === 'DEC') {
           const address = (input(element, 'a1') ? 2 : 0) + (input(element, 'a0') ? 1 : 0);
           for (let n = 0; n < 4; n++) put(`${id}.y${n}`, address === n);
@@ -273,7 +333,10 @@ function evaluateFlat(
   };
 
   let settled = settle();
-  const flipFlops = sheet.elements.filter((e) => remembers(e.kind) || stores(e.kind));
+  // Latches have no clock: they changed as the gates settled.
+  const flipFlops = sheet.elements.filter(
+    (e) => (remembers(e.kind) && !isLatch(e.kind)) || stores(e.kind),
+  );
   // With a gate delay, an edge is taken once a step; what it changes shows at the next.
   for (let pass = 0; pass <= (options.oneStep ? 0 : flipFlops.length); pass++) {
     let changed = false;
@@ -297,12 +360,21 @@ function evaluateFlat(
           if (next !== words[address]) changed = true;
           words[address] = next;
         }
-      } else if (!clocks[element.id] && clock) {
+      } else if (
+        !clocks[element.id] &&
+        clock &&
+        // While PRE or CLR holds it, the clock is not heeded.
+        !(element.preset && (input(element, 'pre') || input(element, 'clr')))
+      ) {
         const q = memory[element.id]!;
         let next: boolean;
         if (element.kind === 'DFF') next = input(element, 'd');
         else if (element.kind === 'TFF') next = input(element, 't') ? !q : q;
-        else {
+        else if (element.kind === 'SRFF') {
+          // S sets, R clears, neither keeps it; both is not allowed, and it keeps what it held.
+          const [set, reset] = [input(element, 's'), input(element, 'r')];
+          next = set && !reset ? true : reset && !set ? false : q;
+        } else {
           // JK: J sets, K clears, both turn it over, neither keeps it.
           const j = input(element, 'j');
           const k = input(element, 'k');
@@ -444,4 +516,40 @@ export function simplestTerms(inputs: number, outputs: readonly boolean[]): SumT
       .filter(Boolean)
       .join('·'),
   }));
+}
+
+/**
+ * What the sheet's lamps, displays and number blocks show, for a lesson's
+ * checks: a lamp 1 when lit; a hex digit its value; a seven-segment display its
+ * digit, or -1 when its segments make none; a counter's count and a register's
+ * value; an adder's sum with its carry (9 + 9 is 18), a subtractor's answer
+ * with its borrow (4 − 9 is −5).
+ */
+export function sheetShownValues(
+  sheet: LogicSheet,
+  state: SheetState,
+): { type: string; value: number }[] {
+  return sheet.elements.flatMap((e): { type: string; value: number }[] => {
+    const level = (port: string) => state.levels[`${e.id}.${port}`] === true;
+    const word = (letter: string) => nibble(level, letter);
+    switch (e.kind) {
+      case 'output':
+        return [{ type: e.kind, value: level('a') ? 1 : 0 }];
+      case 'HEX':
+        return [{ type: e.kind, value: word('d') }];
+      case 'SEG7': {
+        const lit = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].filter((segment) => level(segment));
+        return [{ type: e.kind, value: sevenSegmentDigit(lit.join('')) ?? -1 }];
+      }
+      case 'CNT':
+      case 'REG':
+        return [{ type: e.kind, value: state.store[e.id]?.[0] ?? 0 }];
+      case 'ADD4':
+        return [{ type: e.kind, value: word('s') + (level('cout') ? 16 : 0) }];
+      case 'SUB4':
+        return [{ type: e.kind, value: word('d') - (level('bout') ? 16 : 0) }];
+      default:
+        return [];
+    }
+  });
 }

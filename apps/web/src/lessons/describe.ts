@@ -1,6 +1,7 @@
 import type { Check, Place } from '@banglalab/lessons';
 import type { MessageKey } from '@banglalab/i18n';
 import { PART_DEFINITIONS } from '@banglalab/parts';
+import { SHEET_GATES } from '@banglalab/shared';
 import type { Translate } from '../i18n';
 
 /**
@@ -72,7 +73,9 @@ function comparison(
 
 /** A logic sheet element's name: a gate by its own name, anything else in words. */
 function sheetKind(type: string, { t }: Describer): string {
-  return /^(AND|OR|NOT|NAND|NOR|XOR)$/.test(type) ? type : t(`sheet.kind.${type}` as MessageKey);
+  return (SHEET_GATES as readonly string[]).includes(type)
+    ? type
+    : t(`sheet.kind.${type}` as MessageKey);
 }
 
 export function describeCheck(check: Check, describer: Describer): string {

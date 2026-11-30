@@ -141,7 +141,7 @@ test('a box chooses several; they are copied with their wire, pasted and removed
   await page.goto('/');
   await page.getByTestId('new-project').click();
   await page.getByTestId('view-sheet').click();
-  await place(page, 'NOT', 3, 3);
+  await place(page, 'NOT', 3.5, 3.5);
   await place(page, 'output', 9, 3);
   await page.getByTestId('sheet-tool-select').click();
   await port(page, 'G1.y');
@@ -409,20 +409,21 @@ test('a counter, a decoder and a seven-segment display, joined by two buses, cou
   await place(page, 'BCD7', 15, 2);
   await place(page, 'SEG7', 22, 1);
   await page.getByTestId('sheet-tool-select').click();
-  await port(page, 'CLK1.q');
-  await port(page, 'CNT1.clk');
   await page.locator('[data-group="CNT1.q"]').click();
   await page.locator('[data-group="BCD1.d"]').click();
   // The decoder's seven outputs to the display's seven segments, in one go.
   await page.locator('[data-group="BCD1.s"]').click();
   await page.locator('[data-group="SEG1.s"]').click();
   await expect(page.locator('[data-bus="K2"]')).toHaveAttribute('data-width', '7');
-
-  // The display shows the count as a digit: 0, then 1, then 2 as the clock ticks.
+  // Before the clock is joined, nothing counts: the display shows 0.
   const display = page.locator('[data-element="SEG1"] [data-lit]');
   await expect(display).toHaveAttribute('data-value', '0');
   await expect(display).toHaveAttribute('data-lit', 'abcdef');
-  await expect(display).toHaveAttribute('data-value', '2', { timeout: 4000 });
+  await port(page, 'CLK1.q');
+  await port(page, 'CNT1.clk');
+
+  // The display shows the count as a digit, going up as the clock ticks.
+  await expect(display).toHaveAttribute('data-value', '2', { timeout: 5000 });
   await expect(display).toHaveAttribute('data-lit', 'abdeg');
 
   // The dot is a pin of its own, outside the bus.
@@ -430,4 +431,142 @@ test('a counter, a decoder and a seven-segment display, joined by two buses, cou
   // One wire from the clock; the bus wires are drawn as the two buses.
   await expect(page.locator('[data-wire]')).toHaveCount(1);
   await expect(page.locator('[data-bus]')).toHaveCount(2);
+});
+
+test('an SR latch remembers; a flip-flop takes PRE and CLR; a gate turns to face down', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('view-sheet').click();
+  await place(page, 'input', 3, 3);
+  await place(page, 'input', 3, 9);
+  await place(page, 'SRL', 11, 6);
+  await page.getByTestId('sheet-tool-select').click();
+  await port(page, 'IN1.q');
+  await port(page, 'L1.s');
+  await port(page, 'IN2.q');
+  await port(page, 'L1.r');
+  const latch = page.locator('[data-element="L1"]');
+  await expect(latch).toHaveAttribute('data-high', 'false');
+  // S on sets it; S off again, it remembers; R clears it.
+  await page.locator('[data-element="IN1"] rect').first().click();
+  await expect(latch).toHaveAttribute('data-high', 'true');
+  await page.locator('[data-element="IN1"] rect').first().click();
+  await expect(latch).toHaveAttribute('data-high', 'true');
+  await page.locator('[data-element="IN2"] rect').first().click();
+  await expect(latch).toHaveAttribute('data-high', 'false');
+
+  // A D flip-flop given PRE and CLR grows taller, with the two pins on its left.
+  await place(page, 'DFF', 19, 6);
+  await page.getByTestId('sheet-tool-select').click();
+  await page.locator('[data-element="FF1"] rect').first().click();
+  await expect(page.locator('[data-port="FF1.pre"]')).toHaveCount(0);
+  await page.getByTestId('sheet-preset').check();
+  await expect(page.locator('[data-port="FF1.pre"]')).toBeVisible();
+  await expect(page.locator('[data-port="FF1.clr"]')).toBeVisible();
+
+  // An AND gate turned (R) faces down: its output below its inputs.
+  await place(page, 'AND', 27, 6);
+  await page.getByTestId('sheet-tool-select').click();
+  await page.locator('[data-element="G1"] rect').first().click();
+  await page.getByTestId('sheet-turn').click();
+  const gate = page.locator('[data-element="G1"]');
+  await expect(gate).toHaveAttribute('data-facing', 'south');
+  const cy = async (name: string) =>
+    Number(await page.locator(`[data-port="${name}"]`).getAttribute('cy'));
+  expect(await cy('G1.y')).toBeGreaterThan(await cy('G1.a'));
+  await page.keyboard.press('r');
+  await expect(gate).toHaveAttribute('data-facing', 'west');
+  const cx = async (name: string) =>
+    Number(await page.locator(`[data-port="${name}"]`).getAttribute('cx'));
+  expect(await cx('G1.y')).toBeLessThan(await cx('G1.a'));
+});
+
+test('a 4-bit adder adds what it is given, shown as a number', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('view-sheet').click();
+  await place(page, 'const', 3, 3);
+  await place(page, 'const', 3, 9);
+  await place(page, 'ADD4', 11, 3);
+  await page.getByTestId('sheet-tool-select').click();
+  // 1 on A0 and 2 on B1: 1 + 2.
+  await port(page, 'C1.q');
+  await port(page, 'ADD1.a0');
+  await port(page, 'C2.q');
+  await port(page, 'ADD1.b1');
+  const sum = page.locator('[data-element="ADD1"] [data-value]');
+  await expect(sum).toHaveAttribute('data-value', '3');
+  await page.locator('[data-element="C1"] rect').first().click();
+  await expect(sum).toHaveAttribute('data-value', '2');
+  // Its inputs and outputs join other blocks by buses.
+  await expect(page.locator('[data-group="ADD1.a"]')).toBeVisible();
+  await expect(page.locator('[data-group="ADD1.s"]')).toBeVisible();
+});
+
+test('a circuit is built from an expression, NAND only, then from a table in its place', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('view-sheet').click();
+  await page.getByTestId('sheet-build').click();
+  await page.getByTestId('sheet-build-expression').fill('AB + C');
+  await expect(page.getByTestId('sheet-build-sum')).toHaveText('Y = A·B + C');
+  await page.getByTestId('sheet-build-nand').check();
+  // The sheet is empty, so the circuit goes straight there.
+  await page.getByTestId('sheet-build-go').click();
+  await expect(page.getByTestId('sheet-build-form')).toHaveCount(0);
+  await expect(page.locator('[data-kind="NAND"]')).toHaveCount(3);
+  await expect(page.locator('[data-kind="AND"], [data-kind="OR"]')).toHaveCount(0);
+  // A and B on: Y lights.
+  const lamp = page.locator('[data-kind="output"]');
+  await expect(lamp).toHaveAttribute('data-high', 'false');
+  await page.locator('[data-element="IN1"] rect').first().click();
+  await page.locator('[data-element="IN2"] rect').first().click();
+  await expect(lamp).toHaveAttribute('data-high', 'true');
+
+  // XOR from a table: the sheet asks before replacing what is there.
+  await page.getByTestId('sheet-build').click();
+  await page.getByTestId('sheet-build-inputs-2').click();
+  await page.getByTestId('sheet-build-cell').nth(1).click();
+  await page.getByTestId('sheet-build-cell').nth(2).click();
+  await expect(page.getByTestId('sheet-build-sum')).toHaveText('Y = A̅·B + A·B̅');
+  await page.getByTestId('sheet-build-go').click();
+  await expect(page.getByTestId('sheet-build-asking')).toBeVisible();
+  await page.getByTestId('sheet-build-go').click();
+  await expect(page.locator('[data-kind="NAND"]')).toHaveCount(0);
+  await expect(page.locator('[data-kind="AND"]')).toHaveCount(2);
+  await expect(page.locator('[data-kind="NOT"]')).toHaveCount(2);
+  await page.getByTestId('sheet-table').click();
+  await expect(page.getByTestId('sheet-expression')).toHaveText('Y = A̅·B + A·B̅');
+  // Undo brings the NAND circuit back.
+  await page.getByTestId('sheet-undo').click();
+  await expect(page.locator('[data-kind="NAND"]')).toHaveCount(3);
+});
+
+test('the sheet zooms in and out, and is saved as a picture', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('view-sheet').click();
+  await place(page, 'XNOR', 11, 6);
+  const canvas = page.getByTestId('sheet-canvas');
+  const before = (await canvas.boundingBox())!.width;
+  await page.getByTestId('sheet-zoom-in').click();
+  await expect(canvas).toHaveAttribute('data-zoom', '1.5');
+  await expect(page.getByTestId('sheet-zoom-level')).toHaveText('150%');
+  expect((await canvas.boundingBox())!.width).toBeGreaterThan(before * 1.4);
+  // Zoomed in, tapping still puts things where the grid says.
+  await place(page, 'NOT', 3.5, 3.5);
+  await expect(page.locator('[data-element="G2"]')).toHaveAttribute(
+    'transform',
+    `translate(${2 * 24} ${2 * 24})`,
+  );
+  await page.getByTestId('sheet-zoom-fit').click();
+  await expect(canvas).toHaveAttribute('data-zoom', '1');
+
+  const download = page.waitForEvent('download');
+  await page.getByTestId('sheet-png').click();
+  expect((await download).suggestedFilename()).toMatch(/\.png$/);
 });

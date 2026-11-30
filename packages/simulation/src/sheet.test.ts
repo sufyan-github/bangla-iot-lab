@@ -1041,3 +1041,284 @@ describe('logic sheet: the seven-segment display and its decoder', () => {
     expect(shown).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, null]);
   });
 });
+
+/** Sets switches by id, and works the sheet out from where it was. */
+function flip(
+  sheet: LogicSheet,
+  on: Record<string, boolean>,
+  before?: SheetState,
+): { sheet: LogicSheet; state: SheetState } {
+  const set = Object.entries(on).reduce(
+    (s, [id, level]) => ok(setSheetElement(s, id, { on: level })),
+    sheet,
+  );
+  return { sheet: set, state: evaluateSheet(set, 0, before) };
+}
+
+describe('logic sheet: latches, the SR flip-flop, and PRE and CLR', () => {
+  it('an SR latch sets, holds, clears and holds, with both outputs LOW while S and R are', () => {
+    let sheet = build(
+      ['input', 'input', 'SRL'],
+      [
+        ['IN1.q', 'L1.s'],
+        ['IN2.q', 'L1.r'],
+      ],
+    );
+    let state = evaluateSheet(sheet, 0);
+    const seen: [boolean, boolean][] = [];
+    for (const [s, r] of [
+      [true, false],
+      [false, false],
+      [false, true],
+      [false, false],
+      [true, true],
+    ] as const) {
+      ({ sheet, state } = flip(sheet, { IN1: s, IN2: r }, state));
+      seen.push([state.levels['L1.q']!, state.levels['L1.nq']!]);
+    }
+    expect(seen).toEqual([
+      [true, false],
+      [true, false],
+      [false, true],
+      [false, true],
+      [false, false],
+    ]);
+    // It remembers, so the sheet has no truth table.
+    expect(sheetTruthTable(build(['input', 'SRL', 'output'], [['L1.q', 'OUT1.a']]))).toBeNull();
+  });
+
+  it('a gated D latch follows D while EN is HIGH and holds while it is LOW', () => {
+    let sheet = build(
+      ['input', 'input', 'DL'],
+      [
+        ['IN1.q', 'L1.d'],
+        ['IN2.q', 'L1.en'],
+      ],
+    );
+    let state = evaluateSheet(sheet, 0);
+    const q: boolean[] = [];
+    for (const [d, en] of [
+      [true, false],
+      [true, true],
+      [false, true],
+      [true, true],
+      [true, false],
+      [false, false],
+    ] as const) {
+      ({ sheet, state } = flip(sheet, { IN1: d, IN2: en }, state));
+      q.push(state.levels['L1.q']!);
+    }
+    expect(q).toEqual([false, true, false, true, true, true]);
+  });
+
+  it('a clocked SR flip-flop changes only on the rising edge, and keeps Q when S and R are both HIGH', () => {
+    let sheet = build(
+      ['input', 'input', 'input', 'SRFF'],
+      [
+        ['IN1.q', 'FF1.s'],
+        ['IN2.q', 'FF1.clk'],
+        ['IN3.q', 'FF1.r'],
+      ],
+    );
+    let state = evaluateSheet(sheet, 0);
+    const pulse = (s: boolean, r: boolean) => {
+      ({ sheet, state } = flip(sheet, { IN1: s, IN3: r }, state));
+      const before = state.levels['FF1.q']!;
+      ({ sheet, state } = flip(sheet, { IN2: true }, state));
+      ({ sheet, state } = flip(sheet, { IN2: false }, state));
+      return [before, state.levels['FF1.q']!];
+    };
+    expect(pulse(true, false)).toEqual([false, true]);
+    expect(pulse(false, false)).toEqual([true, true]);
+    expect(pulse(true, true)).toEqual([true, true]);
+    expect(pulse(false, true)).toEqual([true, false]);
+  });
+
+  it('PRE and CLR set and clear a flip-flop at once, and the clock is not heeded while they do', () => {
+    let sheet = build(['input', 'input', 'input', 'input', 'DFF'], []);
+    sheet = ok(setSheetElement(sheet, 'FF1', { preset: true }));
+    // PRE on top, CLR at the bottom, and the flip-flop taller so each pin has its grid line.
+    expect(sheet.elements[4]).toMatchObject({ preset: true });
+    for (const [a, b] of [
+      ['IN1.q', 'FF1.d'],
+      ['IN2.q', 'FF1.clk'],
+      ['IN3.q', 'FF1.pre'],
+      ['IN4.q', 'FF1.clr'],
+    ] as const)
+      sheet = ok(connectSheet(sheet, a, b));
+    let state = evaluateSheet(sheet, 0);
+    ({ sheet, state } = flip(sheet, { IN3: true }, state));
+    expect(state.levels['FF1.q']).toBe(true);
+    ({ sheet, state } = flip(sheet, { IN3: false }, state));
+    expect(state.levels['FF1.q']).toBe(true);
+    // CLR held: a clock edge with D LOW... and with D HIGH, changes nothing.
+    ({ sheet, state } = flip(sheet, { IN4: true, IN1: true }, state));
+    expect(state.levels['FF1.q']).toBe(false);
+    ({ sheet, state } = flip(sheet, { IN2: true }, state));
+    expect(state.levels['FF1.q']).toBe(false);
+    // Both HIGH: Q and Q̅ both HIGH, a state to stay away from.
+    ({ sheet, state } = flip(sheet, { IN3: true }, state));
+    expect([state.levels['FF1.q'], state.levels['FF1.nq']]).toEqual([true, true]);
+    expect(isLogicSheet(sheet)).toBe(true);
+    // Taking the pins away takes their wires with them.
+    const plain = ok(setSheetElement(sheet, 'FF1', { preset: false }));
+    expect(plain.wires.map((w) => w.to)).toEqual(['FF1.d', 'FF1.clk']);
+    expect(plain.elements[4]!.preset).toBeUndefined();
+    // Only flip-flops have them, and a taller one must still have room.
+    expect(
+      ok(setSheetElement(build(['AND'], []), 'G1', { preset: true })).elements[0]!.preset,
+    ).toBeUndefined();
+    let crowded = ok(addSheetElement(build(['JKFF'], []), 'AND', 0, 3));
+    expect(setSheetElement(crowded, 'FF1', { preset: true })).toEqual({
+      ok: false,
+      error: 'taken',
+    });
+    crowded = ok(moveSheetElement(crowded, 'G1', 6, 3));
+    expect(setSheetElement(crowded, 'FF1', { preset: true })).toMatchObject({ ok: true });
+  });
+});
+
+describe('logic sheet: multiplexers, a demultiplexer and encoders', () => {
+  /** Switches for each input of one block, in its port order, and its outputs read back. */
+  function rig(kind: SheetKind, inputs: string[], outputs: string[]) {
+    let sheet = emptySheet();
+    inputs.forEach(
+      (_, i) => (sheet = ok(addSheetElement(sheet, 'input', (i % 2) * 4, Math.floor(i / 2) * 3))),
+    );
+    sheet = ok(addSheetElement(sheet, kind, 10, 0));
+    const id = sheet.elements.at(-1)!.id;
+    inputs.forEach((port, i) => (sheet = ok(connectSheet(sheet, `IN${i + 1}.q`, `${id}.${port}`))));
+    return (value: number) => {
+      const set = inputs.reduce(
+        (s, _, i) => ok(setSheetElement(s, `IN${i + 1}`, { on: ((value >> i) & 1) === 1 })),
+        sheet,
+      );
+      const levels = evaluateSheet(set, 0).levels;
+      return outputs.map((port) => levels[`${id}.${port}`] === true);
+    };
+  }
+
+  it('a 4-to-1 and an 8-to-1 multiplexer give the data input their select chooses', () => {
+    const four = rig('MUX4', ['d0', 'd1', 'd2', 'd3', 's0', 's1'], ['y']);
+    for (let data = 0; data < 16; data++)
+      for (let choice = 0; choice < 4; choice++)
+        expect(four(data | (choice << 4))[0], `${data} ${choice}`).toBe(
+          ((data >> choice) & 1) === 1,
+        );
+    const eight = rig(
+      'MUX8',
+      ['d0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 's0', 's1', 's2'],
+      ['y'],
+    );
+    for (const data of [0b10110010, 0b01001101])
+      for (let choice = 0; choice < 8; choice++)
+        expect(eight(data | (choice << 8))[0]).toBe(((data >> choice) & 1) === 1);
+  });
+
+  it('a demultiplexer sends D to the output its select chooses, the others LOW', () => {
+    const demux = rig('DMX4', ['d', 's0', 's1'], ['y0', 'y1', 'y2', 'y3']);
+    for (let choice = 0; choice < 4; choice++) {
+      expect(demux(1 | (choice << 1))).toEqual([0, 1, 2, 3].map((n) => n === choice));
+      expect(demux(choice << 1)).toEqual([false, false, false, false]);
+    }
+  });
+
+  it('an encoder gives the number of the one input HIGH; a priority encoder, the highest, and V', () => {
+    const encoder = rig('ENC4', ['d0', 'd1', 'd2', 'd3'], ['a0', 'a1']);
+    expect([1, 2, 4, 8].map((one) => encoder(one))).toEqual([
+      [false, false],
+      [true, false],
+      [false, true],
+      [true, true],
+    ]);
+    const priority = rig('PENC', ['d0', 'd1', 'd2', 'd3'], ['a0', 'a1', 'v']);
+    expect(priority(0)).toEqual([false, false, false]);
+    expect(priority(0b0001)).toEqual([false, false, true]);
+    expect(priority(0b0110)).toEqual([false, true, true]);
+    expect(priority(0b1011)).toEqual([true, true, true]);
+    expect(priority(0b0011)).toEqual([true, false, true]);
+  });
+
+  it('their inputs and outputs join other blocks by buses of the same width', () => {
+    let sheet = ok(addSheetElement(emptySheet(), 'MUX8', 0, 0));
+    sheet = ok(addSheetElement(sheet, 'DMX4', 6, 0));
+    sheet = ok(addSheetElement(sheet, 'ENC4', 12, 0));
+    expect(pinGroupOf(sheet, 'MX1.d')!.ports).toHaveLength(8);
+    expect(pinGroupOf(sheet, 'MX1.s')!.ports).toHaveLength(3);
+    // Four outputs into four inputs: a demultiplexer straight into an encoder.
+    sheet = ok(connectBus(sheet, 'DMX1.y', 'ENC1.d'));
+    expect(sheet.wires.map((w) => w.to)).toEqual(['ENC1.d0', 'ENC1.d1', 'ENC1.d2', 'ENC1.d3']);
+    expect(connectBus(sheet, 'ENC1.a', 'MX1.s')).toEqual({ ok: false, error: 'not-bus' });
+    expect(isLogicSheet(sheet)).toBe(true);
+  });
+});
+
+describe('logic sheet: a 4-bit adder, subtractor and comparator', () => {
+  /** Two 4-bit numbers from eight switches, by two buses, and a carry or borrow switch. */
+  function arithmetic(kind: 'ADD4' | 'SUB4' | 'CMP4') {
+    let sheet = emptySheet();
+    sheet = ok(addSheetElement(sheet, 'REG', 0, 0));
+    sheet = ok(addSheetElement(sheet, 'REG', 0, 6));
+    sheet = ok(addSheetElement(sheet, kind, 8, 0));
+    const id = sheet.elements[2]!.id;
+    sheet = ok(connectBus(sheet, 'REG1.q', `${id}.a`));
+    sheet = ok(connectBus(sheet, 'REG2.q', `${id}.b`));
+    if (kind !== 'CMP4') {
+      sheet = ok(addSheetElement(sheet, 'input', 0, 13));
+      sheet = ok(connectSheet(sheet, 'IN1.q', `${id}.${kind === 'ADD4' ? 'cin' : 'bin'}`));
+    }
+    return (a: number, b: number, carry = false) => {
+      const set = carry ? ok(setSheetElement(sheet, 'IN1', { on: true })) : sheet;
+      // The registers hold the numbers, as if clocked in already.
+      const before = evaluateSheet(set, 0);
+      before.store = { REG1: [a], REG2: [b] };
+      const levels = evaluateSheet(set, 0, before).levels;
+      const word = (letter: string) =>
+        [0, 1, 2, 3].reduce(
+          (sum, bit) => sum + (levels[`${id}.${letter}${bit}`] ? 1 << bit : 0),
+          0,
+        );
+      return { levels: (port: string) => levels[`${id}.${port}`] === true, word };
+    };
+  }
+
+  it('adds two 4-bit numbers and a carry in, with the carry out above 15', () => {
+    const add = arithmetic('ADD4');
+    for (const [a, b, carry] of [
+      [3, 4, false],
+      [9, 9, false],
+      [15, 0, true],
+      [15, 15, true],
+    ] as const) {
+      const sum = a + b + (carry ? 1 : 0);
+      const out = add(a, b, carry);
+      expect(out.word('s'), `${a}+${b}`).toBe(sum & 15);
+      expect(out.levels('cout')).toBe(sum > 15);
+    }
+  });
+
+  it('subtracts, borrowing when B is the larger', () => {
+    const sub = arithmetic('SUB4');
+    expect(sub(9, 4).word('d')).toBe(5);
+    expect(sub(9, 4).levels('bout')).toBe(false);
+    expect(sub(4, 9).word('d')).toBe((4 - 9) & 15);
+    expect(sub(4, 9).levels('bout')).toBe(true);
+    expect(sub(4, 4, true).levels('bout')).toBe(true);
+  });
+
+  it('compares two 4-bit numbers, one of its three outputs HIGH', () => {
+    const compare = arithmetic('CMP4');
+    for (const [a, b] of [
+      [2, 7],
+      [7, 7],
+      [12, 3],
+    ] as const) {
+      const out = compare(a, b);
+      expect([out.levels('lt'), out.levels('eq'), out.levels('gt')]).toEqual([
+        a < b,
+        a === b,
+        a > b,
+      ]);
+    }
+  });
+});

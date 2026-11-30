@@ -21,7 +21,10 @@ import {
 import {
   SimulationSession,
   evaluateSheet,
+  circuitFromTable,
   nextSheetClockChange,
+  readExpression,
+  sheetShownValues,
   type SheetState,
 } from '@banglalab/simulation';
 import { describe, expect, it } from 'vitest';
@@ -151,24 +154,12 @@ const place = (kind: SheetKind, x: number, y: number) => (s: LogicSheet) =>
   sheetOk(addSheetElement(s, kind, x, y));
 const wire = (pairs: [string, string][]) => (s: LogicSheet) =>
   pairs.reduce((sheet, [a, b]) => sheetOk(connectSheet(sheet, a, b)), s);
-/** What the sheet's displays and lamps show, as the lab's sheet view reports it. */
-function sheetValues(sheet: LogicSheet, state: SheetState) {
-  return sheet.elements.flatMap((e): { type: string; value: number }[] => {
-    const level = (port: string) => state.levels[`${e.id}.${port}`] === true;
-    if (e.kind === 'output') return [{ type: e.kind, value: level('a') ? 1 : 0 }];
-    if (e.kind === 'HEX')
-      return [
-        {
-          type: e.kind,
-          value: [0, 1, 2, 3].reduce((sum, bit) => sum + (level(`d${bit}`) ? 1 << bit : 0), 0),
-        },
-      ];
-    if (e.kind === 'CNT' || e.kind === 'REG')
-      return [{ type: e.kind, value: state.store[e.id]?.[0] ?? 0 }];
-    return [];
-  });
-}
-
+/** Switches set on or off by id. */
+const switches = (on: Record<string, boolean>) => (s: LogicSheet) =>
+  Object.entries(on).reduce(
+    (sheet, [id, level]) => sheetOk(setSheetElement(sheet, id, { on: level })),
+    s,
+  );
 const esp32: CircuitComponent = { id: 'ESP1', type: 'esp32', props: {} };
 /** A Ra-02's legs, and the ESP32 pins the LoRa lesson joins them to, in the same order. */
 const LORA_LEGS = ['gnd', 'vcc', 'rst', 'dio0', 'nss', 'mosi', 'miso', 'sck'] as const;
@@ -291,6 +282,144 @@ const WALKTHROUGHS: Record<string, Walkthrough> = {
             ['G3.y', 'G4.c'],
             ['G4.y', 'OUT1.a'],
           ]),
+        },
+      ],
+    },
+  },
+  'count-to-nine': {
+    components: [esp32],
+    wires: [],
+    actions: {
+      0: [
+        { sheet: place('clock', 2, 4) },
+        { sheet: place('CNT', 8, 3) },
+        { sheet: place('BCD7', 14, 0) },
+        { sheet: place('SEG7', 20, 0) },
+      ],
+      1: [
+        { sheet: wire([['CLK1.q', 'CNT1.clk']]) },
+        { sheet: (s) => sheetOk(connectBus(s, 'CNT1.q', 'BCD1.d')) },
+        { sheet: (s) => sheetOk(connectBus(s, 'BCD1.s', 'SEG1.s')) },
+      ],
+      2: [{ sheet: (s) => sheetOk(setSheetElement(s, 'CLK1', { hz: 5 })) }],
+      3: [
+        { sheet: place('AND', 8, 12) },
+        {
+          sheet: wire([
+            ['CNT1.q0', 'G1.a'],
+            ['CNT1.q3', 'G1.b'],
+            ['G1.y', 'CNT1.clr'],
+          ]),
+        },
+      ],
+    },
+  },
+  'nand-only': {
+    components: [esp32],
+    wires: [],
+    actions: {
+      0: [
+        { sheet: place('input', 2, 4) },
+        { sheet: place('NAND', 8, 4) },
+        { sheet: place('output', 14, 4) },
+        {
+          sheet: wire([
+            ['IN1.q', 'G1.a'],
+            ['IN1.q', 'G1.b'],
+            ['G1.y', 'OUT1.a'],
+          ]),
+        },
+      ],
+      // Built again each step, as a student clears the sheet and starts over.
+      1: [
+        {
+          sheet: () =>
+            [
+              place('input', 2, 4),
+              place('input', 2, 10),
+              place('NAND', 8, 6),
+              place('NAND', 14, 6),
+              place('output', 20, 6),
+              wire([
+                ['IN1.q', 'G1.a'],
+                ['IN2.q', 'G1.b'],
+                ['G1.y', 'G2.a'],
+                ['G1.y', 'G2.b'],
+                ['G2.y', 'OUT1.a'],
+              ]),
+            ].reduce((sheet, edit) => edit(sheet), emptySheet()),
+        },
+      ],
+      2: [
+        {
+          sheet: () =>
+            [
+              place('input', 2, 2),
+              place('input', 2, 10),
+              place('NAND', 8, 2),
+              place('NAND', 8, 10),
+              place('NAND', 14, 6),
+              place('output', 20, 6),
+              wire([
+                ['IN1.q', 'G1.a'],
+                ['IN1.q', 'G1.b'],
+                ['IN2.q', 'G2.a'],
+                ['IN2.q', 'G2.b'],
+                ['G1.y', 'G3.a'],
+                ['G2.y', 'G3.b'],
+                ['G3.y', 'OUT1.a'],
+              ]),
+            ].reduce((sheet, edit) => edit(sheet), emptySheet()),
+        },
+      ],
+      // The sheet's own "Circuit from a table", with NAND gates only, as the view does it.
+      3: [
+        {
+          sheet: (s) => {
+            const built = circuitFromTable(readExpression("A'B + AB'")!, { nand: true })!;
+            return { ...s, elements: built.elements, wires: built.wires };
+          },
+        },
+      ],
+    },
+  },
+  'four-bit-adder': {
+    components: [esp32],
+    wires: [],
+    actions: {
+      0: [
+        { sheet: place('ADD4', 8, 0) },
+        { sheet: place('HEX', 16, 0) },
+        { sheet: (s) => sheetOk(connectBus(s, 'ADD1.s', 'HEX1.d')) },
+      ],
+      1: [
+        ...Array.from({ length: 8 }, (_, i) => ({ sheet: place('input', 0, 3 * i) })),
+        {
+          sheet: wire(
+            Array.from({ length: 8 }, (_, i): [string, string] => [
+              `IN${i + 1}.q`,
+              `ADD1.${i < 4 ? 'a' : 'b'}${i % 4}`,
+            ]),
+          ),
+        },
+      ],
+      // 5 + 3: A0 and A2, B0 and B1.
+      2: [{ sheet: switches({ IN1: true, IN3: true, IN5: true, IN6: true }) }],
+      // 9 + 9: A0 and A3, B0 and B3, with a lamp on the carry.
+      3: [
+        { sheet: place('output', 16, 6) },
+        { sheet: wire([['ADD1.cout', 'OUT1.a']]) },
+        {
+          sheet: switches({
+            IN1: true,
+            IN2: false,
+            IN3: false,
+            IN4: true,
+            IN5: true,
+            IN6: false,
+            IN7: false,
+            IN8: true,
+          }),
         },
       ],
     },
@@ -1562,7 +1691,7 @@ function walk(lesson: Lesson, walkthrough: Walkthrough) {
       { serial: serial2, uploadedStarter: uploadedStarter2 },
     ],
     sheet,
-    sheetValues: sheetState ? sheetValues(sheet, sheetState) : [],
+    sheetValues: sheetState ? sheetShownValues(sheet, sheetState) : [],
   });
   const timeline: string[] = [];
 

@@ -1,0 +1,272 @@
+{
+  "id": "count-to-nine",
+  "order": 51,
+  "after": ["binary-counter"],
+  "parts": [],
+  "sheet": true,
+  "title": {
+    "bn": "০ থেকে ৯ গোনা: ৭-সেগমেন্ট ডিসপ্লেতে কাউন্টার",
+    "en": "Counting 0 to 9 on a seven-segment display"
+  },
+  "summary": {
+    "bn": "একটা কাউন্টার, একটা ডিকোডার আর একটা ডিসপ্লে মিলে গোনে; তারপর একটা AND গেট ৯-এর পর গোনা আবার ০ থেকে শুরু করায়।",
+    "en": "A counter, a decoder and a display count together; then an AND gate makes the count start again from 0 after 9."
+  },
+  "setup": {
+    "board": "esp32"
+  },
+  "steps": [
+    {
+      "text": {
+        "bn": "শিটে একটা **ঘড়ি** আর **স্মৃতি** দল থেকে একটা **কাউন্টার** বসাও। **ব্লক** দল থেকে একটা **BCD থেকে ৭-সেগমেন্ট** ডিকোডার আর একটা **৭-সেগমেন্ট ডিসপ্লে** বসাও।",
+        "en": "Place a **Clock**, and a **Counter** from the **Memory** group. From the **Blocks** group, place a **BCD to seven-segment** decoder and a **Seven-segment display**."
+      },
+      "checks": [
+        {
+          "kind": "sheet-part",
+          "type": "clock"
+        },
+        {
+          "kind": "sheet-part",
+          "type": "CNT"
+        },
+        {
+          "kind": "sheet-part",
+          "type": "BCD7"
+        },
+        {
+          "kind": "sheet-part",
+          "type": "SEG7"
+        }
+      ]
+    },
+    {
+      "text": {
+        "bn": "ঘড়ির আউটপুট কাউন্টারের ঘড়ির ইনপুটে দাও। তারপর দুটো **বাস**: কাউন্টারের Q0–Q3-এর দণ্ড থেকে ডিকোডারের D0–D3-এর দণ্ডে, আর ডিকোডারের a–g-এর দণ্ড থেকে ডিসপ্লের a–g-এর দণ্ডে।",
+        "en": "Join the clock’s output to the counter’s clock input. Then two **buses**: from the bar beside the counter’s Q0–Q3 to the bar beside the decoder’s D0–D3, and from the decoder’s a–g bar to the display’s a–g bar."
+      },
+      "checks": [
+        {
+          "kind": "sheet-wired",
+          "from": {
+            "type": "clock",
+            "port": "q"
+          },
+          "to": {
+            "type": "CNT",
+            "port": "clk"
+          }
+        },
+        {
+          "kind": "sheet-wired",
+          "from": {
+            "type": "CNT",
+            "port": "q0"
+          },
+          "to": {
+            "type": "BCD7",
+            "port": "d0"
+          }
+        },
+        {
+          "kind": "sheet-wired",
+          "from": {
+            "type": "CNT",
+            "port": "q3"
+          },
+          "to": {
+            "type": "BCD7",
+            "port": "d3"
+          }
+        },
+        {
+          "kind": "sheet-wired",
+          "from": {
+            "type": "BCD7",
+            "port": "a"
+          },
+          "to": {
+            "type": "SEG7",
+            "port": "a"
+          }
+        },
+        {
+          "kind": "sheet-wired",
+          "from": {
+            "type": "BCD7",
+            "port": "g"
+          },
+          "to": {
+            "type": "SEG7",
+            "port": "g"
+          }
+        }
+      ]
+    },
+    {
+      "text": {
+        "bn": "ঘড়িটা বেছে নিয়ে **৫ Hz** করো, আর দেখো: ডিসপ্লে ০, ১, ২ … ৯ গোনে। তারপর কিছুক্ষণ অন্ধকার: কাউন্টার ১০ থেকে ১৫ পর্যন্ত যায়, কিন্তু ডিকোডার এই সংখ্যাগুলোর জন্য কিছুই জ্বালায় না।",
+        "en": "Choose the clock and set it to **5 Hz**, and watch: the display counts 0, 1, 2 … 9. Then it is dark for a while: the counter goes on to 10 … 15, but the decoder lights nothing for those numbers."
+      },
+      "checks": [
+        {
+          "kind": "sheet-value",
+          "type": "SEG7",
+          "equals": 9,
+          "label": {
+            "bn": "ডিসপ্লেতে ৯ এসেছে",
+            "en": "The display showed 9"
+          }
+        },
+        {
+          "kind": "sheet-value",
+          "type": "SEG7",
+          "equals": -1,
+          "label": {
+            "bn": "৯-এর পর ডিসপ্লে অন্ধকার হয়েছে",
+            "en": "The display went dark after 9"
+          }
+        }
+      ]
+    },
+    {
+      "text": {
+        "bn": "এবার ৯-এর পরেই ০-তে ফেরাও। ৯ বাইনারিতে 1001: Q3 আর Q0 দুটোই HIGH, আর ০ থেকে ৯-এর মধ্যে শুধু ৯-এই দুটো একসঙ্গে HIGH। একটা **AND** গেট বসাও, Q0 আর Q3 তার দুই ইনপুটে, আর তার আউটপুট কাউন্টারের **CLR**-এ দাও।\n\nকাউন্টার CLR দেখে ঘড়ির ধারে: ৯ থাকতে CLR HIGH হয়, তাই পরের টিকে ১০ না হয়ে ০ হয়।",
+        "en": "Now make it go back to 0 right after 9. In binary 9 is 1001: Q3 and Q0 are both HIGH, and from 0 to 9 they are both HIGH only at 9. Place an **AND** gate, give it Q0 and Q3, and join its output to the counter’s **CLR**.\n\nThe counter looks at CLR on the clock edge: while it shows 9, CLR is HIGH, so the next tick gives 0 instead of 10."
+      },
+      "checks": [
+        {
+          "kind": "sheet-part",
+          "type": "AND"
+        },
+        {
+          "kind": "sheet-wired",
+          "from": {
+            "type": "CNT",
+            "port": "q0"
+          },
+          "to": {
+            "type": "AND",
+            "port": "*"
+          }
+        },
+        {
+          "kind": "sheet-wired",
+          "from": {
+            "type": "CNT",
+            "port": "q3"
+          },
+          "to": {
+            "type": "AND",
+            "port": "*"
+          }
+        },
+        {
+          "kind": "sheet-wired",
+          "from": {
+            "type": "AND",
+            "port": "y"
+          },
+          "to": {
+            "type": "CNT",
+            "port": "clr"
+          }
+        }
+      ]
+    },
+    {
+      "text": {
+        "bn": "দেখো: ৯-এর পর ডিসপ্লে আর অন্ধকার হয় না, সোজা ০ আসে। এটা একটা **দশমিক কাউন্টার** (০ থেকে ৯), যেমনটা ঘড়ি আর স্কোরবোর্ডে থাকে।",
+        "en": "Watch: after 9 the display no longer goes dark; 0 comes straight away. This is a **decade counter** (0 to 9), as in clocks and scoreboards."
+      },
+      "checks": [
+        {
+          "kind": "sheet-value",
+          "type": "SEG7",
+          "equals": 9,
+          "label": {
+            "bn": "৯ এসেছে",
+            "en": "9 came"
+          }
+        },
+        {
+          "kind": "sheet-value",
+          "type": "SEG7",
+          "equals": 0,
+          "label": {
+            "bn": "৯-এর পর ০ এসেছে",
+            "en": "0 came after 9"
+          }
+        }
+      ]
+    }
+  ],
+  "learned": {
+    "bn": [
+      "BCD ডিকোডার চার বিটের সংখ্যাকে ডিসপ্লের সাতটা সেগমেন্টে বদলায়।",
+      "কোন সংখ্যায় কোন বিটগুলো HIGH, তা দেখে একটা গেট সেই সংখ্যাটা চিনতে পারে।",
+      "কাউন্টারের CLR ঘড়ির ধারে কাজ করে, তাই ৯ চিনে CLR দিলে পরের টিকে ০ আসে।"
+    ],
+    "en": [
+      "A BCD decoder turns a four-bit number into the seven segments of a display.",
+      "A gate can spot a number by the bits that are HIGH in it.",
+      "A counter’s CLR works on the clock edge, so spotting 9 and giving CLR brings 0 on the next tick."
+    ]
+  },
+  "tryNext": {
+    "bn": "০ থেকে ৫ গোনার কাউন্টার বানাও, ঘড়ির মিনিটের দশকের ঘরের মতো: ৫ চিনতে কোন দুটো বিট লাগবে?",
+    "en": "Make a counter that counts 0 to 5, like the tens of a clock’s minutes: which two bits spot 5?"
+  },
+  "quiz": [
+    {
+      "question": {
+        "bn": "০ থেকে ৯ গোনায় ৯ চিনতে কোন দুটো বিট যথেষ্ট?",
+        "en": "Counting 0 to 9, which two bits are enough to spot 9?"
+      },
+      "choices": [
+        {
+          "bn": "Q0 আর Q3",
+          "en": "Q0 and Q3"
+        },
+        {
+          "bn": "Q1 আর Q2",
+          "en": "Q1 and Q2"
+        },
+        {
+          "bn": "Q2 আর Q3",
+          "en": "Q2 and Q3"
+        }
+      ],
+      "answer": 0,
+      "why": {
+        "bn": "৯ = 1001; ০ থেকে ৯-এর মধ্যে শুধু ৯-এই Q0 আর Q3 একসঙ্গে HIGH।",
+        "en": "9 = 1001; from 0 to 9, only 9 has Q0 and Q3 HIGH together."
+      }
+    },
+    {
+      "question": {
+        "bn": "CLR না দিলে কাউন্টার ১২ গুনলে ডিসপ্লেতে কী দেখায়?",
+        "en": "Without CLR, what does the display show when the counter is at 12?"
+      },
+      "choices": [
+        {
+          "bn": "১২",
+          "en": "12"
+        },
+        {
+          "bn": "২",
+          "en": "2"
+        },
+        {
+          "bn": "কিছুই না",
+          "en": "Nothing"
+        }
+      ],
+      "answer": 2,
+      "why": {
+        "bn": "ডিকোডার শুধু ০ থেকে ৯ দেখায়; ১০ থেকে ১৫-তে কোনো সেগমেন্ট জ্বলে না।",
+        "en": "The decoder shows only 0 to 9; for 10 to 15 it lights no segment."
+      }
+    }
+  ]
+}

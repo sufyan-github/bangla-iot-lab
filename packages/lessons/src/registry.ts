@@ -49,6 +49,9 @@ import l46 from '../content/weather-station.json' with { type: 'json' };
 import l47 from '../content/half-adder.json' with { type: 'json' };
 import l48 from '../content/binary-counter.json' with { type: 'json' };
 import l49 from '../content/majority-vote.json' with { type: 'json' };
+import l50 from '../content/count-to-nine.json' with { type: 'json' };
+import l51 from '../content/nand-only.json' with { type: 'json' };
+import l52 from '../content/four-bit-adder.json' with { type: 'json' };
 
 export const LESSON_FILES: unknown[] = [
   l0,
@@ -101,4 +104,7 @@ export const LESSON_FILES: unknown[] = [
   l47,
   l48,
   l49,
+  l50,
+  l51,
+  l52,
 ];

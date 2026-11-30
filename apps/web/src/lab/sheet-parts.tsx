@@ -24,8 +24,31 @@ const SEGMENT_ON = '#ff4433';
 const SEGMENT_OFF = '#3a2b29';
 const SEGMENTS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const;
 
-/** What a tap on the sheet puts there: an element of a kind, or one of the sheet's own blocks. */
-export type SheetTool = 'select' | SheetKind | `block:${string}`;
+/**
+ * What a tap on the sheet does: choose, move the sheet itself (when zoomed in), put an element
+ * of a kind there, or one of the sheet's own blocks.
+ */
+export type SheetTool = 'select' | 'pan' | SheetKind | `block:${string}`;
+
+/** The short text a block's box shows in the toolbar and on the sheet, by kind. */
+const BOX_TITLE: Partial<Record<SheetKind, string>> = {
+  DEC: '2→4',
+  BCD7: 'BCD',
+  CNT: '+1',
+  REG: 'R',
+  RAM: 'RAM',
+  SRL: 'SR',
+  DL: 'D',
+  SRFF: 'SR',
+  DFF: 'D',
+  JKFF: 'JK',
+  TFF: 'T',
+  ENC4: 'ENC',
+  PENC: 'PRI',
+  ADD4: 'A+B',
+  SUB4: 'A−B',
+  CMP4: 'A:B',
+};
 
 /** A small drawing of each tool, a gate's symbol as a textbook draws it. */
 export function ToolGlyph({ id }: { id: SheetTool }) {
@@ -43,6 +66,12 @@ export function ToolGlyph({ id }: { id: SheetTool }) {
     </>
   ) : id === 'select' ? (
     <path d="M7 4l10 7-5 1.5L10 18z" {...common} />
+  ) : id === 'pan' ? (
+    <path
+      d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"
+      {...common}
+      strokeWidth={1.4}
+    />
   ) : id === 'input' ? (
     <>
       <rect x="4" y="8" width="16" height="8" rx="4" {...common} />
@@ -76,26 +105,43 @@ export function ToolGlyph({ id }: { id: SheetTool }) {
     </>
   ) : id === 'NOT' || id === 'BUF' ? (
     <path d="M5 6l10 6-10 6z" {...common} />
-  ) : id === 'MUX' ? (
-    <path d="M7 4l10 4v8l-10 4z" {...common} />
+  ) : id === 'MUX' || id === 'MUX4' || id === 'MUX8' ? (
+    <>
+      <path d="M7 4l10 4v8l-10 4z" {...common} />
+      {id !== 'MUX' && (
+        <text
+          x="11.5"
+          y="14.5"
+          textAnchor="middle"
+          fontSize={6}
+          fontWeight={700}
+          fill="currentColor"
+        >
+          {id === 'MUX4' ? '4' : '8'}
+        </text>
+      )}
+    </>
+  ) : id === 'DMX4' ? (
+    <path d="M7 8l10-4v16l-10-4z" {...common} />
   ) : id === 'SEG7' ? (
     <>
       <rect x="5" y="2" width="14" height="20" rx="2" {...common} />
       <path d="M9.5 6h5M15 7v4.5M15 13v4.5M9.5 18.5h5M9 13v4.5M9 7v4.5M9.5 12h5" {...common} />
     </>
-  ) : id === 'DEC' || id === 'BCD7' || id === 'CNT' || id === 'REG' || id === 'RAM' ? (
+  ) : id in BOX_TITLE && id !== 'DFF' && id !== 'JKFF' && id !== 'TFF' ? (
     <>
       <rect x="5" y="3" width="14" height="18" rx="1.5" {...common} />
+      {id === 'SRFF' && <path d="M5 15l3 2-3 2" {...common} strokeWidth={1.2} />}
       <text
         x="12"
         y="14.5"
         textAnchor="middle"
-        fontSize={id === 'RAM' || id === 'BCD7' ? 6 : 7}
+        fontSize={BOX_TITLE[id as SheetKind]!.length > 2 ? 6 : 7}
         fontWeight={700}
         fill="currentColor"
         stroke="none"
       >
-        {{ DEC: '2→4', BCD7: 'BCD', CNT: '+1', REG: 'R', RAM: 'RAM' }[id]}
+        {BOX_TITLE[id as SheetKind]}
       </text>
     </>
   ) : id === 'HEX' ? (
@@ -143,6 +189,112 @@ function GateBody({ kind }: { kind: SheetKind }) {
   );
 }
 
+/** How a pin is named inside a block's box; a pin not here is named in capitals. */
+const PIN_NAME: Record<string, string> = {
+  nq: 'Q̅',
+  en: 'EN',
+  cin: 'Ci',
+  cout: 'Co',
+  bin: 'Bi',
+  bout: 'Bo',
+  lt: 'A<B',
+  eq: 'A=B',
+  gt: 'A>B',
+};
+/** The title a box shows at its top, for kinds not in BOX_TITLE. */
+const LONG_TITLE: Partial<Record<SheetKind, string>> = {
+  MUX4: 'MUX',
+  MUX8: 'MUX',
+  DMX4: 'DEMUX',
+  PENC: 'PRI ENC',
+};
+
+/**
+ * A block drawn as a box, with its title at the top and each pin named beside
+ * it; a clock input is drawn as a small triangle, as a textbook does.
+ */
+function BoxBody({ element, middle }: { element: SheetElement; middle?: string }) {
+  const { w: across, h: down } = sheetSize(element);
+  const [width, height] = [across * CELL, down * CELL];
+  const ports = sheetPorts(element);
+  const at = (index: number, count: number) => (height * (index + 1)) / (count + 1);
+  const name = (port: string) => PIN_NAME[port] ?? port.toUpperCase();
+  return (
+    <g>
+      <rect
+        x={8}
+        y={4}
+        width={width - 16}
+        height={height - 8}
+        rx={3}
+        fill="var(--color-surface)"
+        stroke="currentColor"
+        strokeWidth={1.6}
+      />
+      <text
+        x={width / 2}
+        y={15}
+        fontSize={9}
+        fontWeight={700}
+        textAnchor="middle"
+        fill="var(--color-ink-soft)"
+        stroke="none"
+      >
+        {LONG_TITLE[element.kind] ?? BOX_TITLE[element.kind]}
+      </text>
+      {middle !== undefined && (
+        <text
+          x={width / 2}
+          y={height / 2 + 5}
+          fontSize={14}
+          fontWeight={700}
+          textAnchor="middle"
+          fill="currentColor"
+          stroke="none"
+          fontFamily="monospace"
+        >
+          {middle}
+        </text>
+      )}
+      {ports.inputs.map((port, i) =>
+        port === 'clk' ? (
+          <path
+            key={port}
+            d={`M8 ${at(i, ports.inputs.length) - 5}L14 ${at(i, ports.inputs.length)}L8 ${at(i, ports.inputs.length) + 5}`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.4}
+          />
+        ) : (
+          <text
+            key={port}
+            x={14}
+            y={at(i, ports.inputs.length) + 3}
+            fontSize={port.length > 2 ? 7 : 8}
+            fill="currentColor"
+            stroke="none"
+          >
+            {name(port)}
+          </text>
+        ),
+      )}
+      {ports.outputs.map((port, i) => (
+        <text
+          key={port}
+          x={width - 13}
+          y={at(i, ports.outputs.length) + 3}
+          fontSize={port.length > 2 ? 7 : 8}
+          fill="currentColor"
+          stroke="none"
+          textAnchor="end"
+        >
+          {name(port)}
+        </text>
+      ))}
+    </g>
+  );
+}
+
 export function ElementBody({
   element,
   state,
@@ -158,7 +310,34 @@ export function ElementBody({
   const w = SIZE * CELL;
   const level = (port: string) => state.levels[`${element.id}.${port}`] === true;
   const text = { fontSize: 11, fontWeight: 700, textAnchor: 'middle' as const, stroke: 'none' };
+  // A flip-flop with PRE and CLR is taller, and drawn as a box with every pin named.
+  if (element.preset) return <BoxBody element={element} />;
   switch (element.kind) {
+    case 'SRL':
+    case 'DL':
+    case 'SRFF':
+    case 'MUX4':
+    case 'MUX8':
+    case 'DMX4':
+    case 'ENC4':
+    case 'PENC':
+    case 'CMP4':
+      return <BoxBody element={element} />;
+    case 'ADD4':
+    case 'SUB4': {
+      // The answer, in decimal, with the carry or borrow: 9 + 9 shows 18, 4 − 9 shows −5.
+      const word = (letter: string) =>
+        [0, 1, 2, 3].reduce((sum, bit) => sum + (level(`${letter}${bit}`) ? 1 << bit : 0), 0);
+      const value =
+        element.kind === 'ADD4'
+          ? word('s') + (level('cout') ? 16 : 0)
+          : word('d') - (level('bout') ? 16 : 0);
+      return (
+        <g data-value={value}>
+          <BoxBody element={element} middle={String(value).replace('-', '−')} />
+        </g>
+      );
+    }
     case 'input':
       return (
         <g>

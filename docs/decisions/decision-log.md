@@ -2864,3 +2864,110 @@ The second segment of D-125's group, built on 30 November 2026.
   g carry no number: the decoder's seven outputs and the display's seven
   segments are each one group, so one bus joins them (the dot stays a pin of
   its own). A counter joins the decoder's D group as before.
+
+## D-127 — The logic sheet, group 1, segment 3: latches, an SR flip-flop, PRE and CLR
+
+The third segment of D-125's group, built on 30 November 2026.
+
+- **An SR latch** (3 × 3), drawn as a box without a clock triangle: S sets it
+  and R clears it as soon as they go HIGH. With both HIGH, Q and Q̅ are both
+  LOW, as the two NOR gates of a textbook latch give; when they let go it
+  keeps what it held before. **Chosen over** a random outcome: the sheet is
+  pure logic, and the same circuit must give the same answer every time; the
+  lesson text says this state is not allowed.
+- **A gated D latch** (3 × 3): while EN is HIGH, Q follows D; while it is
+  LOW, Q holds. Latches have no clock, so they change as the gates settle,
+  not at an edge; like the flip-flops, a sheet with one has no truth table.
+- **A clocked SR flip-flop** (3 × 3): at the rising edge S sets it, R clears
+  it, neither keeps it. Both HIGH is not allowed; it then keeps what it held.
+- **PRE and CLR** are an option on a D, JK, T or SR flip-flop, chosen with a
+  tick box: two pins, PRE at the top and CLR at the bottom, and the flip-flop
+  grows so each input has a grid line of its own. They are active HIGH, like
+  every other input of the sheet, and work at once; while either is HIGH the
+  clock is not heeded. Both HIGH makes Q and Q̅ both HIGH, as a 74HC74 does
+  with both of its (active-LOW) pins held. Taking the option away takes their
+  wires with it; it is refused when the taller flip-flop would not fit.
+
+## D-128 — The logic sheet, group 1, segment 4: multiplexers, a demultiplexer and encoders
+
+- **4-to-1 (3 × 7) and 8-to-1 (3 × 12) multiplexers**: Y is the data input
+  that S1 S0 (or S2 S1 S0) chooses. **A 1-to-4 demultiplexer** (3 × 5) sends D
+  to the output S1 S0 chooses; the others are LOW.
+- **A 4-to-2 encoder** (3 × 5) is the two OR gates it is usually built from:
+  right while one input is HIGH, and with several HIGH it gives what the OR
+  gates give, as the real circuit would. **A priority encoder** (3 × 5) gives
+  the number of the highest input that is HIGH, and V HIGH when any is.
+- Their D, S, Y and A pins are bus groups, so a demultiplexer joins an
+  encoder, or a counter a multiplexer's select, in one go.
+
+## D-129 — The logic sheet, group 1, segment 5: a 4-bit adder, subtractor and comparator
+
+- **A 4-bit adder** (4 × 10): S3–S0 and Co from A + B + Ci. **A 4-bit
+  subtractor**: D3–D0 = A − B − Bi, with Bo HIGH when it had to borrow.
+  **A 4-bit comparator** (4 × 9): one of A<B, A=B, A>B is HIGH.
+- The adder and subtractor show their answer inside the box in decimal, with
+  the carry or the borrow (9 + 9 shows 18; 4 − 9 shows −5), and report it to a
+  lesson's checks the same way. A, B and the outputs are bus groups.
+- They sit in a new **Arithmetic** group of the toolbar with the full adder.
+- What the sheet shows to a lesson (lamps, digits, displays, counts, sums) is
+  now worked out in one place in the simulation package, which the lab and
+  the lessons' walkthroughs both use, so they cannot disagree.
+
+## D-130 — The logic sheet, group 1, segment 6: a circuit from a truth table or an expression
+
+- **Circuit from a table** opens a form: one to four inputs, a Y cell to tap
+  on each row, or an expression typed instead. An expression reads A to D,
+  `'` or a bar after and `!`, `~` or `¬` before for NOT, `·`, `*`, `&`, `.` or
+  nothing for AND, `+` or `|` for OR, brackets, 0 and 1; it fills the table,
+  so both ways give the same circuit. The simplest sum of products (D-090's
+  `simplestTerms`) is shown as it is written. No don't-care rows.
+- **The circuit**: switches A to D at the left, a NOT for each input used
+  inverted (shared by every term), an AND for each term of two or more
+  letters, an OR (an OR of ORs past four terms, as a gate takes four inputs
+  at most), and a lamp Y, each gate a column right of what feeds it. A table
+  that is always 0 or 1 gives a constant.
+- **NAND gates only**, if chosen: NOT x is x NAND x, AND is a NAND turned
+  over, OR is a NAND of its inputs turned over, and two turns in a row
+  cancel, so a sum of products becomes NAND gates feeding a NAND.
+- The hardest four-input table, a four-way XOR, takes 20 elements with AND,
+  OR and NOT, within the sheet's 60 elements and 120 wires either way.
+- An empty sheet takes the circuit at once; a sheet that is not empty asks
+  first. It is one edit, so Undo brings back what was there. The sheet's own
+  blocks and gate delay are kept.
+
+## D-131 — The logic sheet, group 1, segment 7: as a picture, or on paper
+
+Picture (PNG) and Print use the diagram's own export (D-121): black on white,
+at three times the drawing's size. The sheet's grid dots are marked as for
+the screen only and left off. Levels are drawn as they are at that moment.
+
+## D-132 — The logic sheet, group 1, segment 8: zoom
+
+The sheet can be drawn at 100, 150, 200 or 300 % of its box's width; its box
+then scrolls, and a **Move the sheet** tool drags it about by mouse or finger
+(the sheet itself takes no scroll gestures, which place and wire things). The
+grid stays 40 × 24 steps; only the drawing grows. Whole sheet goes back to
+100 %. The zoom is the view's, not the sheet's, so it is not saved.
+
+## D-133 — The logic sheet, group 1, segment 9: turning (facing)
+
+A gate, switch, push button, constant, lamp or clock can face right (as it
+always has), down, left or up: Turn, or R, turns it a quarter clockwise. Its
+pins go round its middle with it, and a wire leaves or reaches a turned pin
+the way the pin points. A gate's symbol turns too; its name stays upright in
+a corner. **Only these 3 × 3 elements turn**: a block's box is full of pin
+names, which would be on their side or upside down, and a tall block turned
+would need a different place on the grid. Saved as `facing` (absent when it
+faces right), so earlier sheets are unchanged.
+
+## D-134 — The logic sheet, group 1, segment 10: three lessons
+
+- **Counting 0 to 9** (after the binary counter): a clock, a counter, the BCD
+  decoder and the seven-segment display count to 9 and go dark for 10 to 15;
+  then an AND of Q0 and Q3 on the counter's CLR makes it a decade counter.
+- **Every gate from NAND alone** (after the half adder): NOT, AND and OR from
+  NAND gates, then an XOR from the sheet's own table-to-circuit, NAND only.
+- **A 4-bit adder** (after the half adder): eight switches, the adder, a hex
+  digit by a bus; 5 + 3, then 9 + 9 with the carry lamp.
+
+Each has a walkthrough that completes it against the real simulation.

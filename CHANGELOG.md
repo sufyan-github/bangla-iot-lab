@@ -78,6 +78,31 @@ make no promise of compatibility, except that saved circuits are always migrated
   seven-segment decoder lights the digit of its four inputs as the CD4511
   chip does (blank for 10 to 15). A counter, the decoder and the display join
   with two buses, to count 0 to 9 on a digit.
+- **Latches and an SR flip-flop on the logic sheet**: an SR latch and a
+  gated D latch, which change as soon as their inputs say so, and a clocked
+  SR flip-flop. A D, JK, T or SR flip-flop can be given PRE and CLR pins,
+  which set or clear it at once, whatever the clock does.
+- **Multiplexers, a demultiplexer and encoders on the logic sheet**: 4-to-1
+  and 8-to-1 multiplexers, a 1-to-4 demultiplexer, a 4-to-2 encoder and a
+  priority encoder with its V output. Their inputs and outputs join others by
+  buses.
+- **A 4-bit adder, subtractor and comparator on the logic sheet**, in a new
+  Arithmetic group: the adder and subtractor show their answer as a number,
+  with the carry or the borrow (9 + 9 shows 18).
+- **A circuit from a truth table or an expression**: write Y for each row,
+  or type an expression such as `A'B + AB'`, and the sheet builds the
+  simplest sum of products from switches, gates and a lamp; with AND, OR and
+  NOT, or with NAND gates only. On a sheet that is not empty it asks first,
+  and Undo brings back what was there.
+- **The logic sheet as a picture, or on paper**: Picture (PNG) and Print, as
+  the diagram has, without the grid.
+- **Zoom on the logic sheet**: up to three times as big, with a tool to move
+  the sheet about by hand (by finger on a phone), and Whole sheet to go back.
+- **Turning gates, switches and lamps**: Turn (or R) faces a gate, switch,
+  push button, constant, lamp or clock down, left or up; its pins and wires
+  go round with it.
+- **Three new lessons on the logic sheet**: counting 0 to 9 on a
+  seven-segment display, every gate from NAND alone, and a 4-bit adder.
 - **The logic sheet's toolbar keeps to one row**, scrolling sideways when it
   is too wide, with a fade at its edge while there are more tools, so the
   sheet keeps its room.
