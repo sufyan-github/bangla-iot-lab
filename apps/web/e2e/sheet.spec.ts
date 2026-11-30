@@ -397,3 +397,37 @@ test('a push button lights the lamp only while held; a constant changes with a t
   await expect(page.locator('[data-element="BTN1"]')).toHaveAttribute('data-high', 'false');
   await expect(lamp).toHaveAttribute('data-high', 'true');
 });
+
+test('a counter, a decoder and a seven-segment display, joined by two buses, count', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('view-sheet').click();
+  await place(page, 'clock', 2, 4);
+  await place(page, 'CNT', 8, 3);
+  await place(page, 'BCD7', 15, 2);
+  await place(page, 'SEG7', 22, 1);
+  await page.getByTestId('sheet-tool-select').click();
+  await port(page, 'CLK1.q');
+  await port(page, 'CNT1.clk');
+  await page.locator('[data-group="CNT1.q"]').click();
+  await page.locator('[data-group="BCD1.d"]').click();
+  // The decoder's seven outputs to the display's seven segments, in one go.
+  await page.locator('[data-group="BCD1.s"]').click();
+  await page.locator('[data-group="SEG1.s"]').click();
+  await expect(page.locator('[data-bus="K2"]')).toHaveAttribute('data-width', '7');
+
+  // The display shows the count as a digit: 0, then 1, then 2 as the clock ticks.
+  const display = page.locator('[data-element="SEG1"] [data-lit]');
+  await expect(display).toHaveAttribute('data-value', '0');
+  await expect(display).toHaveAttribute('data-lit', 'abcdef');
+  await expect(display).toHaveAttribute('data-value', '2', { timeout: 4000 });
+  await expect(display).toHaveAttribute('data-lit', 'abdeg');
+
+  // The dot is a pin of its own, outside the bus.
+  await expect(page.locator('[data-port="SEG1.dp"]')).toBeVisible();
+  // One wire from the clock; the bus wires are drawn as the two buses.
+  await expect(page.locator('[data-wire]')).toHaveCount(1);
+  await expect(page.locator('[data-bus]')).toHaveCount(2);
+});

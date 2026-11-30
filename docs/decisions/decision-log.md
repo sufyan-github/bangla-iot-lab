@@ -2843,3 +2843,24 @@ written for the lab. This first segment adds four small parts:
 
 The sheet's format stays at version 1: the new kinds are additions, so every
 sheet saved before opens as it did.
+
+## D-126 — The logic sheet, group 1, segment 2: a seven-segment display and its decoder
+
+The second segment of D-125's group, built on 30 November 2026.
+
+- **The display** (4 × 9 on the grid) has eight inputs, a to g and the dot,
+  one to a grid step; a segment is lit while its input is HIGH, as a
+  common-cathode display driven directly. It shows the digit it makes to a
+  lesson's checks, or −1 when its segments make none (both ways of drawing 6,
+  7 and 9 are read). An unjoined dot is not reported as a floating input, as
+  most circuits leave it so; an unjoined segment still is.
+- **The decoder** (BCD to seven segments, 3 × 8) lights the digit of D3 to D0
+  with the CD4511's own table, the one the breadboard chip uses: 6 without
+  its top bar, 9 without its bottom bar, and nothing for 10 to 15. **Chosen
+  over** a 7448's odd shapes for 10 to 15: the kit's chip is the CD4511, so
+  the sheet and the breadboard agree. Its latch, lamp test and blanking pins
+  are left out; a sheet does not need them to show a digit.
+- **Buses by name.** A pin group may now list its pins, as the segments a to
+  g carry no number: the decoder's seven outputs and the display's seven
+  segments are each one group, so one bus joins them (the dot stays a pin of
+  its own). A counter joins the decoder's D group as before.

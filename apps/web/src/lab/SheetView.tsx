@@ -21,6 +21,7 @@ import {
   sheetPinGroups,
   setSheetDelay,
   setSheetElement,
+  sevenSegmentDigit,
   sheetName,
   sheetPorts,
   sheetSize,
@@ -139,7 +140,7 @@ const TOOL_GROUPS: { id: string; items: SheetTool[] }[] = [
   { id: 'select', items: ['select'] },
   { id: 'io', items: ['input', 'button', 'const', 'output', 'clock'] },
   { id: 'gates', items: ['AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR', 'XNOR', 'BUF'] },
-  { id: 'blocks', items: ['MUX', 'DEC', 'FA', 'HEX'] },
+  { id: 'blocks', items: ['MUX', 'DEC', 'BCD7', 'FA', 'HEX', 'SEG7'] },
   { id: 'memory', items: ['DFF', 'JKFF', 'TFF', 'CNT', 'REG', 'RAM'] },
 ];
 
@@ -224,6 +225,11 @@ export function SheetView() {
       if (e.kind === 'HEX') {
         const value = [0, 1, 2, 3].reduce((sum, bit) => sum + (level(`d${bit}`) ? 1 << bit : 0), 0);
         return [{ type: e.kind, value }];
+      }
+      // The digit a seven-segment display shows, or -1 when its segments make none.
+      if (e.kind === 'SEG7') {
+        const lit = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].filter((segment) => level(segment));
+        return [{ type: e.kind, value: sevenSegmentDigit(lit.join('')) ?? -1 }];
       }
       if (e.kind === 'CNT' || e.kind === 'REG')
         return [{ type: e.kind, value: state.store[e.id]?.[0] ?? 0 }];

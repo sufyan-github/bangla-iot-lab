@@ -26,6 +26,8 @@ export const SHEET_KINDS = [
   'JKFF',
   'TFF',
   'HEX',
+  'SEG7',
+  'BCD7',
   'DEC',
   'CNT',
   'REG',
@@ -41,6 +43,9 @@ export const RAM_WORDS = 16;
 export type SheetKind = (typeof SHEET_KINDS)[number];
 
 /** Each kind's input and output ports, in the order they are drawn, with a gate's usual two inputs. */
+/** A seven-segment display's segments, a to g, as its pins are named. */
+const SEGMENT_PINS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const;
+
 export const SHEET_PORTS: Record<
   SheetKind,
   { inputs: readonly string[]; outputs: readonly string[] }
@@ -70,6 +75,13 @@ export const SHEET_PORTS: Record<
   TFF: { inputs: ['t', 'clk'], outputs: ['q', 'nq'] },
   /** Shows its four inputs (D0 the smallest) as one hexadecimal digit. */
   HEX: { inputs: ['d0', 'd1', 'd2', 'd3'], outputs: [] },
+  /** A seven-segment display: each segment, and the dot, lit while its input is HIGH. */
+  SEG7: { inputs: [...SEGMENT_PINS, 'dp'], outputs: [] },
+  /**
+   * A BCD to seven-segment decoder: the segments of the digit D3 to D0 give,
+   * as the CD4511 lights them; 10 to 15 light none.
+   */
+  BCD7: { inputs: ['d0', 'd1', 'd2', 'd3'], outputs: SEGMENT_PINS },
   /** A 2-to-4 decoder: the output whose number A1 A0 gives is HIGH, the others LOW. */
   DEC: { inputs: ['a0', 'a1'], outputs: ['y0', 'y1', 'y2', 'y3'] },
   /** A 4-bit counter: one more on each rising clock edge, 0 again with CLR HIGH; CO HIGH at 15. */
@@ -95,6 +107,8 @@ export const MAX_BLOCKS = 12;
 /** How much of the grid each kind takes, wide by high: most take 3 × 3; blocks with many ports are taller. */
 const SIZES: Partial<Record<SheetKind, { w: number; h: number }>> = {
   DEC: { w: 3, h: 4 },
+  SEG7: { w: 4, h: 9 },
+  BCD7: { w: 3, h: 8 },
   CNT: { w: 3, h: 5 },
   REG: { w: 3, h: 5 },
   RAM: { w: 4, h: 9 },
@@ -186,6 +200,8 @@ export const SheetElementSchema = Type.Object({
     Type.Literal('JKFF'),
     Type.Literal('TFF'),
     Type.Literal('HEX'),
+    Type.Literal('SEG7'),
+    Type.Literal('BCD7'),
     Type.Literal('DEC'),
     Type.Literal('CNT'),
     Type.Literal('REG'),
@@ -343,6 +359,8 @@ const PREFIX: Record<SheetKind, string> = {
   JKFF: 'FF',
   TFF: 'FF',
   HEX: 'HEX',
+  SEG7: 'SEG',
+  BCD7: 'BCD',
   DEC: 'DEC',
   CNT: 'CNT',
   REG: 'REG',
@@ -756,8 +774,13 @@ export interface SheetPinGroup {
   side: 'input' | 'output';
 }
 
-/** Which pins of each kind form groups, by the letter they start with. */
-const GROUPS: Partial<Record<SheetKind, { letter: string; side: 'input' | 'output' }[]>> = {
+/**
+ * Which pins of each kind form groups: those named by a letter and a number
+ * ("d0" to "d3"), or, for a display's segments, the pins listed.
+ */
+const GROUPS: Partial<
+  Record<SheetKind, { letter: string; side: 'input' | 'output'; pins?: readonly string[] }[]>
+> = {
   CNT: [{ letter: 'q', side: 'output' }],
   REG: [
     { letter: 'd', side: 'input' },
@@ -769,6 +792,12 @@ const GROUPS: Partial<Record<SheetKind, { letter: string; side: 'input' | 'outpu
     { letter: 'q', side: 'output' },
   ],
   HEX: [{ letter: 'd', side: 'input' }],
+  // The segments a to g, the dot left out: a decoder's seven outputs join them in one bus.
+  SEG7: [{ letter: 's', side: 'input', pins: SEGMENT_PINS }],
+  BCD7: [
+    { letter: 'd', side: 'input' },
+    { letter: 's', side: 'output', pins: SEGMENT_PINS },
+  ],
   DEC: [
     { letter: 'a', side: 'input' },
     { letter: 'y', side: 'output' },
@@ -786,10 +815,10 @@ export function sheetPinGroups(element: SheetElement): SheetPinGroup[] {
         : [];
     return [...group('i', ports.inputs, 'input'), ...group('o', ports.outputs, 'output')];
   }
-  return (GROUPS[element.kind] ?? []).map(({ letter, side }) => ({
+  return (GROUPS[element.kind] ?? []).map(({ letter, side, pins }) => ({
     name: `${element.id}.${letter}`,
     ports: (side === 'input' ? ports.inputs : ports.outputs)
-      .filter((port) => new RegExp(`^${letter}[0-9]$`).test(port))
+      .filter((port) => (pins ? pins.includes(port) : new RegExp(`^${letter}[0-9]$`).test(port)))
       .map((port) => `${element.id}.${port}`),
     side,
   }));
@@ -899,3 +928,32 @@ export function updateBlock(
   );
   return { ok: true, id: blockId, sheet: { ...sheet, ...refit(sheet), blocks: nextBlocks } };
 }
+
+/**
+ * The digit a seven-segment display shows, from the segments lit ("abcdefg"
+ * in any order), or null when they make no digit. Both ways of drawing 6, 7
+ * and 9 are read, with or without the extra bar.
+ */
+export function sevenSegmentDigit(lit: string): number | null {
+  const key = [...lit].sort().join('');
+  return SEGMENT_DIGITS.get(key) ?? null;
+}
+const SEGMENT_DIGITS = new Map<string, number>(
+  (
+    [
+      ['abcdef', 0],
+      ['bc', 1],
+      ['abdeg', 2],
+      ['abcdg', 3],
+      ['bcfg', 4],
+      ['acdfg', 5],
+      ['cdefg', 6],
+      ['acdefg', 6],
+      ['abc', 7],
+      ['abcf', 7],
+      ['abcdefg', 8],
+      ['abcfg', 9],
+      ['abcdfg', 9],
+    ] as const
+  ).map(([segments, digit]) => [segments, digit]),
+);

@@ -1,4 +1,5 @@
 import {
+  CD4511_DIGITS,
   RAM_WORDS,
   SHEET_GATES,
   SHEET_MEMORY_KINDS,
@@ -209,6 +210,8 @@ function evaluateFlat(
       clocks[element.id] = before?.clocks[element.id] ?? true;
     }
     for (const port of sheetPorts(element).inputs) {
+      // A display's dot is most often left unjoined, and dark is what is meant.
+      if (element.kind === 'SEG7' && port === 'dp') continue;
       if (!source.has(`${element.id}.${port}`)) floating.push(`${element.id}.${port}`);
     }
   }
@@ -248,6 +251,11 @@ function evaluateFlat(
               : store[id]![0]!;
           for (let bit = 0; bit < 4; bit++) put(`${id}.q${bit}`, ((word >> bit) & 1) === 1);
           if (kind === 'CNT') put(`${id}.co`, word === 15);
+        } else if (kind === 'BCD7') {
+          // The segments of the digit, as the CD4511 lights them; 10 to 15 light none.
+          const lit = CD4511_DIGITS[nibble((port) => input(element, port), 'd')] ?? '';
+          for (const segment of sheetPorts(element).outputs)
+            put(`${id}.${segment}`, lit.includes(segment));
         } else if (kind === 'MUX') {
           put(`${id}.y`, input(element, 'sel') ? input(element, 'b') : input(element, 'a'));
         } else if (kind === 'FA') {

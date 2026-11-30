@@ -1,5 +1,6 @@
 import {
   blockPinNames,
+  sevenSegmentDigit,
   sheetPorts,
   sheetSize,
   type SheetBlock,
@@ -18,6 +19,10 @@ export const CELL = 24;
 export const SIZE = 3;
 /** The colour of a HIGH level. */
 export const HIGH = '#e8a21a';
+/** A seven-segment display's segments, lit and unlit. */
+const SEGMENT_ON = '#ff4433';
+const SEGMENT_OFF = '#3a2b29';
+const SEGMENTS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const;
 
 /** What a tap on the sheet puts there: an element of a kind, or one of the sheet's own blocks. */
 export type SheetTool = 'select' | SheetKind | `block:${string}`;
@@ -73,19 +78,24 @@ export function ToolGlyph({ id }: { id: SheetTool }) {
     <path d="M5 6l10 6-10 6z" {...common} />
   ) : id === 'MUX' ? (
     <path d="M7 4l10 4v8l-10 4z" {...common} />
-  ) : id === 'DEC' || id === 'CNT' || id === 'REG' || id === 'RAM' ? (
+  ) : id === 'SEG7' ? (
+    <>
+      <rect x="5" y="2" width="14" height="20" rx="2" {...common} />
+      <path d="M9.5 6h5M15 7v4.5M15 13v4.5M9.5 18.5h5M9 13v4.5M9 7v4.5M9.5 12h5" {...common} />
+    </>
+  ) : id === 'DEC' || id === 'BCD7' || id === 'CNT' || id === 'REG' || id === 'RAM' ? (
     <>
       <rect x="5" y="3" width="14" height="18" rx="1.5" {...common} />
       <text
         x="12"
         y="14.5"
         textAnchor="middle"
-        fontSize={id === 'RAM' ? 6 : 7}
+        fontSize={id === 'RAM' || id === 'BCD7' ? 6 : 7}
         fontWeight={700}
         fill="currentColor"
         stroke="none"
       >
-        {{ DEC: '2→4', CNT: '+1', REG: 'R', RAM: 'RAM' }[id]}
+        {{ DEC: '2→4', BCD7: 'BCD', CNT: '+1', REG: 'R', RAM: 'RAM' }[id]}
       </text>
     </>
   ) : id === 'HEX' ? (
@@ -388,6 +398,7 @@ export function ElementBody({
       );
     }
     case 'DEC':
+    case 'BCD7':
     case 'CNT':
     case 'REG':
     case 'RAM': {
@@ -398,16 +409,25 @@ export function ElementBody({
       const words = state.store[element.id] ?? [0];
       const address = [0, 1, 2, 3].reduce((sum, bit) => sum + (level(`a${bit}`) ? 1 << bit : 0), 0);
       // What the block holds, shown inside it: the count, the value, or the word at the address.
+      const code = [0, 1, 2, 3].reduce((sum, bit) => sum + (level(`d${bit}`) ? 1 << bit : 0), 0);
       const shown =
         element.kind === 'DEC'
           ? '2→4'
-          : element.kind === 'RAM'
-            ? `[${address.toString(16).toUpperCase()}]=${words[address]!.toString(16).toUpperCase()}`
-            : String(words[0]);
+          : element.kind === 'BCD7'
+            ? code <= 9
+              ? String(code)
+              : '–'
+            : element.kind === 'RAM'
+              ? `[${address.toString(16).toUpperCase()}]=${words[address]!.toString(16).toUpperCase()}`
+              : String(words[0]);
       return (
         <g
           data-value={
-            element.kind === 'DEC' ? undefined : words[element.kind === 'RAM' ? address : 0]
+            element.kind === 'DEC'
+              ? undefined
+              : element.kind === 'BCD7'
+                ? code
+                : words[element.kind === 'RAM' ? address : 0]
           }
         >
           <rect
@@ -421,7 +441,7 @@ export function ElementBody({
             strokeWidth={1.6}
           />
           <text x={width / 2} y={18} {...text} fontSize={10} fill="var(--color-ink-soft)">
-            {element.kind === 'RAM' ? 'RAM 16×4' : element.kind}
+            {element.kind === 'RAM' ? 'RAM 16×4' : element.kind === 'BCD7' ? 'BCD→7' : element.kind}
           </text>
           <text
             x={width / 2}
@@ -466,6 +486,73 @@ export function ElementBody({
               textAnchor="end"
             >
               {port.toUpperCase()}
+            </text>
+          ))}
+        </g>
+      );
+    }
+    case 'SEG7': {
+      const width = 4 * CELL;
+      const height = 9 * CELL;
+      const ports = sheetPorts(element).inputs;
+      const lit = SEGMENTS.filter((segment) => level(segment)).join('');
+      const digit = sevenSegmentDigit(lit);
+      // The digit's corner, size and the segments' ends, as a display draws them.
+      const [ox, oy, across, down] = [42, 52, 34, 112];
+      const half = oy + down / 2;
+      const runs: Record<string, [number, number, number, number]> = {
+        a: [ox + 5, oy, ox + across - 5, oy],
+        b: [ox + across, oy + 5, ox + across, half - 5],
+        c: [ox + across, half + 5, ox + across, oy + down - 5],
+        d: [ox + 5, oy + down, ox + across - 5, oy + down],
+        e: [ox, half + 5, ox, oy + down - 5],
+        f: [ox, oy + 5, ox, half - 5],
+        g: [ox + 5, half, ox + across - 5, half],
+      };
+      return (
+        <g data-lit={lit} data-value={digit ?? -1}>
+          <rect
+            x={8}
+            y={4}
+            width={width - 14}
+            height={height - 8}
+            rx={4}
+            fill="#1b1d1f"
+            stroke="currentColor"
+            strokeWidth={1.6}
+          />
+          {SEGMENTS.map((segment) => {
+            const [x1, y1, x2, y2] = runs[segment]!;
+            return (
+              <line
+                key={segment}
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke={level(segment) ? SEGMENT_ON : SEGMENT_OFF}
+                strokeWidth={7}
+                strokeLinecap="round"
+              />
+            );
+          })}
+          <circle
+            cx={ox + across + 11}
+            cy={oy + down}
+            r={4}
+            fill={level('dp') ? SEGMENT_ON : SEGMENT_OFF}
+          />
+          {/* Each pin's name, beside it inside the display. */}
+          {ports.map((port, i) => (
+            <text
+              key={port}
+              x={13}
+              y={(height * (i + 1)) / (ports.length + 1) + 3}
+              fontSize={8}
+              fill="#c9c9c9"
+              stroke="none"
+            >
+              {port}
             </text>
           ))}
         </g>

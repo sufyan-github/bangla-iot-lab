@@ -17,6 +17,9 @@ import {
   setSheetElement,
   sheetName,
   updateBlock,
+  CD4511_DIGITS,
+  pinGroupOf,
+  sevenSegmentDigit,
   type LogicSheet,
   type SheetEdit,
   type SheetKind,
@@ -952,5 +955,89 @@ describe('logic sheet, small parts: XNOR, buffer, constant, push button', () => 
       outs.push(state.levels['OUT1.a']!);
     }
     expect(outs).toEqual([true, true, false, false, true]);
+  });
+});
+
+describe('logic sheet: the seven-segment display and its decoder', () => {
+  /** A decoder fed by four switches (D0 first), its seven outputs bussed to a display. */
+  function decoderToDisplay(): LogicSheet {
+    let sheet = emptySheet();
+    for (let i = 0; i < 4; i++) sheet = ok(addSheetElement(sheet, 'input', 0, i * 4));
+    sheet = ok(addSheetElement(sheet, 'BCD7', 6, 0));
+    sheet = ok(addSheetElement(sheet, 'SEG7', 14, 0));
+    for (let i = 0; i < 4; i++) sheet = ok(connectSheet(sheet, `IN${i + 1}.q`, `BCD1.d${i}`));
+    return ok(connectBus(sheet, 'BCD1.s', 'SEG1.s'));
+  }
+  const showing = (sheet: LogicSheet, code: number) => {
+    const set = sheet.elements.reduce(
+      (s, e, i) =>
+        e.kind === 'input' ? ok(setSheetElement(s, e.id, { on: ((code >> i) & 1) === 1 })) : s,
+      sheet,
+    );
+    const levels = evaluateSheet(set, 0).levels;
+    return ['a', 'b', 'c', 'd', 'e', 'f', 'g']
+      .filter((segment) => levels[`SEG1.${segment}`])
+      .join('');
+  };
+
+  it('a decoder lights the digits 0 to 9 as the CD4511 does, and nothing for 10 to 15', () => {
+    const sheet = decoderToDisplay();
+    // One bus of seven wires, a to g, besides the four from the switches.
+    expect(sheet.wires.filter((w) => w.bus)).toHaveLength(7);
+    expect(sheet.wires.find((w) => w.to === 'SEG1.g')?.from).toBe('BCD1.g');
+    const digits = Array.from({ length: 16 }, (_, code) => showing(sheet, code));
+    expect(digits.slice(0, 10)).toEqual([...CD4511_DIGITS]);
+    expect(digits.slice(10)).toEqual(['', '', '', '', '', '']);
+    digits.slice(0, 10).forEach((lit, digit) => expect(sevenSegmentDigit(lit)).toBe(digit));
+    expect(isLogicSheet(sheet)).toBe(true);
+  });
+
+  it('reads a display as a digit whichever way 6, 7 and 9 are drawn, and nothing else as one', () => {
+    expect(sevenSegmentDigit('gfedca')).toBe(6);
+    expect(sevenSegmentDigit('abcf')).toBe(7);
+    expect(sevenSegmentDigit('abcdfg')).toBe(9);
+    expect(sevenSegmentDigit('')).toBeNull();
+    expect(sevenSegmentDigit('ag')).toBeNull();
+  });
+
+  it('a display lights each segment, and its dot, from its own input', () => {
+    const sheet = build(
+      ['input', 'input', 'SEG7'],
+      [
+        ['IN1.q', 'SEG1.b'],
+        ['IN2.q', 'SEG1.dp'],
+      ],
+    );
+    const on = ok(
+      setSheetElement(ok(setSheetElement(sheet, 'IN1', { on: true })), 'IN2', { on: true }),
+    );
+    const levels = evaluateSheet(on, 0).levels;
+    expect([levels['SEG1.b'], levels['SEG1.dp'], levels['SEG1.a']]).toEqual([true, true, false]);
+    // The dot is not one of the segments a bus joins.
+    expect(pinGroupOf(sheet, 'SEG1.s')!.ports).toHaveLength(7);
+    // An unjoined segment is reported; the dot, so often unused, is not.
+    const lone = evaluateSheet(build(['SEG7'], []), 0).floating;
+    expect(lone).toHaveLength(7);
+    expect(lone).not.toContain('SEG1.dp');
+  });
+
+  it('a counter, a decoder and a display count 0 to 9 and on, by two buses', () => {
+    let sheet = emptySheet();
+    sheet = ok(addSheetElement(sheet, 'input', 0, 0));
+    sheet = ok(addSheetElement(sheet, 'CNT', 4, 0));
+    sheet = ok(addSheetElement(sheet, 'BCD7', 10, 0));
+    sheet = ok(addSheetElement(sheet, 'SEG7', 16, 0));
+    sheet = ok(connectSheet(sheet, 'IN1.q', 'CNT1.clk'));
+    sheet = ok(connectBus(sheet, 'CNT1.q', 'BCD1.d'));
+    sheet = ok(connectBus(sheet, 'BCD1.s', 'SEG1.s'));
+    let state = evaluateSheet(sheet, 0);
+    const shown: (number | null)[] = [];
+    for (let n = 0; n < 11; n++) {
+      const lit = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].filter((s) => state.levels[`SEG1.${s}`]);
+      shown.push(sevenSegmentDigit(lit.join('')));
+      for (const on of [true, false])
+        state = evaluateSheet(ok(setSheetElement(sheet, 'IN1', { on })), 0, state);
+    }
+    expect(shown).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, null]);
   });
 });

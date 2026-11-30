@@ -73,6 +73,11 @@ make no promise of compatibility, except that saved circuits are always migrated
   inputs), a buffer, a constant that is 0 or 1 (tap it to change it), and a
   push button that is HIGH only while it is held, by mouse, finger or Space.
   A push button is an input of the truth table; a constant is not.
+- **A seven-segment display and its decoder on the logic sheet**: the
+  display lights each segment, and its dot, from its own input; the BCD to
+  seven-segment decoder lights the digit of its four inputs as the CD4511
+  chip does (blank for 10 to 15). A counter, the decoder and the display join
+  with two buses, to count 0 to 9 on a digit.
 - **The logic sheet's toolbar keeps to one row**, scrolling sideways when it
   is too wide, with a fade at its edge while there are more tools, so the
   sheet keeps its room.
