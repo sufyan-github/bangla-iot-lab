@@ -69,6 +69,13 @@ make no promise of compatibility, except that saved circuits are always migrated
 
 ### Added
 
+- **Four small parts on the logic sheet**: an XNOR gate (two to four
+  inputs), a buffer, a constant that is 0 or 1 (tap it to change it), and a
+  push button that is HIGH only while it is held, by mouse, finger or Space.
+  A push button is an input of the truth table; a constant is not.
+- **The logic sheet's toolbar keeps to one row**, scrolling sideways when it
+  is too wide, with a fade at its edge while there are more tools, so the
+  sheet keeps its room.
 - **The compile service ready for Cloudflare Containers** (not deployed): its
   image now compiles for the ESP32 as well as the UNO and starts in about a
   second; it uses bubblewrap where the host allows it and says so; and a

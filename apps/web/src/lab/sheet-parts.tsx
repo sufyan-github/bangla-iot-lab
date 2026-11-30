@@ -1,0 +1,558 @@
+import {
+  blockPinNames,
+  sheetPorts,
+  sheetSize,
+  type SheetBlock,
+  type SheetElement,
+  type SheetKind,
+} from '@banglalab/shared';
+import type { SheetState } from '@banglalab/simulation';
+
+/**
+ * How each element of the logic sheet is drawn: its symbol on the sheet, and
+ * the small drawing of it in the toolbar.
+ */
+
+/** One grid step, in drawing units. Most elements are three steps square. */
+export const CELL = 24;
+export const SIZE = 3;
+/** The colour of a HIGH level. */
+export const HIGH = '#e8a21a';
+
+/** What a tap on the sheet puts there: an element of a kind, or one of the sheet's own blocks. */
+export type SheetTool = 'select' | SheetKind | `block:${string}`;
+
+/** A small drawing of each tool, a gate's symbol as a textbook draws it. */
+export function ToolGlyph({ id }: { id: SheetTool }) {
+  const common = {
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.6,
+    strokeLinejoin: 'round' as const,
+  };
+  const bubble = id === 'NAND' || id === 'NOR' || id === 'NOT' || id === 'XNOR';
+  const body = id.startsWith('block:') ? (
+    <>
+      <rect x="6" y="4" width="12" height="16" rx="2" {...common} />
+      <path d="M3 9h3M3 15h3M18 12h3" {...common} />
+    </>
+  ) : id === 'select' ? (
+    <path d="M7 4l10 7-5 1.5L10 18z" {...common} />
+  ) : id === 'input' ? (
+    <>
+      <rect x="4" y="8" width="16" height="8" rx="4" {...common} />
+      <circle cx="16" cy="12" r="2.5" fill="currentColor" />
+    </>
+  ) : id === 'button' ? (
+    <>
+      <rect x="4" y="13" width="16" height="6" rx="1.5" {...common} />
+      <circle cx="12" cy="10" r="4.5" fill="currentColor" />
+    </>
+  ) : id === 'const' ? (
+    <>
+      <rect x="5" y="5" width="14" height="14" rx="2" {...common} />
+      <text x="12" y="16" textAnchor="middle" fontSize="10" fontWeight={700} fill="currentColor">
+        1
+      </text>
+    </>
+  ) : id === 'output' ? (
+    <>
+      <circle cx="12" cy="12" r="6" {...common} />
+      <path d="M8 8l8 8M16 8l-8 8" {...common} strokeWidth={1.2} />
+    </>
+  ) : id === 'clock' ? (
+    <path d="M3 16h4V8h5v8h5V8h4" {...common} />
+  ) : id === 'AND' || id === 'NAND' ? (
+    <path d="M5 6h6a6 6 0 0 1 0 12H5z" {...common} />
+  ) : id === 'OR' || id === 'NOR' || id === 'XOR' || id === 'XNOR' ? (
+    <>
+      <path d="M5 6q9 0 12 6q-3 6-12 6q3-6 0-12z" {...common} />
+      {(id === 'XOR' || id === 'XNOR') && <path d="M3 6q3 6 0 12" {...common} />}
+    </>
+  ) : id === 'NOT' || id === 'BUF' ? (
+    <path d="M5 6l10 6-10 6z" {...common} />
+  ) : id === 'MUX' ? (
+    <path d="M7 4l10 4v8l-10 4z" {...common} />
+  ) : id === 'DEC' || id === 'CNT' || id === 'REG' || id === 'RAM' ? (
+    <>
+      <rect x="5" y="3" width="14" height="18" rx="1.5" {...common} />
+      <text
+        x="12"
+        y="14.5"
+        textAnchor="middle"
+        fontSize={id === 'RAM' ? 6 : 7}
+        fontWeight={700}
+        fill="currentColor"
+        stroke="none"
+      >
+        {{ DEC: '2→4', CNT: '+1', REG: 'R', RAM: 'RAM' }[id]}
+      </text>
+    </>
+  ) : id === 'HEX' ? (
+    <>
+      <rect x="6" y="3" width="12" height="18" rx="2" {...common} />
+      <path d="M9 7h6M9 12h6M9 17h6M9 7v10M15 7v10" {...common} strokeWidth={1.2} />
+    </>
+  ) : (
+    <>
+      <rect x="5" y="4" width="14" height="16" rx="1.5" {...common} />
+      {id !== 'FA' && <path d="M5 13l3 2-3 2" {...common} strokeWidth={1.2} />}
+      {id === 'FA' && <path d="M9 9h6l-4 3 4 3H9" {...common} strokeWidth={1.2} />}
+    </>
+  );
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+      {body}
+      {bubble && <circle cx={id === 'NOT' ? 17.5 : 19.5} cy="12" r="2" {...common} />}
+    </svg>
+  );
+}
+
+/** A gate's textbook symbol in its 3 × 3 block. */
+function GateBody({ kind }: { kind: SheetKind }) {
+  const w = SIZE * CELL;
+  const top = 12;
+  const bottom = w - 12;
+  const middle = w / 2;
+  const inverted = kind === 'NAND' || kind === 'NOR' || kind === 'NOT' || kind === 'XNOR';
+  const tip = inverted ? w - 14 : w - 8;
+  const body =
+    kind === 'NOT' || kind === 'BUF'
+      ? `M14 ${top + 6}L${tip} ${middle}L14 ${bottom - 6}Z`
+      : kind === 'AND' || kind === 'NAND'
+        ? `M12 ${top}H${middle - 2}A${(bottom - top) / 2} ${(bottom - top) / 2} 0 0 1 ${middle - 2} ${bottom}H12Z`
+        : `M12 ${top}Q${middle + 8} ${top} ${tip} ${middle}Q${middle + 8} ${bottom} 12 ${bottom}Q24 ${middle} 12 ${top}Z`;
+  return (
+    <g stroke="currentColor" strokeWidth={1.6}>
+      {(kind === 'XOR' || kind === 'XNOR') && (
+        <path d={`M6 ${top}Q18 ${middle} 6 ${bottom}`} fill="none" />
+      )}
+      <path d={body} fill="var(--color-surface)" />
+      {inverted && <circle cx={tip + 3.5} cy={middle} r={3.5} fill="var(--color-surface)" />}
+    </g>
+  );
+}
+
+export function ElementBody({
+  element,
+  state,
+  label,
+  block,
+}: {
+  element: SheetElement;
+  state: SheetState;
+  label: string;
+  /** For a block: what it was made from. */
+  block?: SheetBlock;
+}) {
+  const w = SIZE * CELL;
+  const level = (port: string) => state.levels[`${element.id}.${port}`] === true;
+  const text = { fontSize: 11, fontWeight: 700, textAnchor: 'middle' as const, stroke: 'none' };
+  switch (element.kind) {
+    case 'input':
+      return (
+        <g>
+          <rect
+            x={10}
+            y={14}
+            width={w - 26}
+            height={w - 28}
+            rx={8}
+            fill={level('q') ? HIGH : 'var(--color-surface)'}
+            stroke="currentColor"
+            strokeWidth={1.6}
+          />
+          <text x={w / 2 - 3} y={w / 2 + 4} {...text} fill="currentColor">
+            {level('q') ? '1' : '0'}
+          </text>
+        </g>
+      );
+    case 'button':
+      // A round cap on a base, lit while it is held.
+      return (
+        <g>
+          <rect
+            x={9}
+            y={w / 2 + 6}
+            width={w - 24}
+            height={10}
+            rx={3}
+            fill="var(--color-surface)"
+            stroke="currentColor"
+            strokeWidth={1.6}
+          />
+          <circle
+            cx={w / 2 - 3}
+            cy={w / 2 - (level('q') ? 0 : 3)}
+            r={12}
+            fill={level('q') ? HIGH : 'var(--color-surface)'}
+            stroke="currentColor"
+            strokeWidth={1.6}
+          />
+        </g>
+      );
+    case 'const':
+      return (
+        <g>
+          <rect
+            x={18}
+            y={18}
+            width={w - 38}
+            height={w - 36}
+            rx={4}
+            fill={level('q') ? HIGH : 'var(--color-surface)'}
+            stroke="currentColor"
+            strokeWidth={1.6}
+          />
+          <text x={w / 2 - 1} y={w / 2 + 4} {...text} fill="currentColor">
+            {level('q') ? '1' : '0'}
+          </text>
+        </g>
+      );
+    case 'output':
+      return (
+        <g>
+          <circle
+            cx={w / 2 + 4}
+            cy={w / 2}
+            r={16}
+            fill={level('a') ? HIGH : 'var(--color-surface)'}
+            stroke="currentColor"
+            strokeWidth={1.6}
+          />
+          <path
+            d={`M${w / 2 - 7} ${w / 2 - 11}L${w / 2 + 15} ${w / 2 + 11}M${w / 2 + 15} ${w / 2 - 11}L${w / 2 - 7} ${w / 2 + 11}`}
+            stroke="currentColor"
+            strokeWidth={1.2}
+            opacity={0.5}
+          />
+        </g>
+      );
+    case 'clock':
+      return (
+        <g>
+          <rect
+            x={8}
+            y={14}
+            width={w - 22}
+            height={w - 28}
+            rx={4}
+            fill="var(--color-surface)"
+            stroke="currentColor"
+            strokeWidth={1.6}
+          />
+          <path
+            d={`M16 ${w / 2 + 8}H24V${w / 2 - 8}H34V${w / 2 + 8}H44V${w / 2 - 8}H50`}
+            fill="none"
+            stroke={level('q') ? HIGH : 'currentColor'}
+            strokeWidth={2}
+          />
+          <text x={w / 2 - 3} y={w - 3} {...text} fontSize={9} fill="var(--color-ink-soft)">
+            {element.hz ?? 1} Hz
+          </text>
+        </g>
+      );
+    case 'MUX':
+    case 'FA':
+    case 'JKFF':
+    case 'TFF': {
+      const ports = sheetPorts(element);
+      const name = { MUX: 'MUX', FA: 'Σ', JKFF: 'JK', TFF: 'T' }[element.kind];
+      const pinName: Record<string, string> = {
+        a: 'A',
+        b: 'B',
+        sel: 'S',
+        cin: 'Ci',
+        s: 'S',
+        cout: 'Co',
+        j: 'J',
+        k: 'K',
+        t: 'T',
+        q: 'Q',
+        nq: 'Q̅',
+        y: 'Y',
+        clk: '',
+      };
+      const at = (index: number, count: number) => (w * (index + 1)) / (count + 1);
+      return (
+        <g>
+          {element.kind === 'MUX' ? (
+            <path
+              d={`M8 4L${w - 8} 16V${w - 16}L8 ${w - 4}Z`}
+              fill="var(--color-surface)"
+              stroke="currentColor"
+              strokeWidth={1.6}
+            />
+          ) : (
+            <rect
+              x={8}
+              y={6}
+              width={w - 16}
+              height={w - 12}
+              rx={3}
+              fill="var(--color-surface)"
+              stroke="currentColor"
+              strokeWidth={1.6}
+            />
+          )}
+          <text x={w / 2} y={w / 2 + 4} {...text} fontSize={10} fill="var(--color-ink-soft)">
+            {name}
+          </text>
+          {ports.inputs.map((port, i) =>
+            port === 'clk' ? (
+              <path
+                key={port}
+                d={`M8 ${at(i, ports.inputs.length) - 6}L15 ${at(i, ports.inputs.length)}L8 ${at(i, ports.inputs.length) + 6}`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.4}
+              />
+            ) : (
+              <text
+                key={port}
+                x={13}
+                y={at(i, ports.inputs.length) + 3.5}
+                fontSize={9}
+                fill="currentColor"
+                stroke="none"
+              >
+                {pinName[port]}
+              </text>
+            ),
+          )}
+          {ports.outputs.map((port, i) => (
+            <text
+              key={port}
+              x={w - 12}
+              y={at(i, ports.outputs.length) + 3.5}
+              fontSize={9}
+              fill="currentColor"
+              stroke="none"
+              textAnchor="end"
+            >
+              {pinName[port]}
+            </text>
+          ))}
+        </g>
+      );
+    }
+    case 'SUB': {
+      const { w: across, h: down } = sheetSize(element);
+      const [width, height] = [across * CELL, down * CELL];
+      const ports = sheetPorts(element);
+      const names = block ? blockPinNames(block) : { inputs: [], outputs: [] };
+      const at = (index: number, count: number) => (height * (index + 1)) / (count + 1);
+      // Pin names are cut short to fit inside the block.
+      const short = (name = '') => (name.length > 5 ? `${name.slice(0, 4)}…` : name);
+      return (
+        <g>
+          <rect
+            x={8}
+            y={4}
+            width={width - 16}
+            height={height - 8}
+            rx={6}
+            fill="var(--color-mat-soft)"
+            stroke="currentColor"
+            strokeWidth={1.8}
+          />
+          <text x={width / 2} y={16} {...text} fontSize={9} fill="var(--color-mat-deep)">
+            {block?.name ?? '?'}
+          </text>
+          {ports.inputs.map((port, i) => (
+            <text
+              key={port}
+              x={15}
+              y={at(i, ports.inputs.length) + 3}
+              fontSize={8}
+              fill="currentColor"
+              stroke="none"
+            >
+              {short(names.inputs[i])}
+            </text>
+          ))}
+          {ports.outputs.map((port, i) => (
+            <text
+              key={port}
+              x={width - 14}
+              y={at(i, ports.outputs.length) + 3}
+              fontSize={8}
+              fill="currentColor"
+              stroke="none"
+              textAnchor="end"
+            >
+              {short(names.outputs[i])}
+            </text>
+          ))}
+        </g>
+      );
+    }
+    case 'DEC':
+    case 'CNT':
+    case 'REG':
+    case 'RAM': {
+      const { w: across, h: down } = sheetSize(element);
+      const [width, height] = [across * CELL, down * CELL];
+      const ports = sheetPorts(element);
+      const at = (index: number, count: number) => (height * (index + 1)) / (count + 1);
+      const words = state.store[element.id] ?? [0];
+      const address = [0, 1, 2, 3].reduce((sum, bit) => sum + (level(`a${bit}`) ? 1 << bit : 0), 0);
+      // What the block holds, shown inside it: the count, the value, or the word at the address.
+      const shown =
+        element.kind === 'DEC'
+          ? '2→4'
+          : element.kind === 'RAM'
+            ? `[${address.toString(16).toUpperCase()}]=${words[address]!.toString(16).toUpperCase()}`
+            : String(words[0]);
+      return (
+        <g
+          data-value={
+            element.kind === 'DEC' ? undefined : words[element.kind === 'RAM' ? address : 0]
+          }
+        >
+          <rect
+            x={8}
+            y={4}
+            width={width - 16}
+            height={height - 8}
+            rx={3}
+            fill="var(--color-surface)"
+            stroke="currentColor"
+            strokeWidth={1.6}
+          />
+          <text x={width / 2} y={18} {...text} fontSize={10} fill="var(--color-ink-soft)">
+            {element.kind === 'RAM' ? 'RAM 16×4' : element.kind}
+          </text>
+          <text
+            x={width / 2}
+            y={height / 2 + 5}
+            {...text}
+            fontSize={element.kind === 'RAM' ? 11 : 15}
+            fill="currentColor"
+            fontFamily="monospace"
+          >
+            {shown}
+          </text>
+          {ports.inputs.map((port, i) =>
+            port === 'clk' ? (
+              <path
+                key={port}
+                d={`M8 ${at(i, ports.inputs.length) - 5}L14 ${at(i, ports.inputs.length)}L8 ${at(i, ports.inputs.length) + 5}`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.4}
+              />
+            ) : (
+              <text
+                key={port}
+                x={15}
+                y={at(i, ports.inputs.length) + 3}
+                fontSize={8}
+                fill="currentColor"
+                stroke="none"
+              >
+                {port.toUpperCase()}
+              </text>
+            ),
+          )}
+          {ports.outputs.map((port, i) => (
+            <text
+              key={port}
+              x={width - 14}
+              y={at(i, ports.outputs.length) + 3}
+              fontSize={8}
+              fill="currentColor"
+              stroke="none"
+              textAnchor="end"
+            >
+              {port.toUpperCase()}
+            </text>
+          ))}
+        </g>
+      );
+    }
+    case 'HEX': {
+      const value = [0, 1, 2, 3].reduce((sum, bit) => sum + (level(`d${bit}`) ? 1 << bit : 0), 0);
+      return (
+        <g data-value={value}>
+          <rect
+            x={8}
+            y={4}
+            width={w - 14}
+            height={w - 8}
+            rx={4}
+            fill="#1b1d1f"
+            stroke="currentColor"
+            strokeWidth={1.6}
+          />
+          <text
+            x={w / 2 + 2}
+            y={w / 2 + 14}
+            textAnchor="middle"
+            fontSize={36}
+            fontWeight={700}
+            fill="#ff4433"
+            stroke="none"
+            fontFamily="monospace"
+          >
+            {value.toString(16).toUpperCase()}
+          </text>
+        </g>
+      );
+    }
+    case 'DFF':
+      return (
+        <g>
+          <rect
+            x={8}
+            y={6}
+            width={w - 16}
+            height={w - 12}
+            rx={3}
+            fill="var(--color-surface)"
+            stroke="currentColor"
+            strokeWidth={1.6}
+          />
+          {/* The clock input's triangle, and the pins named. */}
+          <path
+            d={`M8 ${2 * CELL - 6}L15 ${2 * CELL}L8 ${2 * CELL + 6}`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.4}
+          />
+          <text x={18} y={CELL + 4} fontSize={10} fill="currentColor" stroke="none">
+            D
+          </text>
+          <text
+            x={w - 14}
+            y={CELL + 4}
+            fontSize={10}
+            fill="currentColor"
+            stroke="none"
+            textAnchor="end"
+          >
+            Q
+          </text>
+          <text
+            x={w - 14}
+            y={2 * CELL + 4}
+            fontSize={10}
+            fill="currentColor"
+            stroke="none"
+            textAnchor="end"
+          >
+            Q̅
+          </text>
+        </g>
+      );
+    default:
+      return (
+        <g>
+          <GateBody kind={element.kind} />
+          <text x={w / 2} y={w - 1} {...text} fontSize={9} fill="var(--color-ink-soft)">
+            {label}
+          </text>
+        </g>
+      );
+  }
+}

@@ -2812,3 +2812,34 @@ student`), named by a hash of their account that the API sends; the gateway
   `wrangler login`, and approval to deploy the gateway under a test name, to
   see whether bubblewrap works there and how fast a quarter of a vCPU
   compiles.
+
+## D-125 — The logic sheet, group 1, segment 1: XNOR, a buffer, a constant and a push button
+
+The owner asked (30 November 2026) which of Logisim's features the logic
+sheet lacks, and chose the first group of the list to build, one segment at a
+time. Logisim-evolution is GPL-3, so nothing is taken from it; each part is
+written for the lab. This first segment adds four small parts:
+
+- **XNOR**, with two to four inputs like the other wide gates: HIGH when an
+  even number of its inputs are HIGH (the opposite of XOR, as Logisim takes a
+  wide XOR to be odd parity). Only the sheet has it; the breadboard's gate
+  list is unchanged, as there is no XNOR chip in the kit.
+- **A buffer**: Y is A. It has one input.
+- **A constant**, 0 or 1, starting at 1 as one is most often wanted; a tap
+  changes it, and undo covers it. It is not an input of the truth table.
+- **A push button**, HIGH only while held: pointer down to pointer up
+  (anywhere, even off the sheet), or Space while it is the one element
+  chosen. It is never saved as held: the sheet is worked out with it pressed
+  while the sheet that is kept has it up. It is an input of the truth table
+  and is drawn on the timing diagram with the switches. Inside a block it
+  works when the block is opened; only switches become a block's pins, as
+  before.
+- **The toolbar** keeps to one row and scrolls sideways when it is too wide,
+  with a fade at its right edge while there are tools beyond it. With the side
+  panels open it had grown to four rows (335 of 768 pixels), leaving the sheet
+  260; the next segments add about fourteen more parts.
+- **The drawing of each part** moved from the sheet view into its own file
+  (`sheet-parts.tsx`), as the next segments add many more.
+
+The sheet's format stays at version 1: the new kinds are additions, so every
+sheet saved before opens as it did.

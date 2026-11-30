@@ -4,14 +4,19 @@ import { gateOutput, type GateKind } from './circuit';
 
 /**
  * The logic sheet: a circuit drawn with logic symbols instead of chips. Each
- * element is a switch, a lamp, a clock, a gate or a D flip-flop, and wires go
+ * element is a switch, a push button, a constant, a lamp, a clock, a gate, a
+ * flip-flop or a larger block, and wires go
  * from an element's output to another's input. It is worked out as pure
  * logic (HIGH and LOW), with no voltages, as a textbook draws it.
  */
 
-export const SHEET_GATES = ['AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR'] as const;
+export const SHEET_GATES = ['AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR', 'XNOR', 'BUF'] as const;
+/** Gates that may have three or four inputs instead of two. */
+export const SHEET_WIDE_GATES = ['AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR'] as const;
 export const SHEET_KINDS = [
   'input',
+  'button',
+  'const',
   'output',
   'clock',
   ...SHEET_GATES,
@@ -41,6 +46,10 @@ export const SHEET_PORTS: Record<
   { inputs: readonly string[]; outputs: readonly string[] }
 > = {
   input: { inputs: [], outputs: ['q'] },
+  /** HIGH only while it is held down. */
+  button: { inputs: [], outputs: ['q'] },
+  /** Always 0, or always 1. */
+  const: { inputs: [], outputs: ['q'] },
   output: { inputs: ['a'], outputs: [] },
   clock: { inputs: [], outputs: ['q'] },
   AND: { inputs: ['a', 'b'], outputs: ['y'] },
@@ -49,6 +58,9 @@ export const SHEET_PORTS: Record<
   NAND: { inputs: ['a', 'b'], outputs: ['y'] },
   NOR: { inputs: ['a', 'b'], outputs: ['y'] },
   XOR: { inputs: ['a', 'b'], outputs: ['y'] },
+  XNOR: { inputs: ['a', 'b'], outputs: ['y'] },
+  /** A buffer: Y is A. */
+  BUF: { inputs: ['a'], outputs: ['y'] },
   /** Two data inputs and the select: Y is A while SEL is LOW, B while it is HIGH. */
   MUX: { inputs: ['a', 'b', 'sel'], outputs: ['y'] },
   /** A full adder: S and the carry out of A + B + Cin. */
@@ -101,8 +113,7 @@ export function sheetSize(element: Pick<SheetElement, 'kind'> & { pins?: number[
 /** Most elements take a 3 × 3 block of the grid. */
 const SIZE = 3;
 
-/** Gates that may have three or four inputs instead of two. */
-const WIDE_GATES: readonly SheetKind[] = ['AND', 'OR', 'NAND', 'NOR', 'XOR'];
+const WIDE_GATES: readonly SheetKind[] = SHEET_WIDE_GATES;
 const GATE_INPUTS = ['a', 'b', 'c', 'd'];
 
 /** An element's ports: a gate has as many inputs as it was given. */
@@ -157,6 +168,8 @@ export const SheetElementSchema = Type.Object({
   id: SheetId,
   kind: Type.Union([
     Type.Literal('input'),
+    Type.Literal('button'),
+    Type.Literal('const'),
     Type.Literal('output'),
     Type.Literal('clock'),
     Type.Literal('AND'),
@@ -165,6 +178,8 @@ export const SheetElementSchema = Type.Object({
     Type.Literal('NAND'),
     Type.Literal('NOR'),
     Type.Literal('XOR'),
+    Type.Literal('XNOR'),
+    Type.Literal('BUF'),
     Type.Literal('MUX'),
     Type.Literal('FA'),
     Type.Literal('DFF'),
@@ -180,7 +195,10 @@ export const SheetElementSchema = Type.Object({
   /** Where its top-left corner is, in grid steps. */
   x: Type.Integer({ minimum: 0, maximum: SHEET_WIDTH - 1 }),
   y: Type.Integer({ minimum: 0, maximum: SHEET_HEIGHT - 1 }),
-  /** A switch: whether it is on (HIGH). */
+  /**
+   * A switch: whether it is on (HIGH); a constant: whether it is 1. A push
+   * button is never saved as held: the view presses it while it is held.
+   */
   on: Type.Optional(Type.Boolean()),
   /** A gate: how many inputs it has, 2 (the default) to 4. */
   inputs: Type.Optional(Type.Integer({ minimum: 2, maximum: 4 })),
@@ -307,6 +325,8 @@ export function portOf(
 /** The letter an element's id starts with. */
 const PREFIX: Record<SheetKind, string> = {
   input: 'IN',
+  button: 'BTN',
+  const: 'C',
   output: 'OUT',
   clock: 'CLK',
   AND: 'G',
@@ -315,6 +335,8 @@ const PREFIX: Record<SheetKind, string> = {
   NAND: 'G',
   NOR: 'G',
   XOR: 'G',
+  XNOR: 'G',
+  BUF: 'G',
   MUX: 'MX',
   FA: 'FA',
   DFF: 'FF',
@@ -386,6 +408,8 @@ export function addSheetElement(
     ...at,
     ...extra,
     ...(kind === 'input' ? { on: false } : {}),
+    // A constant starts as 1, as one is most often wanted.
+    ...(kind === 'const' ? { on: true } : {}),
     ...(kind === 'clock' ? { hz: 1 } : {}),
   };
   return { ok: true, id, sheet: { ...sheet, elements: [...sheet.elements, element] } };
@@ -410,7 +434,7 @@ export const sheetName = (element: Pick<SheetElement, 'id' | 'label'>) =>
   element.label ?? element.id;
 
 /**
- * Changes a switch's position, a clock's speed, a gate's inputs, or the name
+ * Changes a switch's position or a constant's value, a clock's speed, a gate's inputs, or the name
  * shown (an empty name takes it away).
  */
 export function setSheetElement(
@@ -426,7 +450,8 @@ export function setSheetElement(
     if (label) next.label = label;
     else delete next.label;
   }
-  if (change.on !== undefined && element.kind === 'input') next.on = change.on;
+  if (change.on !== undefined && (element.kind === 'input' || element.kind === 'const'))
+    next.on = change.on;
   if (change.hz !== undefined && element.kind === 'clock')
     next.hz = Math.max(0.2, Math.min(10, change.hz));
   let wires = sheet.wires;
@@ -485,6 +510,9 @@ export function connectSheet(sheet: LogicSheet, a: string, b: string): SheetEdit
 
 /** What a gate on the sheet gives for its inputs. */
 export function sheetGateOutput(kind: (typeof SHEET_GATES)[number], inputs: readonly boolean[]) {
+  // XNOR is HIGH when an even number of inputs are; the breadboard has no XNOR chip.
+  if (kind === 'XNOR') return !gateOutput('XOR', inputs);
+  if (kind === 'BUF') return inputs[0] === true;
   return gateOutput(kind as GateKind, inputs);
 }
 

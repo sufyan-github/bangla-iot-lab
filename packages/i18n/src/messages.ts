@@ -569,6 +569,8 @@ export const bn = {
   'sheet.group.memory': 'স্মৃতি',
   'sheet.tool.select': 'বাছাই',
   'sheet.kind.input': 'সুইচ',
+  'sheet.kind.button': 'পুশ বাটন',
+  'sheet.kind.const': 'ধ্রুবক',
   'sheet.kind.output': 'বাতি',
   'sheet.kind.clock': 'ঘড়ি',
   'sheet.kind.MUX': 'মাল্টিপ্লেক্সার',
@@ -586,7 +588,7 @@ export const bn = {
   'sheet.letters': 'সমীকরণে: {list}। দাগ মানে উল্টো (NOT), · মানে AND, + মানে OR।',
   'sheet.kind.DFF': 'D ফ্লিপ-ফ্লপ',
   'sheet.hint.select':
-    'কিছু টেনে সরাও, সুইচে ট্যাপ করে চালু-বন্ধ করো। একটা আউটপুটের গোল বিন্দু, তারপর একটা ইনপুটের বিন্দুতে ট্যাপ করলে তার জোড়া লাগে। খালি জায়গায় টেনে বাক্স বানালে ভেতরের সব বাছাই হয় (Shift চেপে আরও যোগ করো)।',
+    'কিছু টেনে সরাও, সুইচ বা ধ্রুবকে ট্যাপ করে বদলাও, পুশ বাটন চেপে ধরো। একটা আউটপুটের গোল বিন্দু, তারপর একটা ইনপুটের বিন্দুতে ট্যাপ করলে তার জোড়া লাগে। খালি জায়গায় টেনে বাক্স বানালে ভেতরের সব বাছাই হয় (Shift চেপে আরও যোগ করো)।',
   'sheet.hint.place': 'শিটের খালি জায়গায় ট্যাপ করে বসাও।',
   'sheet.hint.wire': 'এবার যে বিন্দুতে তার যাবে সেখানে ট্যাপ করো। আউটপুট ডানে, ইনপুট বাঁয়ে।',
   'sheet.delete': '{id} সরাও',
@@ -2069,6 +2071,8 @@ export const en: Record<MessageKey, string> = {
   'sheet.group.memory': 'Memory',
   'sheet.tool.select': 'Select',
   'sheet.kind.input': 'Switch',
+  'sheet.kind.button': 'Push button',
+  'sheet.kind.const': 'Constant',
   'sheet.kind.output': 'Lamp',
   'sheet.kind.clock': 'Clock',
   'sheet.kind.MUX': 'Multiplexer',
@@ -2086,7 +2090,7 @@ export const en: Record<MessageKey, string> = {
   'sheet.letters': 'In the expressions: {list}. A bar means NOT, · means AND, + means OR.',
   'sheet.kind.DFF': 'D flip-flop',
   'sheet.hint.select':
-    'Drag things to move them; tap a switch to turn it over. Tap an output’s dot, then an input’s dot, to wire them. Drag a box over empty space to choose everything in it (hold Shift to add more).',
+    'Drag things to move them; tap a switch or a constant to change it; hold a push button down. Tap an output’s dot, then an input’s dot, to wire them. Drag a box over empty space to choose everything in it (hold Shift to add more).',
   'sheet.hint.place': 'Tap an empty spot on the sheet to put it there.',
   'sheet.hint.wire':
     'Now tap the dot the wire goes to. Outputs are on the right, inputs on the left.',

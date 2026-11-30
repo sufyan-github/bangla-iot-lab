@@ -231,7 +231,9 @@ function evaluateFlat(
         for (const port of sheetPorts(element).inputs)
           put(`${element.id}.${port}`, input(element, port));
         const { id, kind } = element;
-        if (kind === 'input') put(`${id}.q`, element.on === true);
+        // A switch, a constant, and a push button while it is held.
+        if (kind === 'input' || kind === 'const' || kind === 'button')
+          put(`${id}.q`, element.on === true);
         else if (kind === 'clock') put(`${id}.q`, sheetClockLevel(element, timeMs));
         else if (remembers(kind)) {
           put(`${id}.q`, memory[id]!);
@@ -325,12 +327,13 @@ export interface SheetTruthTable {
 }
 
 /**
- * The sheet's truth table: every combination of its switches (at most four),
- * and each lamp. Null when there are no switches or lamps, too many switches,
+ * The sheet's truth table: every combination of its switches and push buttons
+ * (at most four in all), and each lamp. Null when there are no switches or lamps, too many switches,
  * or the sheet has flip-flops or clocks, whose outputs depend on what came before.
  */
 export function sheetTruthTable(sheet: LogicSheet): SheetTruthTable | null {
-  const inputs = sheet.elements.filter((e) => e.kind === 'input').map((e) => e.id);
+  const isInput = (e: SheetElement) => e.kind === 'input' || e.kind === 'button';
+  const inputs = sheet.elements.filter(isInput).map((e) => e.id);
   const outputs = sheet.elements.filter((e) => e.kind === 'output').map((e) => e.id);
   if (inputs.length === 0 || outputs.length === 0 || inputs.length > 4) return null;
   const parts = hasBlocks(sheet) ? flattenSheet(sheet).sheet.elements : sheet.elements;
@@ -340,7 +343,7 @@ export function sheetTruthTable(sheet: LogicSheet): SheetTruthTable | null {
     const set: LogicSheet = {
       ...sheet,
       elements: sheet.elements.map((e) =>
-        e.kind === 'input' ? { ...e, on: levels[inputs.indexOf(e.id)] } : e,
+        isInput(e) ? { ...e, on: levels[inputs.indexOf(e.id)] } : e,
       ),
     };
     const state = evaluateSheet(set, 0);

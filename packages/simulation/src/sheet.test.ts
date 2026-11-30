@@ -849,3 +849,108 @@ describe('logic sheet, part 4: a gate delay', () => {
     expect(setSheetDelay(sheet, 33).ok).toBe(false);
   });
 });
+
+describe('logic sheet, small parts: XNOR, buffer, constant, push button', () => {
+  const outputsOf = (sheet: LogicSheet) => sheetTruthTable(sheet)!.rows.map((row) => row.outputs);
+
+  it('XNOR is HIGH when an even number of inputs are, with two to four inputs', () => {
+    const two = build(
+      ['input', 'input', 'XNOR', 'output'],
+      [
+        ['IN1.q', 'G1.a'],
+        ['IN2.q', 'G1.b'],
+        ['G1.y', 'OUT1.a'],
+      ],
+    );
+    expect(outputsOf(two).map(([y]) => y)).toEqual([true, false, false, true]);
+
+    let three = build(['input', 'input', 'input', 'XNOR', 'output'], []);
+    three = ok(setSheetElement(three, 'G1', { inputs: 3 }));
+    for (const [a, b] of [
+      ['IN1.q', 'G1.a'],
+      ['IN2.q', 'G1.b'],
+      ['IN3.q', 'G1.c'],
+      ['G1.y', 'OUT1.a'],
+    ] as const)
+      three = ok(connectSheet(three, a, b));
+    outputsOf(three).forEach(([y], row) => {
+      const ones = (row & 1) + ((row >> 1) & 1) + ((row >> 2) & 1);
+      expect(y, `row ${row}`).toBe(ones % 2 === 0);
+    });
+  });
+
+  it('a buffer passes its input on, and takes only one', () => {
+    const sheet = build(
+      ['input', 'BUF', 'output'],
+      [
+        ['IN1.q', 'G1.a'],
+        ['G1.y', 'OUT1.a'],
+      ],
+    );
+    expect(outputsOf(sheet).map(([y]) => y)).toEqual([false, true]);
+    expect(setSheetElement(sheet, 'G1', { inputs: 3 })).toMatchObject({ ok: true });
+    expect(ok(setSheetElement(sheet, 'G1', { inputs: 3 })).elements[1]!.inputs).toBeUndefined();
+  });
+
+  it('a constant starts as 1, can be changed to 0, and is not an input of the truth table', () => {
+    let sheet = build(
+      ['input', 'const', 'AND', 'output'],
+      [
+        ['IN1.q', 'G1.a'],
+        ['C1.q', 'G1.b'],
+        ['G1.y', 'OUT1.a'],
+      ],
+    );
+    expect(sheet.elements[1]).toMatchObject({ id: 'C1', on: true });
+    expect(sheetTruthTable(sheet)!.inputs).toEqual(['IN1']);
+    expect(outputsOf(sheet).map(([y]) => y)).toEqual([false, true]);
+    sheet = ok(setSheetElement(sheet, 'C1', { on: false }));
+    expect(outputsOf(sheet).map(([y]) => y)).toEqual([false, false]);
+    expect(isLogicSheet(sheet)).toBe(true);
+  });
+
+  it('a push button is LOW until held, starts up, and counts as an input of the truth table', () => {
+    const sheet = build(
+      ['button', 'input', 'OR', 'output'],
+      [
+        ['BTN1.q', 'G1.a'],
+        ['IN1.q', 'G1.b'],
+        ['G1.y', 'OUT1.a'],
+      ],
+    );
+    expect(sheet.elements[0]).toEqual({ id: 'BTN1', kind: 'button', x: 0, y: 0 });
+    expect(evaluateSheet(sheet, 0).levels['OUT1.a']).toBe(false);
+    // Held: the view works the sheet out with the button's `on` set, never saving it.
+    const held = {
+      ...sheet,
+      elements: sheet.elements.map((e) => (e.id === 'BTN1' ? { ...e, on: true } : e)),
+    };
+    expect(evaluateSheet(held, 0).levels['OUT1.a']).toBe(true);
+    // A switch is not a button: setting `on` on a button through an edit does nothing.
+    expect(ok(setSheetElement(sheet, 'BTN1', { on: true })).elements[0]!.on).toBeUndefined();
+    expect(sheetTruthTable(sheet)!.inputs).toEqual(['BTN1', 'IN1']);
+    expect(outputsOf(sheet).map(([y]) => y)).toEqual([false, true, true, true]);
+  });
+
+  it('a push button clocks a flip-flop once each time it is pressed', () => {
+    const sheet = build(
+      ['button', 'TFF', 'const', 'output'],
+      [
+        ['BTN1.q', 'FF1.clk'],
+        ['C1.q', 'FF1.t'],
+        ['FF1.q', 'OUT1.a'],
+      ],
+    );
+    const press = (on: boolean) => ({
+      ...sheet,
+      elements: sheet.elements.map((e) => (e.id === 'BTN1' ? { ...e, on } : e)),
+    });
+    let state: SheetState = evaluateSheet(sheet, 0);
+    const outs: boolean[] = [];
+    for (const on of [true, false, true, false, true]) {
+      state = evaluateSheet(press(on), 0, state);
+      outs.push(state.levels['OUT1.a']!);
+    }
+    expect(outs).toEqual([true, true, false, false, true]);
+  });
+});

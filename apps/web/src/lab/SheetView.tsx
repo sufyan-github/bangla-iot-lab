@@ -4,10 +4,10 @@ import {
   SHEET_DELAYS,
   SHEET_GATES,
   SHEET_HEIGHT,
+  SHEET_WIDE_GATES,
   SHEET_WIDTH,
   addSheetElement,
   blockAsSheet,
-  blockPinNames,
   connectBus,
   connectSheet,
   copyFromSheet,
@@ -27,7 +27,6 @@ import {
   type LogicSheet,
   type SheetElement,
   type SheetError,
-  type SheetBlock,
   type SheetClip,
   type SheetKind,
 } from '@banglalab/shared';
@@ -44,17 +43,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { useT } from '../i18n';
 import { useLab } from './store';
 import { KMap } from './KMap';
+import { CELL, ElementBody, HIGH, ToolGlyph, type SheetTool } from './sheet-parts';
 import { TimingDiagram } from './TimingDiagram';
 import { TimingTrace, timingSignals } from './timing';
 
-/** One grid step, in drawing units. Each element is three steps square. */
-const CELL = 24;
-const SIZE = 3;
-const HIGH = '#e8a21a';
 const LOW = 'var(--color-line)';
-
-/** What a tap on the sheet puts there: an element of a kind, or one of the sheet's own blocks. */
-type SheetTool = 'select' | SheetKind | `block:${string}`;
 
 /** What was copied last; it outlives the view, so it can be pasted into another project. */
 let sheetClipboard: SheetClip | null = null;
@@ -144,490 +137,11 @@ function useSheetState(
 /** The toolbar's groups: what is placed on the sheet, by what it does. */
 const TOOL_GROUPS: { id: string; items: SheetTool[] }[] = [
   { id: 'select', items: ['select'] },
-  { id: 'io', items: ['input', 'output', 'clock'] },
-  { id: 'gates', items: ['AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR'] },
+  { id: 'io', items: ['input', 'button', 'const', 'output', 'clock'] },
+  { id: 'gates', items: ['AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR', 'XNOR', 'BUF'] },
   { id: 'blocks', items: ['MUX', 'DEC', 'FA', 'HEX'] },
   { id: 'memory', items: ['DFF', 'JKFF', 'TFF', 'CNT', 'REG', 'RAM'] },
 ];
-
-/** A small drawing of each tool, a gate's symbol as a textbook draws it. */
-function ToolGlyph({ id }: { id: SheetTool }) {
-  const common = {
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.6,
-    strokeLinejoin: 'round' as const,
-  };
-  const bubble = id === 'NAND' || id === 'NOR' || id === 'NOT';
-  const body = id.startsWith('block:') ? (
-    <>
-      <rect x="6" y="4" width="12" height="16" rx="2" {...common} />
-      <path d="M3 9h3M3 15h3M18 12h3" {...common} />
-    </>
-  ) : id === 'select' ? (
-    <path d="M7 4l10 7-5 1.5L10 18z" {...common} />
-  ) : id === 'input' ? (
-    <>
-      <rect x="4" y="8" width="16" height="8" rx="4" {...common} />
-      <circle cx="16" cy="12" r="2.5" fill="currentColor" />
-    </>
-  ) : id === 'output' ? (
-    <>
-      <circle cx="12" cy="12" r="6" {...common} />
-      <path d="M8 8l8 8M16 8l-8 8" {...common} strokeWidth={1.2} />
-    </>
-  ) : id === 'clock' ? (
-    <path d="M3 16h4V8h5v8h5V8h4" {...common} />
-  ) : id === 'AND' || id === 'NAND' ? (
-    <path d="M5 6h6a6 6 0 0 1 0 12H5z" {...common} />
-  ) : id === 'OR' || id === 'NOR' || id === 'XOR' ? (
-    <>
-      <path d="M5 6q9 0 12 6q-3 6-12 6q3-6 0-12z" {...common} />
-      {id === 'XOR' && <path d="M3 6q3 6 0 12" {...common} />}
-    </>
-  ) : id === 'NOT' ? (
-    <path d="M5 6l10 6-10 6z" {...common} />
-  ) : id === 'MUX' ? (
-    <path d="M7 4l10 4v8l-10 4z" {...common} />
-  ) : id === 'DEC' || id === 'CNT' || id === 'REG' || id === 'RAM' ? (
-    <>
-      <rect x="5" y="3" width="14" height="18" rx="1.5" {...common} />
-      <text
-        x="12"
-        y="14.5"
-        textAnchor="middle"
-        fontSize={id === 'RAM' ? 6 : 7}
-        fontWeight={700}
-        fill="currentColor"
-        stroke="none"
-      >
-        {{ DEC: '2→4', CNT: '+1', REG: 'R', RAM: 'RAM' }[id]}
-      </text>
-    </>
-  ) : id === 'HEX' ? (
-    <>
-      <rect x="6" y="3" width="12" height="18" rx="2" {...common} />
-      <path d="M9 7h6M9 12h6M9 17h6M9 7v10M15 7v10" {...common} strokeWidth={1.2} />
-    </>
-  ) : (
-    <>
-      <rect x="5" y="4" width="14" height="16" rx="1.5" {...common} />
-      {id !== 'FA' && <path d="M5 13l3 2-3 2" {...common} strokeWidth={1.2} />}
-      {id === 'FA' && <path d="M9 9h6l-4 3 4 3H9" {...common} strokeWidth={1.2} />}
-    </>
-  );
-  return (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
-      {body}
-      {bubble && <circle cx={id === 'NOT' ? 17.5 : 19.5} cy="12" r="2" {...common} />}
-    </svg>
-  );
-}
-
-/** A gate's textbook symbol in its 3 × 3 block. */
-function GateBody({ kind }: { kind: SheetKind }) {
-  const w = SIZE * CELL;
-  const top = 12;
-  const bottom = w - 12;
-  const middle = w / 2;
-  const inverted = kind === 'NAND' || kind === 'NOR' || kind === 'NOT';
-  const tip = inverted ? w - 14 : w - 8;
-  const body =
-    kind === 'NOT'
-      ? `M14 ${top + 6}L${tip} ${middle}L14 ${bottom - 6}Z`
-      : kind === 'AND' || kind === 'NAND'
-        ? `M12 ${top}H${middle - 2}A${(bottom - top) / 2} ${(bottom - top) / 2} 0 0 1 ${middle - 2} ${bottom}H12Z`
-        : `M12 ${top}Q${middle + 8} ${top} ${tip} ${middle}Q${middle + 8} ${bottom} 12 ${bottom}Q24 ${middle} 12 ${top}Z`;
-  return (
-    <g stroke="currentColor" strokeWidth={1.6}>
-      {kind === 'XOR' && <path d={`M6 ${top}Q18 ${middle} 6 ${bottom}`} fill="none" />}
-      <path d={body} fill="var(--color-surface)" />
-      {inverted && <circle cx={tip + 3.5} cy={middle} r={3.5} fill="var(--color-surface)" />}
-    </g>
-  );
-}
-
-function ElementBody({
-  element,
-  state,
-  label,
-  block,
-}: {
-  element: SheetElement;
-  state: SheetState;
-  label: string;
-  /** For a block: what it was made from. */
-  block?: SheetBlock;
-}) {
-  const w = SIZE * CELL;
-  const level = (port: string) => state.levels[`${element.id}.${port}`] === true;
-  const text = { fontSize: 11, fontWeight: 700, textAnchor: 'middle' as const, stroke: 'none' };
-  switch (element.kind) {
-    case 'input':
-      return (
-        <g>
-          <rect
-            x={10}
-            y={14}
-            width={w - 26}
-            height={w - 28}
-            rx={8}
-            fill={level('q') ? HIGH : 'var(--color-surface)'}
-            stroke="currentColor"
-            strokeWidth={1.6}
-          />
-          <text x={w / 2 - 3} y={w / 2 + 4} {...text} fill="currentColor">
-            {level('q') ? '1' : '0'}
-          </text>
-        </g>
-      );
-    case 'output':
-      return (
-        <g>
-          <circle
-            cx={w / 2 + 4}
-            cy={w / 2}
-            r={16}
-            fill={level('a') ? HIGH : 'var(--color-surface)'}
-            stroke="currentColor"
-            strokeWidth={1.6}
-          />
-          <path
-            d={`M${w / 2 - 7} ${w / 2 - 11}L${w / 2 + 15} ${w / 2 + 11}M${w / 2 + 15} ${w / 2 - 11}L${w / 2 - 7} ${w / 2 + 11}`}
-            stroke="currentColor"
-            strokeWidth={1.2}
-            opacity={0.5}
-          />
-        </g>
-      );
-    case 'clock':
-      return (
-        <g>
-          <rect
-            x={8}
-            y={14}
-            width={w - 22}
-            height={w - 28}
-            rx={4}
-            fill="var(--color-surface)"
-            stroke="currentColor"
-            strokeWidth={1.6}
-          />
-          <path
-            d={`M16 ${w / 2 + 8}H24V${w / 2 - 8}H34V${w / 2 + 8}H44V${w / 2 - 8}H50`}
-            fill="none"
-            stroke={level('q') ? HIGH : 'currentColor'}
-            strokeWidth={2}
-          />
-          <text x={w / 2 - 3} y={w - 3} {...text} fontSize={9} fill="var(--color-ink-soft)">
-            {element.hz ?? 1} Hz
-          </text>
-        </g>
-      );
-    case 'MUX':
-    case 'FA':
-    case 'JKFF':
-    case 'TFF': {
-      const ports = sheetPorts(element);
-      const name = { MUX: 'MUX', FA: 'Σ', JKFF: 'JK', TFF: 'T' }[element.kind];
-      const pinName: Record<string, string> = {
-        a: 'A',
-        b: 'B',
-        sel: 'S',
-        cin: 'Ci',
-        s: 'S',
-        cout: 'Co',
-        j: 'J',
-        k: 'K',
-        t: 'T',
-        q: 'Q',
-        nq: 'Q̅',
-        y: 'Y',
-        clk: '',
-      };
-      const at = (index: number, count: number) => (w * (index + 1)) / (count + 1);
-      return (
-        <g>
-          {element.kind === 'MUX' ? (
-            <path
-              d={`M8 4L${w - 8} 16V${w - 16}L8 ${w - 4}Z`}
-              fill="var(--color-surface)"
-              stroke="currentColor"
-              strokeWidth={1.6}
-            />
-          ) : (
-            <rect
-              x={8}
-              y={6}
-              width={w - 16}
-              height={w - 12}
-              rx={3}
-              fill="var(--color-surface)"
-              stroke="currentColor"
-              strokeWidth={1.6}
-            />
-          )}
-          <text x={w / 2} y={w / 2 + 4} {...text} fontSize={10} fill="var(--color-ink-soft)">
-            {name}
-          </text>
-          {ports.inputs.map((port, i) =>
-            port === 'clk' ? (
-              <path
-                key={port}
-                d={`M8 ${at(i, ports.inputs.length) - 6}L15 ${at(i, ports.inputs.length)}L8 ${at(i, ports.inputs.length) + 6}`}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.4}
-              />
-            ) : (
-              <text
-                key={port}
-                x={13}
-                y={at(i, ports.inputs.length) + 3.5}
-                fontSize={9}
-                fill="currentColor"
-                stroke="none"
-              >
-                {pinName[port]}
-              </text>
-            ),
-          )}
-          {ports.outputs.map((port, i) => (
-            <text
-              key={port}
-              x={w - 12}
-              y={at(i, ports.outputs.length) + 3.5}
-              fontSize={9}
-              fill="currentColor"
-              stroke="none"
-              textAnchor="end"
-            >
-              {pinName[port]}
-            </text>
-          ))}
-        </g>
-      );
-    }
-    case 'SUB': {
-      const { w: across, h: down } = sheetSize(element);
-      const [width, height] = [across * CELL, down * CELL];
-      const ports = sheetPorts(element);
-      const names = block ? blockPinNames(block) : { inputs: [], outputs: [] };
-      const at = (index: number, count: number) => (height * (index + 1)) / (count + 1);
-      // Pin names are cut short to fit inside the block.
-      const short = (name = '') => (name.length > 5 ? `${name.slice(0, 4)}…` : name);
-      return (
-        <g>
-          <rect
-            x={8}
-            y={4}
-            width={width - 16}
-            height={height - 8}
-            rx={6}
-            fill="var(--color-mat-soft)"
-            stroke="currentColor"
-            strokeWidth={1.8}
-          />
-          <text x={width / 2} y={16} {...text} fontSize={9} fill="var(--color-mat-deep)">
-            {block?.name ?? '?'}
-          </text>
-          {ports.inputs.map((port, i) => (
-            <text
-              key={port}
-              x={15}
-              y={at(i, ports.inputs.length) + 3}
-              fontSize={8}
-              fill="currentColor"
-              stroke="none"
-            >
-              {short(names.inputs[i])}
-            </text>
-          ))}
-          {ports.outputs.map((port, i) => (
-            <text
-              key={port}
-              x={width - 14}
-              y={at(i, ports.outputs.length) + 3}
-              fontSize={8}
-              fill="currentColor"
-              stroke="none"
-              textAnchor="end"
-            >
-              {short(names.outputs[i])}
-            </text>
-          ))}
-        </g>
-      );
-    }
-    case 'DEC':
-    case 'CNT':
-    case 'REG':
-    case 'RAM': {
-      const { w: across, h: down } = sheetSize(element);
-      const [width, height] = [across * CELL, down * CELL];
-      const ports = sheetPorts(element);
-      const at = (index: number, count: number) => (height * (index + 1)) / (count + 1);
-      const words = state.store[element.id] ?? [0];
-      const address = [0, 1, 2, 3].reduce((sum, bit) => sum + (level(`a${bit}`) ? 1 << bit : 0), 0);
-      // What the block holds, shown inside it: the count, the value, or the word at the address.
-      const shown =
-        element.kind === 'DEC'
-          ? '2→4'
-          : element.kind === 'RAM'
-            ? `[${address.toString(16).toUpperCase()}]=${words[address]!.toString(16).toUpperCase()}`
-            : String(words[0]);
-      return (
-        <g
-          data-value={
-            element.kind === 'DEC' ? undefined : words[element.kind === 'RAM' ? address : 0]
-          }
-        >
-          <rect
-            x={8}
-            y={4}
-            width={width - 16}
-            height={height - 8}
-            rx={3}
-            fill="var(--color-surface)"
-            stroke="currentColor"
-            strokeWidth={1.6}
-          />
-          <text x={width / 2} y={18} {...text} fontSize={10} fill="var(--color-ink-soft)">
-            {element.kind === 'RAM' ? 'RAM 16×4' : element.kind}
-          </text>
-          <text
-            x={width / 2}
-            y={height / 2 + 5}
-            {...text}
-            fontSize={element.kind === 'RAM' ? 11 : 15}
-            fill="currentColor"
-            fontFamily="monospace"
-          >
-            {shown}
-          </text>
-          {ports.inputs.map((port, i) =>
-            port === 'clk' ? (
-              <path
-                key={port}
-                d={`M8 ${at(i, ports.inputs.length) - 5}L14 ${at(i, ports.inputs.length)}L8 ${at(i, ports.inputs.length) + 5}`}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.4}
-              />
-            ) : (
-              <text
-                key={port}
-                x={15}
-                y={at(i, ports.inputs.length) + 3}
-                fontSize={8}
-                fill="currentColor"
-                stroke="none"
-              >
-                {port.toUpperCase()}
-              </text>
-            ),
-          )}
-          {ports.outputs.map((port, i) => (
-            <text
-              key={port}
-              x={width - 14}
-              y={at(i, ports.outputs.length) + 3}
-              fontSize={8}
-              fill="currentColor"
-              stroke="none"
-              textAnchor="end"
-            >
-              {port.toUpperCase()}
-            </text>
-          ))}
-        </g>
-      );
-    }
-    case 'HEX': {
-      const value = [0, 1, 2, 3].reduce((sum, bit) => sum + (level(`d${bit}`) ? 1 << bit : 0), 0);
-      return (
-        <g data-value={value}>
-          <rect
-            x={8}
-            y={4}
-            width={w - 14}
-            height={w - 8}
-            rx={4}
-            fill="#1b1d1f"
-            stroke="currentColor"
-            strokeWidth={1.6}
-          />
-          <text
-            x={w / 2 + 2}
-            y={w / 2 + 14}
-            textAnchor="middle"
-            fontSize={36}
-            fontWeight={700}
-            fill="#ff4433"
-            stroke="none"
-            fontFamily="monospace"
-          >
-            {value.toString(16).toUpperCase()}
-          </text>
-        </g>
-      );
-    }
-    case 'DFF':
-      return (
-        <g>
-          <rect
-            x={8}
-            y={6}
-            width={w - 16}
-            height={w - 12}
-            rx={3}
-            fill="var(--color-surface)"
-            stroke="currentColor"
-            strokeWidth={1.6}
-          />
-          {/* The clock input's triangle, and the pins named. */}
-          <path
-            d={`M8 ${2 * CELL - 6}L15 ${2 * CELL}L8 ${2 * CELL + 6}`}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.4}
-          />
-          <text x={18} y={CELL + 4} fontSize={10} fill="currentColor" stroke="none">
-            D
-          </text>
-          <text
-            x={w - 14}
-            y={CELL + 4}
-            fontSize={10}
-            fill="currentColor"
-            stroke="none"
-            textAnchor="end"
-          >
-            Q
-          </text>
-          <text
-            x={w - 14}
-            y={2 * CELL + 4}
-            fontSize={10}
-            fill="currentColor"
-            stroke="none"
-            textAnchor="end"
-          >
-            Q̅
-          </text>
-        </g>
-      );
-    default:
-      return (
-        <g>
-          <GateBody kind={element.kind} />
-          <text x={w / 2} y={w - 1} {...text} fontSize={9} fill="var(--color-ink-soft)">
-            {label}
-          </text>
-        </g>
-      );
-  }
-}
 
 /**
  * The logic sheet: switches, lamps, clocks, gates and flip-flops drawn as
@@ -657,7 +171,50 @@ export function SheetView() {
   const clock = useCallback(() => performance.now() - start.current, []);
   const [trace] = useState(() => new TimingTrace());
   const delayMs = main.delayMs ?? 0;
-  const state = useSheetState(sheet, trace, clock, delayMs);
+  // The push button held down now, if one is. It is never saved: the sheet is worked out
+  // with it pressed, while the sheet that is kept has it up.
+  const [pressed, setPressed] = useState<string | null>(null);
+  const live = useMemo(
+    () =>
+      pressed
+        ? {
+            ...sheet,
+            elements: sheet.elements.map((e) => (e.id === pressed ? { ...e, on: true } : e)),
+          }
+        : sheet,
+    [sheet, pressed],
+  );
+  // Let go anywhere, even off the sheet, and the button comes up.
+  useEffect(() => {
+    if (!pressed) return;
+    const release = () => setPressed(null);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    window.addEventListener('blur', release);
+    return () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+      window.removeEventListener('blur', release);
+    };
+  }, [pressed]);
+  const state = useSheetState(live, trace, clock, delayMs);
+  // Whether the toolbar has tools beyond its right edge, scrolled out of sight.
+  const toolbar = useRef<HTMLDivElement>(null);
+  const [toolsBeyond, setToolsBeyond] = useState(false);
+  // The "Your blocks" group widens the toolbar when the sheet has blocks.
+  const hasBlocks = (sheet.blocks ?? []).length > 0;
+  const measureToolbar = useCallback(() => {
+    const bar = toolbar.current;
+    if (bar) setToolsBeyond(bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 1);
+  }, []);
+  useEffect(() => {
+    const bar = toolbar.current;
+    if (!bar) return;
+    measureToolbar();
+    const watcher = new ResizeObserver(measureToolbar);
+    watcher.observe(bar);
+    return () => watcher.disconnect();
+  }, [measureToolbar, hasBlocks]);
   const [timing, setTiming] = useState(false);
   // What the displays and lamps show, for a lesson's checks.
   useEffect(() => {
@@ -786,12 +343,24 @@ export function SheetView() {
     } else if (event.key === 'Escape') {
       setSelection([]);
       setPending(null);
+    } else if (event.key === ' ' && !target?.closest('button, a')) {
+      // Space holds down the push button that is chosen, as a finger would.
+      const [only] = selection;
+      const button = selection.length === 1 && sheet.elements.find((e) => e.id === only);
+      if (!button || button.kind !== 'button') return;
+      event.preventDefault();
+      if (pressed !== button.id) setPressed(button.id);
     }
   };
   useEffect(() => {
     const listener = (event: KeyboardEvent) => keys.current(event);
+    const up = (event: KeyboardEvent) => event.key === ' ' && setPressed(null);
     window.addEventListener('keydown', listener);
-    return () => window.removeEventListener('keydown', listener);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', listener);
+      window.removeEventListener('keyup', up);
+    };
   }, []);
   /** A tap on a pin group's bar: the first chooses it, the second joins the two by a bus. */
   const onGroup = (group: string) => {
@@ -841,59 +410,75 @@ export function SheetView() {
       ? kind
       : t(`sheet.kind.${kind}` as MessageKey);
   const isWideGate = (kind?: SheetKind) =>
-    kind !== undefined && kind !== 'NOT' && (SHEET_GATES as readonly string[]).includes(kind);
+    kind !== undefined && (SHEET_WIDE_GATES as readonly string[]).includes(kind);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="sheet">
-      <div
-        className="flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-line bg-surface px-3 py-2"
-        role="toolbar"
-        aria-label={t('lab.viewSheet')}
-      >
-        {groups.map((group) => (
-          <div
-            key={group.id}
-            role="group"
-            aria-label={
-              group.id === 'select' ? undefined : t(`sheet.group.${group.id}` as MessageKey)
-            }
-          >
-            {group.id !== 'select' && (
-              <span className="mb-0.5 block px-1 text-xs font-semibold text-ink-faint">
-                {t(`sheet.group.${group.id}` as MessageKey)}
-              </span>
-            )}
-            <div className="flex gap-0.5 rounded-xl bg-paper p-1">
-              {group.items.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  data-testid={`sheet-tool-${id}`}
-                  aria-pressed={tool === id}
-                  title={toolName(id)}
-                  onClick={() => {
-                    setTool(id);
-                    setPending(null);
-                  }}
-                  className={`flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-medium ${
-                    tool === id
-                      ? 'bg-surface text-ink shadow-sm ring-2 ring-amber'
-                      : 'text-ink-soft hover:bg-surface/60 hover:text-ink'
-                  }`}
-                >
-                  <ToolGlyph id={id} />
-                  <span
-                    className={
-                      (SHEET_GATES as readonly string[]).includes(id) ? 'font-mono text-xs' : ''
-                    }
+      {/*
+        One row that scrolls sideways when it is too wide, so the sheet keeps its room; a
+        fade at the edge shows there is more.
+      */}
+      <div className="relative border-b border-line bg-surface">
+        <div
+          ref={toolbar}
+          onScroll={measureToolbar}
+          className="flex items-end gap-x-3 overflow-x-auto px-3 py-2 [scrollbar-width:thin]"
+          role="toolbar"
+          aria-label={t('lab.viewSheet')}
+        >
+          {groups.map((group) => (
+            <div
+              key={group.id}
+              className="shrink-0"
+              role="group"
+              aria-label={
+                group.id === 'select' ? undefined : t(`sheet.group.${group.id}` as MessageKey)
+              }
+            >
+              {group.id !== 'select' && (
+                <span className="mb-0.5 block px-1 text-xs font-semibold text-ink-faint">
+                  {t(`sheet.group.${group.id}` as MessageKey)}
+                </span>
+              )}
+              <div className="flex gap-0.5 rounded-xl bg-paper p-1">
+                {group.items.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    data-testid={`sheet-tool-${id}`}
+                    aria-pressed={tool === id}
+                    title={toolName(id)}
+                    onClick={() => {
+                      setTool(id);
+                      setPending(null);
+                    }}
+                    className={`flex min-h-11 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-sm font-medium ${
+                      tool === id
+                        ? 'bg-surface text-ink shadow-sm ring-2 ring-amber'
+                        : 'text-ink-soft hover:bg-surface/60 hover:text-ink'
+                    }`}
                   >
-                    {toolName(id)}
-                  </span>
-                </button>
-              ))}
+                    <ToolGlyph id={id} />
+                    <span
+                      className={
+                        (SHEET_GATES as readonly string[]).includes(id) ? 'font-mono text-xs' : ''
+                      }
+                    >
+                      {toolName(id)}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
+        {toolsBeyond && (
+          <div
+            aria-hidden
+            data-testid="sheet-tools-more"
+            className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-surface"
+          />
+        )}
       </div>
       <p className="border-b border-line bg-paper px-4 py-1.5 text-sm text-ink-soft">
         {pending && pinGroupOf(sheet, pending)
@@ -963,8 +548,8 @@ export function SheetView() {
             if (drag.moved) apply((s) => moveSheetElements(s, drag.ids, drag.dx, drag.dy));
             else {
               const element = sheet.elements.find((e) => e.id === drag.tapped);
-              // A tap on a switch turns it over.
-              if (element?.kind === 'input')
+              // A tap on a switch turns it over; on a constant, changes it between 0 and 1.
+              if (element?.kind === 'input' || element?.kind === 'const')
                 apply((s) => setSheetElement(s, element.id, { on: !element.on }));
             }
             setDrag(null);
@@ -1084,9 +669,13 @@ export function SheetView() {
                 data-high={
                   element.kind === 'output'
                     ? String(state.levels[`${element.id}.a`] === true)
-                    : element.kind === 'DFF'
-                      ? String(state.memory[element.id] === true)
-                      : undefined
+                    : element.kind === 'input' ||
+                        element.kind === 'button' ||
+                        element.kind === 'const'
+                      ? String(state.levels[`${element.id}.q`] === true)
+                      : element.kind === 'DFF'
+                        ? String(state.memory[element.id] === true)
+                        : undefined
                 }
                 transform={`translate(${at.x * CELL} ${at.y * CELL})`}
               >
@@ -1102,6 +691,8 @@ export function SheetView() {
                     setPending(null);
                     // Shift (or Ctrl) adds to the elements chosen, or takes one out again.
                     const adding = event.shiftKey || event.ctrlKey || event.metaKey;
+                    // A push button is held down for as long as the pointer is.
+                    if (element.kind === 'button' && !adding) setPressed(element.id);
                     let ids: string[];
                     if (adding) {
                       ids = chosen.includes(element.id)
@@ -1141,6 +732,8 @@ export function SheetView() {
                     fill="var(--color-ink-soft)"
                   >
                     {element.kind === 'input' ||
+                    element.kind === 'button' ||
+                    element.kind === 'const' ||
                     element.kind === 'output' ||
                     element.kind === 'clock' ||
                     element.kind === 'DFF' ||

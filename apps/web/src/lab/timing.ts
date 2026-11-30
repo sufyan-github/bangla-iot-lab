@@ -13,7 +13,7 @@ export interface TimingSignal {
 
 /**
  * What a timing diagram follows, as a textbook draws one: clocks at the top,
- * then switches, then what the flip-flops hold (Q), then the lamps.
+ * then switches and push buttons, then what the flip-flops hold (Q), then the lamps.
  */
 export function timingSignals(sheet: LogicSheet): TimingSignal[] {
   const memory = SHEET_MEMORY_KINDS as readonly string[];
@@ -21,7 +21,8 @@ export function timingSignals(sheet: LogicSheet): TimingSignal[] {
   for (const element of sheet.elements) {
     const name = sheetName(element);
     if (element.kind === 'clock') groups[0]!.push({ port: `${element.id}.q`, label: name });
-    else if (element.kind === 'input') groups[1]!.push({ port: `${element.id}.q`, label: name });
+    else if (element.kind === 'input' || element.kind === 'button')
+      groups[1]!.push({ port: `${element.id}.q`, label: name });
     else if (memory.includes(element.kind))
       groups[2]!.push({ port: `${element.id}.q`, label: `${name}.Q` });
     // A counter's or register's bits, Q0 the smallest, as a textbook draws a counter.

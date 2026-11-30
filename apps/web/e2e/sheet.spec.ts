@@ -332,3 +332,68 @@ test('with a gate delay, A AND (NOT A) shows a glitch on the timing diagram', as
   await expect(lamp).toHaveAttribute('data-changes', '3');
   await expect(lamp).toHaveAttribute('data-level', 'low');
 });
+
+test('a push button lights the lamp only while held; a constant changes with a tap', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('view-sheet').click();
+  // The toolbar keeps to one row; a fade shows there are tools beyond its edge until it is
+  // scrolled to the end.
+  const more = page.getByTestId('sheet-tools-more');
+  await expect(more).toBeVisible();
+  await page.getByRole('toolbar').evaluate((bar) => bar.scrollTo({ left: bar.scrollWidth }));
+  await expect(more).toBeHidden();
+  await place(page, 'button', 3, 3);
+  await place(page, 'const', 3, 9);
+  await place(page, 'XNOR', 11, 6);
+  await place(page, 'output', 19, 6);
+  await page.getByTestId('sheet-tool-select').click();
+  for (const [from, to] of [
+    ['BTN1.q', 'G1.a'],
+    ['C1.q', 'G1.b'],
+    ['G1.y', 'OUT1.a'],
+  ]) {
+    await port(page, from!);
+    await port(page, to!);
+  }
+  const lamp = page.locator('[data-element="OUT1"]');
+  const button = page.locator('[data-element="BTN1"]');
+  // The constant starts at 1, the button is up: 0 XNOR 1 is 0.
+  await expect(page.locator('[data-element="C1"]')).toHaveAttribute('data-high', 'true');
+  await expect(lamp).toHaveAttribute('data-high', 'false');
+
+  // Held down, the button is HIGH (1 XNOR 1 = 1); let go, it is LOW again.
+  const box = (await button.locator('rect').first().boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(button).toHaveAttribute('data-high', 'true');
+  await expect(lamp).toHaveAttribute('data-high', 'true');
+  await page.mouse.up();
+  await expect(button).toHaveAttribute('data-high', 'false');
+  await expect(lamp).toHaveAttribute('data-high', 'false');
+
+  // Chosen, Space holds it down too.
+  await page.keyboard.down(' ');
+  await expect(lamp).toHaveAttribute('data-high', 'true');
+  await page.keyboard.up(' ');
+  await expect(lamp).toHaveAttribute('data-high', 'false');
+
+  // A tap turns the constant to 0: 0 XNOR 0 = 1.
+  await page.locator('[data-element="C1"] rect').first().click();
+  await expect(page.locator('[data-element="C1"]')).toHaveAttribute('data-high', 'false');
+  await expect(lamp).toHaveAttribute('data-high', 'true');
+
+  // The button is an input of the truth table; the constant is not.
+  await page.getByTestId('sheet-table').click();
+  await expect(page.getByTestId('sheet-row')).toHaveCount(2);
+
+  // Saved and opened again, the button is up and the constant still 0.
+  await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved');
+  await page.reload();
+  await page.getByTestId('view-sheet').click();
+  await expect(page.locator('[data-element="C1"]')).toHaveAttribute('data-high', 'false');
+  await expect(page.locator('[data-element="BTN1"]')).toHaveAttribute('data-high', 'false');
+  await expect(lamp).toHaveAttribute('data-high', 'true');
+});
