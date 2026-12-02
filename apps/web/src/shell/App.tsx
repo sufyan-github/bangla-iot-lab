@@ -1,19 +1,36 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router';
-import { AccountPage } from '../account/AccountPage';
 import { useAccount } from '../account/client';
-import { EmailLinkPage, GuardianPage } from '../account/EmailLink';
 import { HomePage } from '../home/HomePage';
 import { useLocale, useT } from '../i18n';
 import { THEME_ORDER, useTheme, type ThemeChoice } from '../theme';
-import { LabPage } from '../lab/LabPage';
-import { LessonsPage } from '../lessons/LessonsPage';
-import { Esp32Page } from './Esp32Page';
-import { LicencesPage } from './LicencesPage';
-import { GlossaryPage } from '../lessons/GlossaryPage';
+import { useOnline } from './useOnline';
+
+// Every page but the home page loads when it is first opened, so no single
+// file outgrows what the offline copy can hold. All of them are still fetched
+// at install, so they open without a connection too.
+const LabPage = lazy(() => import('../lab/LabPage').then((m) => ({ default: m.LabPage })));
+const LessonsPage = lazy(() =>
+  import('../lessons/LessonsPage').then((m) => ({ default: m.LessonsPage })),
+);
+const GlossaryPage = lazy(() =>
+  import('../lessons/GlossaryPage').then((m) => ({ default: m.GlossaryPage })),
+);
+const LicencesPage = lazy(() =>
+  import('./LicencesPage').then((m) => ({ default: m.LicencesPage })),
+);
+const Esp32Page = lazy(() => import('./Esp32Page').then((m) => ({ default: m.Esp32Page })));
+const AccountPage = lazy(() =>
+  import('../account/AccountPage').then((m) => ({ default: m.AccountPage })),
+);
+const EmailLinkPage = lazy(() =>
+  import('../account/EmailLink').then((m) => ({ default: m.EmailLinkPage })),
+);
+const GuardianPage = lazy(() =>
+  import('../account/EmailLink').then((m) => ({ default: m.GuardianPage })),
+);
 // The lab office and its component library load only when an owner opens it.
 const OwnerPage = lazy(() => import('../owner/OwnerPage'));
-import { useOnline } from './useOnline';
 
 /** Sun for light, moon for dark, and a half-filled circle for following the device. */
 function ThemeIcon({ choice }: { choice: ThemeChoice }) {
@@ -197,29 +214,24 @@ export function App() {
     <div className="flex h-dvh flex-col">
       <Header />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/lab/:projectId" element={<LabPage />} />
-          <Route path="/lessons" element={<LessonsPage />} />
-          <Route path="/glossary" element={<GlossaryPage />} />
-          <Route path="/licences" element={<LicencesPage />} />
-          <Route path="/esp32" element={<Esp32Page />} />
-          <Route path="/account" element={<AccountPage />} />
-          <Route
-            path="/owner"
-            element={
-              <Suspense fallback={null}>
-                <OwnerPage />
-              </Suspense>
-            }
-          />
-          <Route path="/account/verify" element={<EmailLinkPage expected="verify-email" />} />
-          <Route path="/account/approve" element={<EmailLinkPage expected="approve-learner" />} />
-          <Route path="/account/reset" element={<EmailLinkPage expected="reset-password" />} />
-          <Route path="/account/close" element={<EmailLinkPage expected="close-account" />} />
-          <Route path="/account/guardian" element={<GuardianPage />} />
-          <Route path="*" element={<HomePage />} />
-        </Routes>
+        <Suspense fallback={null}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/lab/:projectId" element={<LabPage />} />
+            <Route path="/lessons" element={<LessonsPage />} />
+            <Route path="/glossary" element={<GlossaryPage />} />
+            <Route path="/licences" element={<LicencesPage />} />
+            <Route path="/esp32" element={<Esp32Page />} />
+            <Route path="/account" element={<AccountPage />} />
+            <Route path="/owner" element={<OwnerPage />} />
+            <Route path="/account/verify" element={<EmailLinkPage expected="verify-email" />} />
+            <Route path="/account/approve" element={<EmailLinkPage expected="approve-learner" />} />
+            <Route path="/account/reset" element={<EmailLinkPage expected="reset-password" />} />
+            <Route path="/account/close" element={<EmailLinkPage expected="close-account" />} />
+            <Route path="/account/guardian" element={<GuardianPage />} />
+            <Route path="*" element={<HomePage />} />
+          </Routes>
+        </Suspense>
       </div>
     </div>
   );

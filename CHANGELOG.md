@@ -54,6 +54,10 @@ make no promise of compatibility, except that saved circuits are always migrated
 
 ### Fixed
 
+- The app's main file had grown back to 2.05 MB, close to the 2 MiB that can
+  be kept for working offline. Every page but the home page now loads when it
+  is first opened, and all of them are still kept for working offline; the
+  main file went from 2.05 MB to 1.35 MB.
 - A whole class can now join at once from one school address.
 - An expired join code says so; a learner's new key asks first; failed
   teacher actions show why.
