@@ -3,14 +3,20 @@ import {
   MAX_LABEL,
   SHEET_DELAYS,
   SHEET_GATES,
-  SHEET_HEIGHT,
   SHEET_MEMORY_KINDS,
   SHEET_PRESET_KINDS,
   SHEET_TURNING_KINDS,
   SHEET_WIDE_GATES,
   SHEET_WIDTH,
+  SHEET_WIDTHS,
   addSheetElement,
   nextFacing,
+  portOf,
+  setSheetLarge,
+  setSheetStrict,
+  setSheetVectors,
+  setWireRoute,
+  sheetBounds,
   blockAsSheet,
   connectBus,
   connectSheet,
@@ -36,7 +42,10 @@ import {
   type SheetKind,
 } from '@banglalab/shared';
 import {
-  circuitFromTable,
+  circuitFromColumns,
+  runTestVectors,
+  simplestCover,
+  simplestProduct,
   evaluateSheet,
   readExpression,
   nextSheetClockChange,
@@ -101,23 +110,51 @@ function portOutward(element: SheetElement, port: string): Point {
 }
 
 /**
- * A wire's path from an output at a to an input at b, in grid steps, drawn in
- * right angles; leaving and reaching a turned element the way its pins point.
+ * The corners of a wire from an output at a to an input at b, in grid steps,
+ * drawn in right angles; leaving and reaching a turned element the way its
+ * pins point. `mid` is where the student moved its upright run to.
  */
-function wirePath(a: Point, b: Point, out: Point = RIGHT, into: Point = LEFT): string {
+function wirePoints(
+  a: Point,
+  b: Point,
+  out: Point = RIGHT,
+  into: Point = LEFT,
+  mid?: number,
+): Point[] {
   if (out.x !== 1 || into.x !== -1) {
     const [a1, b1] = [
       { x: a.x + out.x, y: a.y + out.y },
       { x: b.x + into.x, y: b.y + into.y },
     ];
-    const middle = (a1.x + b1.x) / 2;
-    return `M${a.x * CELL} ${a.y * CELL}L${a1.x * CELL} ${a1.y * CELL}H${middle * CELL}V${b1.y * CELL}H${b1.x * CELL}L${b.x * CELL} ${b.y * CELL}`;
+    const middle = mid ?? (a1.x + b1.x) / 2;
+    return [a, a1, { x: middle, y: a1.y }, { x: middle, y: b1.y }, b1, b];
   }
-  const middle = b.x > a.x ? (a.x + b.x) / 2 : a.x + 1;
-  return b.x > a.x
-    ? `M${a.x * CELL} ${a.y * CELL}H${middle * CELL}V${b.y * CELL}H${b.x * CELL}`
-    : `M${a.x * CELL} ${a.y * CELL}H${(a.x + 1) * CELL}V${(Math.max(a.y, b.y) + 2) * CELL}H${(b.x - 1) * CELL}V${b.y * CELL}H${b.x * CELL}`;
+  if (b.x > a.x || mid !== undefined) {
+    const middle = mid ?? (a.x + b.x) / 2;
+    return [a, { x: middle, y: a.y }, { x: middle, y: b.y }, b];
+  }
+  const below = Math.max(a.y, b.y) + 2;
+  return [
+    a,
+    { x: a.x + 1, y: a.y },
+    { x: a.x + 1, y: below },
+    { x: b.x - 1, y: below },
+    { x: b.x - 1, y: b.y },
+    b,
+  ];
 }
+const pathOf = (points: Point[]) =>
+  points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x * CELL} ${p.y * CELL}`).join('');
+/** A wire's path, drawn in right angles. */
+const wirePath = (a: Point, b: Point, out?: Point, into?: Point) =>
+  pathOf(wirePoints(a, b, out, into));
+/** Whether a point lies on a run between two corners. */
+const onRun = (p: Point, a: Point, b: Point) =>
+  (a.x === b.x && p.x === a.x && p.y >= Math.min(a.y, b.y) && p.y <= Math.max(a.y, b.y)) ||
+  (a.y === b.y && p.y === a.y && p.x >= Math.min(a.x, b.x) && p.x <= Math.max(a.x, b.x));
+
+/** Clock speeds the slider offers, in hertz. */
+const HZ_CHOICES = [0.2, 0.5, 1, 2, 5, 10, 20, 50];
 
 /**
  * Works the sheet out as time passes, stopping at every clock change so no
@@ -185,18 +222,22 @@ function useSheetState(
 /** The toolbar's groups: what is placed on the sheet, by what it does. */
 const TOOL_GROUPS: { id: string; items: SheetTool[] }[] = [
   { id: 'select', items: ['select', 'pan'] },
-  { id: 'io', items: ['input', 'button', 'const', 'output', 'clock'] },
+  { id: 'io', items: ['input', 'button', 'const', 'output', 'clock', 'PROBE'] },
   { id: 'gates', items: ['AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR', 'XNOR', 'BUF'] },
+  { id: 'wiring', items: ['SPLIT', 'TX', 'RX', 'TRI', 'PULLU', 'PULLD'] },
   {
     id: 'blocks',
     items: ['MUX', 'MUX4', 'MUX8', 'DMX4', 'DEC', 'ENC4', 'PENC', 'BCD7', 'HEX', 'SEG7'],
   },
-  { id: 'arith', items: ['FA', 'ADD4', 'SUB4', 'CMP4'] },
-  { id: 'memory', items: ['SRL', 'DL', 'SRFF', 'DFF', 'JKFF', 'TFF', 'CNT', 'REG', 'RAM'] },
+  { id: 'arith', items: ['FA', 'ADD4', 'SUB4', 'CMP4', 'MUL', 'DIV', 'SHL', 'NEG', 'BITC'] },
+  {
+    id: 'memory',
+    items: ['SRL', 'DL', 'SRFF', 'DFF', 'JKFF', 'TFF', 'CNT', 'REG', 'SHIFT', 'RAM', 'ROM'],
+  },
 ];
 
-/** How much bigger than the page's width the sheet may be drawn. */
-const ZOOMS = [1, 1.5, 2, 3] as const;
+/** How big the sheet is drawn: a normal sheet fills its box at 1, a large one at 0.5. */
+const ZOOMS = [0.5, 1, 1.5, 2, 3] as const;
 const MEMORY: readonly string[] = SHEET_MEMORY_KINDS;
 const PRESETS: readonly string[] = SHEET_PRESET_KINDS;
 const TURNING: readonly string[] = SHEET_TURNING_KINDS;
@@ -205,7 +246,8 @@ const GATES: readonly string[] = SHEET_GATES;
 /** A truth table being written to build a circuit from, with what was typed for it. */
 interface Building {
   inputs: number;
-  outputs: boolean[];
+  /** Each output's column, Y1 first. */
+  columns: boolean[][];
   text: string;
   /** True when the text typed cannot be read. */
   bad: boolean;
@@ -237,9 +279,17 @@ export function SheetView() {
   const canUndo = useLab((s) => s.sheetPast.length > 0);
   const canRedo = useLab((s) => s.sheetFuture.length > 0);
   const { t } = useT();
-  // The sheet's own time, from when it was opened; the timing diagram counts in it.
-  const start = useRef(performance.now());
-  const clock = useCallback(() => performance.now() - start.current, []);
+  // The sheet's own time, from when it was opened; the timing diagram counts in it. Paused,
+  // it stands still, and One step moves it on to the next clock change.
+  const time = useRef<{ start: number; pausedAt: number | null }>({
+    start: performance.now(),
+    pausedAt: null,
+  });
+  const clock = useCallback(
+    () => time.current.pausedAt ?? performance.now() - time.current.start,
+    [],
+  );
+  const [paused, setPaused] = useState(false);
   const [trace] = useState(() => new TimingTrace());
   const delayMs = main.delayMs ?? 0;
   // The push button held down now, if one is. It is never saved: the sheet is worked out
@@ -269,6 +319,24 @@ export function SheetView() {
     };
   }, [pressed]);
   const state = useSheetState(live, trace, clock, delayMs);
+  const pause = (stop: boolean) => {
+    if (stop) time.current.pausedAt = clock();
+    else if (time.current.pausedAt !== null) {
+      time.current = { start: performance.now() - time.current.pausedAt, pausedAt: null };
+    }
+    setPaused(stop);
+  };
+  const step = () => {
+    const now = time.current.pausedAt;
+    if (now === null) return;
+    const next = nextSheetClockChange(live, now);
+    if (next !== Infinity) time.current.pausedAt = next;
+  };
+  const bounds = sheetBounds(sheet);
+  /** A large sheet is drawn at the scale of a normal one, so it is twice as big. */
+  const scale = bounds.w / SHEET_WIDTH;
+  const fit = sheet.large ? 0.5 : 1;
+  const hasClock = sheet.elements.some((e) => e.kind === 'clock');
   // Whether the toolbar has tools beyond its right edge, scrolled out of sight.
   const toolbar = useRef<HTMLDivElement>(null);
   const [toolsBeyond, setToolsBeyond] = useState(false);
@@ -332,6 +400,9 @@ export function SheetView() {
     top: number;
   } | null>(null);
   const [building, setBuilding] = useState<Building | null>(null);
+  /** A wire's upright run being dragged sideways, and where it is now. */
+  const [routing, setRouting] = useState<{ id: string; mid: number } | null>(null);
+  const [vectorsOpen, setVectorsOpen] = useState(false);
 
   // A table made earlier no longer fits a changed sheet.
   useEffect(() => setTable(null), [sheet]);
@@ -345,8 +416,8 @@ export function SheetView() {
   const gridAt = (event: PointerEvent) => {
     const box = svg.current!.getBoundingClientRect();
     return {
-      x: ((event.clientX - box.left) / box.width) * SHEET_WIDTH,
-      y: ((event.clientY - box.top) / box.height) * SHEET_HEIGHT,
+      x: ((event.clientX - box.left) / box.width) * bounds.w,
+      y: ((event.clientY - box.top) / box.height) * bounds.h,
     };
   };
 
@@ -461,6 +532,13 @@ export function SheetView() {
     } else setPending(group === pending ? null : group);
   };
   const onPort = (port: string) => {
+    // With a wire chosen, a tap on an input branches a new wire to it from the same output.
+    const wire =
+      !pending && selected ? sheet.wires.find((w) => w.id === selected && !w.bus) : undefined;
+    if (wire && portOf(sheet, port)?.side === 'input') {
+      apply((s) => connectSheet(s, wire.from, port));
+      return;
+    }
     if (pending && pinGroupOf(sheet, pending)) {
       // A single pin cannot join a group.
       setProblem('not-bus');
@@ -572,11 +650,13 @@ export function SheetView() {
         <p className="min-w-0 flex-1 text-sm text-ink-soft">
           {pending && pinGroupOf(sheet, pending)
             ? t('sheet.hint.bus')
-            : pending
-              ? t('sheet.hint.wire')
-              : tool === 'select' || tool === 'pan'
-                ? t('sheet.hint.select')
-                : t('sheet.hint.place')}
+            : selected && sheet.wires.some((w) => w.id === selected && !w.bus)
+              ? t('sheet.hint.branch')
+              : pending
+                ? t('sheet.hint.wire')
+                : tool === 'select' || tool === 'pan'
+                  ? t('sheet.hint.select')
+                  : t('sheet.hint.place')}
         </p>
         {/* How big the sheet is drawn: bigger than the page, it scrolls, or is moved by hand. */}
         <div className="flex shrink-0 items-center gap-1" data-testid="sheet-zoom">
@@ -605,12 +685,12 @@ export function SheetView() {
           >
             +
           </button>
-          {zoom !== 1 && (
+          {zoom !== fit && (
             <button
               type="button"
               data-testid="sheet-zoom-fit"
               onClick={() => {
-                setZoom(1);
+                setZoom(fit);
                 if (tool === 'pan') setTool('select');
               }}
               className="chip min-h-9 px-2.5 text-sm"
@@ -646,9 +726,14 @@ export function SheetView() {
           ref={svg}
           data-testid="sheet-canvas"
           data-zoom={zoom}
-          viewBox={`0 0 ${SHEET_WIDTH * CELL} ${SHEET_HEIGHT * CELL}`}
-          // Zoomed in, the sheet is wider than its box, which scrolls; the grid stays 40 × 24.
-          style={{ width: `${zoom * 100}%`, maxWidth: `${zoom * 60}rem` }}
+          data-large={sheet.large ? 'true' : undefined}
+          viewBox={`0 0 ${bounds.w * CELL} ${bounds.h * CELL}`}
+          // Zoomed in, the sheet is wider than its box, which scrolls; a large sheet is drawn
+          // at the same scale, so it is twice as wide.
+          style={{
+            width: `${zoom * scale * 100}%`,
+            maxWidth: `${zoom * scale * 60}rem`,
+          }}
           className={`block touch-none rounded-xl bg-surface text-ink ${
             tool === 'pan' ? (panning ? 'cursor-grabbing' : 'cursor-grab') : ''
           }`}
@@ -657,6 +742,11 @@ export function SheetView() {
             if (tool === 'pan' || event.target === event.currentTarget) onBackground(event);
           }}
           onPointerMove={(event) => {
+            if (routing) {
+              const mid = Math.round(gridAt(event).x);
+              if (mid !== routing.mid) setRouting({ ...routing, mid });
+              return;
+            }
             if (panning) {
               const box = scroller.current;
               if (box) {
@@ -675,6 +765,11 @@ export function SheetView() {
           onPointerLeave={() => setPanning(null)}
           onPointerUp={() => {
             setPanning(null);
+            if (routing) {
+              apply((s) => setWireRoute(s, routing.id, routing.mid));
+              setRouting(null);
+              return;
+            }
             if (box) {
               const [left, right] = [Math.min(box.x0, box.x1), Math.max(box.x0, box.x1)];
               const [top, bottom] = [Math.min(box.y0, box.y1), Math.max(box.y0, box.y1)];
@@ -710,8 +805,8 @@ export function SheetView() {
             </pattern>
           </defs>
           <rect
-            width={SHEET_WIDTH * CELL}
-            height={SHEET_HEIGHT * CELL}
+            width={bounds.w * CELL}
+            height={bounds.h * CELL}
             fill="url(#sheet-grid)"
             pointerEvents="none"
             data-print="skip"
@@ -785,45 +880,122 @@ export function SheetView() {
               </g>
             );
           })}
-          {sheet.wires
-            .filter((wire) => !wire.bus)
-            .map((wire) => {
+          {(() => {
+            // Each plain wire's corners, a moved one where it is being dragged to.
+            const plain = sheet.wires.flatMap((wire) => {
               const [fromId, fromPort] = wire.from.split('.');
               const [toId, toPort] = wire.to.split('.');
               const from = sheet.elements.find((e) => e.id === fromId);
               const to = sheet.elements.find((e) => e.id === toId);
-              if (!from || !to) return null;
-              const d = wirePath(
+              if (wire.bus || !from || !to) return [];
+              const out = portOutward(from, fromPort!);
+              const into = portOutward(to, toPort!);
+              const mid = routing?.id === wire.id ? routing.mid : wire.mid;
+              const points = wirePoints(
                 portPoint(place(from), fromPort!),
                 portPoint(place(to), toPort!),
-                portOutward(from, fromPort!),
-                portOutward(to, toPort!),
+                out,
+                into,
+                mid,
               );
-              const high = state.levels[wire.from] === true;
-              return (
-                <g
-                  key={wire.id}
-                  data-wire={wire.id}
-                  data-high={high ? 'true' : 'false'}
-                  pointerEvents={tool === 'pan' ? 'none' : undefined}
-                >
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke="transparent"
-                    strokeWidth={12}
-                    onPointerDown={() => setSelection([wire.id])}
-                  />
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke={selected === wire.id ? 'var(--color-ink)' : high ? HIGH : LOW}
-                    strokeWidth={selected === wire.id ? 3.5 : 2.5}
+              // The upright run the student may drag: the one after the first corner.
+              const turned = out.x !== 1 || into.x !== -1;
+              const run = points.length === 4 ? 1 : turned ? 2 : -1;
+              return [{ wire, points, run }];
+            });
+            // A dot where a wire leaves another from the same output: a joint.
+            const joints = [
+              ...new Map(
+                plain
+                  .flatMap(({ wire, points }) =>
+                    points
+                      .slice(1, -1)
+                      .filter((p) =>
+                        plain.some(
+                          (other) =>
+                            other.wire.id !== wire.id &&
+                            other.wire.from === wire.from &&
+                            other.points.some((q, i) => i > 0 && onRun(p, other.points[i - 1]!, q)),
+                        ),
+                      ),
+                  )
+                  .map((p) => [`${p.x},${p.y}`, p] as const),
+              ).values(),
+            ];
+            return (
+              <>
+                {plain.map(({ wire, points, run }) => {
+                  const d = pathOf(points);
+                  const high = state.levels[wire.from] === true;
+                  const odd = state.unknown[wire.from];
+                  const chosenWire = selected === wire.id;
+                  return (
+                    <g
+                      key={wire.id}
+                      data-wire={wire.id}
+                      data-high={high ? 'true' : 'false'}
+                      data-level={odd}
+                      pointerEvents={tool === 'pan' ? 'none' : undefined}
+                    >
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke="transparent"
+                        strokeWidth={12}
+                        onPointerDown={() => setSelection([wire.id])}
+                      />
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke={
+                          chosenWire
+                            ? 'var(--color-ink)'
+                            : odd === 'x'
+                              ? 'var(--color-danger)'
+                              : odd === 'z'
+                                ? 'var(--color-ink-faint)'
+                                : high
+                                  ? HIGH
+                                  : LOW
+                        }
+                        strokeDasharray={odd ? '5 4' : undefined}
+                        strokeWidth={chosenWire ? 3.5 : 2.5}
+                        pointerEvents="none"
+                      />
+                      {/* A chosen wire's upright run can be dragged sideways. */}
+                      {chosenWire && run > 0 && (
+                        <circle
+                          data-testid="sheet-wire-handle"
+                          cx={points[run]!.x * CELL}
+                          cy={((points[run]!.y + points[run + 1]!.y) / 2) * CELL}
+                          r={7}
+                          fill="var(--color-amber)"
+                          stroke="var(--color-ink)"
+                          strokeWidth={1.5}
+                          className="cursor-ew-resize"
+                          onPointerDown={(event) => {
+                            event.stopPropagation();
+                            setRouting({ id: wire.id, mid: Math.round(points[run]!.x) });
+                          }}
+                        />
+                      )}
+                    </g>
+                  );
+                })}
+                {joints.map((p, i) => (
+                  <circle
+                    key={`joint-${i}`}
+                    data-joint
+                    cx={p.x * CELL}
+                    cy={p.y * CELL}
+                    r={4}
+                    fill="var(--color-ink-soft)"
                     pointerEvents="none"
                   />
-                </g>
-              );
-            })}
+                ))}
+              </>
+            );
+          })()}
           {sheet.elements.map((element) => {
             const at = place(element);
             const ports = sheetPorts(element);
@@ -843,6 +1015,13 @@ export function SheetView() {
                       : undefined
                 }
                 data-facing={element.facing}
+                data-level={
+                  element.kind === 'output'
+                    ? state.unknown[`${element.id}.a`]
+                    : MEMORY.includes(element.kind)
+                      ? state.unknown[`${element.id}.q`]
+                      : undefined
+                }
                 pointerEvents={tool === 'pan' ? 'none' : undefined}
                 transform={`translate(${at.x * CELL} ${at.y * CELL})`}
               >
@@ -1010,6 +1189,16 @@ export function SheetView() {
             </p>
           )}
           {state.unsettled && <p className="font-medium text-danger">{t('sheet.unsettled')}</p>}
+          {state.clashes.length > 0 && (
+            <p className="font-medium text-danger" data-testid="sheet-clash">
+              {t('sheet.clash', { count: state.clashes.length })}
+            </p>
+          )}
+          {paused && hasClock && (
+            <p className="text-ink-soft" data-testid="sheet-paused">
+              {t('sheet.paused')}
+            </p>
+          )}
           {floating.length > 0 && (
             <p className="text-ink-soft" data-testid="sheet-floating">
               {t('sheet.floating', { count: floating.length })}
@@ -1138,18 +1327,106 @@ export function SheetView() {
                 <input
                   type="range"
                   data-testid="sheet-hz"
-                  min={0.2}
-                  max={10}
-                  step={0.2}
-                  value={selectedElement.hz ?? 1}
+                  min={0}
+                  max={HZ_CHOICES.length - 1}
+                  step={1}
+                  value={Math.max(
+                    0,
+                    HZ_CHOICES.findIndex((hz) => hz >= (selectedElement.hz ?? 1)),
+                  )}
                   onChange={(event) =>
                     apply((s) =>
                       setSheetElement(s, selectedElement.id, {
-                        hz: Math.round(Number(event.target.value) * 10) / 10,
+                        hz: HZ_CHOICES[Number(event.target.value)]!,
                       }),
                     )
                   }
                   className="h-11 w-40 accent-amber"
+                />
+              </label>
+            )}
+            {selectedElement && SHEET_WIDTHS[selectedElement.kind] && (
+              <label className="flex items-center gap-2">
+                <span className="text-sm text-ink-soft">{t('sheet.bits')}</span>
+                <select
+                  data-testid="sheet-bits"
+                  value={selectedElement.bits ?? SHEET_WIDTHS[selectedElement.kind]!.usual}
+                  onChange={(event) =>
+                    apply((s) =>
+                      setSheetElement(s, selectedElement.id, { bits: Number(event.target.value) }),
+                    )
+                  }
+                  className="field min-h-11"
+                >
+                  {Array.from(
+                    {
+                      length:
+                        SHEET_WIDTHS[selectedElement.kind]!.max -
+                        SHEET_WIDTHS[selectedElement.kind]!.min +
+                        1,
+                    },
+                    (_, i) => SHEET_WIDTHS[selectedElement.kind]!.min + i,
+                  ).map((bits) => (
+                    <option key={bits} value={bits}>
+                      {bits}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {selectedElement?.kind === 'RAM' && (
+              <label className="flex items-center gap-2">
+                <span className="text-sm text-ink-soft">{t('sheet.ramWords')}</span>
+                <select
+                  data-testid="sheet-ram-words"
+                  value={selectedElement.addr ?? 4}
+                  onChange={(event) =>
+                    apply((s) =>
+                      setSheetElement(s, selectedElement.id, { addr: Number(event.target.value) }),
+                    )
+                  }
+                  className="field min-h-11"
+                >
+                  {[4, 5, 6].map((addr) => (
+                    <option key={addr} value={addr}>
+                      {1 << addr}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {selectedElement?.kind === 'ROM' && (
+              <label className="flex w-full flex-col gap-1">
+                <span className="text-sm text-ink-soft">{t('sheet.romWords')}</span>
+                <input
+                  key={`${selectedElement.id}:${(selectedElement.words ?? []).join(',')}`}
+                  data-testid="sheet-rom-words"
+                  defaultValue={Array.from({ length: 16 }, (_, i) =>
+                    (selectedElement.words?.[i] ?? 0).toString(16).toUpperCase(),
+                  ).join(' ')}
+                  spellCheck={false}
+                  className="field min-h-11 w-full max-w-xl font-mono"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.currentTarget.blur();
+                  }}
+                  onBlur={(event) => {
+                    const tokens = event.target.value
+                      .trim()
+                      .split(/[\s,]+/)
+                      .filter(Boolean);
+                    if (
+                      !tokens.every((token) => /^[0-9a-f]{1,2}$/i.test(token)) ||
+                      tokens.length > 16
+                    ) {
+                      setProblem('rom');
+                      return;
+                    }
+                    apply((s) =>
+                      setSheetElement(s, selectedElement.id, {
+                        words: tokens.map((token) => parseInt(token, 16)),
+                      }),
+                    );
+                  }}
                 />
               </label>
             )}
@@ -1233,6 +1510,74 @@ export function SheetView() {
                 </button>
               ))}
             </fieldset>
+            {hasClock && (
+              <div className="flex items-center gap-1" data-testid="sheet-clock-control">
+                <button
+                  type="button"
+                  data-testid="sheet-pause"
+                  aria-pressed={paused}
+                  onClick={() => pause(!paused)}
+                  className={`min-h-11 rounded-lg border-2 px-3 font-medium hover:border-ink-soft ${
+                    paused ? 'border-amber bg-amber-soft' : 'border-line'
+                  }`}
+                >
+                  {paused ? t('sheet.run') : t('sheet.pause')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="sheet-step"
+                  disabled={!paused}
+                  onClick={step}
+                  className="min-h-11 rounded-lg border-2 border-line px-3 font-medium hover:border-ink-soft disabled:opacity-40"
+                >
+                  {t('sheet.step')}
+                </button>
+              </div>
+            )}
+            <label className="flex min-h-11 items-center gap-2 rounded-lg border-2 border-line px-3">
+              <input
+                type="checkbox"
+                data-testid="sheet-large"
+                checked={sheet.large === true}
+                onChange={(event) => {
+                  const result = apply((s) => setSheetLarge(s, event.target.checked));
+                  if (result.ok) setZoom(event.target.checked ? 0.5 : 1);
+                }}
+                className="size-4 accent-amber"
+              />
+              <span className="font-medium">{t('sheet.large')}</span>
+            </label>
+            <label className="flex min-h-11 items-center gap-2 rounded-lg border-2 border-line px-3">
+              <input
+                type="checkbox"
+                data-testid="sheet-strict"
+                checked={sheet.strict === true}
+                onChange={(event) => apply((s) => setSheetStrict(s, event.target.checked))}
+                className="size-4 accent-amber"
+              />
+              <span className="font-medium">{t('sheet.strict')}</span>
+            </label>
+            <button
+              type="button"
+              data-testid="sheet-vectors"
+              aria-expanded={vectorsOpen}
+              onClick={() => setVectorsOpen(!vectorsOpen)}
+              className={`min-h-11 rounded-lg border-2 px-3 font-medium hover:border-ink-soft ${
+                vectorsOpen ? 'border-amber bg-amber-soft' : 'border-line'
+              }`}
+            >
+              {t('sheet.tests')}
+            </button>
+            {selected && sheet.wires.find((w) => w.id === selected)?.mid !== undefined && (
+              <button
+                type="button"
+                data-testid="sheet-route-reset"
+                onClick={() => apply((s) => setWireRoute(s, selected, null))}
+                className="min-h-11 rounded-lg border-2 border-line px-3 font-medium hover:border-ink-soft"
+              >
+                {t('sheet.routeReset')}
+              </button>
+            )}
             <button
               type="button"
               data-testid="sheet-build"
@@ -1243,7 +1588,7 @@ export function SheetView() {
                     ? null
                     : {
                         inputs: 2,
-                        outputs: [false, false, false, false],
+                        columns: [[false, false, false, false]],
                         text: '',
                         bad: false,
                         nand: false,
@@ -1328,10 +1673,21 @@ export function SheetView() {
                   setBuilding({ ...building, asking: true });
                   return;
                 }
-                const built = circuitFromTable(building, { nand: building.nand });
+                const built = circuitFromColumns(building.inputs, building.columns, {
+                  nand: building.nand,
+                });
                 const result = apply((s) =>
                   built
-                    ? { ok: true, sheet: { ...s, elements: built.elements, wires: built.wires } }
+                    ? {
+                        ok: true,
+                        sheet: {
+                          ...s,
+                          elements: built.elements,
+                          wires: built.wires,
+                          // A circuit too big for a normal sheet comes on a large one.
+                          ...(built.large ? { large: true as const } : {}),
+                        },
+                      }
                     : { ok: false, error: 'full' },
                 );
                 if (result.ok) {
@@ -1342,6 +1698,7 @@ export function SheetView() {
               }}
             />
           )}
+          {vectorsOpen && <TestVectors sheet={sheet} apply={apply} nameOf={nameOf} />}
           {timing && <TimingDiagram sheet={sheet} trace={trace} clock={clock} />}
           {table && table !== 'none' && (
             <table className="tabular-nums" data-testid="sheet-truth-table">
@@ -1374,21 +1731,29 @@ export function SheetView() {
             <div className="space-y-1" data-testid="sheet-expressions">
               <p className="text-sm text-ink-soft">
                 {t('sheet.letters', {
-                  list: table.inputs.map((id, i) => `${'ABCD'[i]} = ${nameOf(id)}`).join(', '),
+                  list: table.inputs.map((id, i) => `${'ABCDEF'[i]} = ${nameOf(id)}`).join(', '),
                 })}
               </p>
               {table.outputs.map((id, o) => {
                 const column = table.rows.map((row) => row.outputs[o]!);
+                const exact = simplestCover(table.inputs.length, column).exact;
                 return (
                   <div key={id} className="space-y-2 pt-2">
                     <p className="font-mono text-lg" data-testid="sheet-expression">
                       {nameOf(id)} = {simplestSum(table.inputs.length, column)}
                     </p>
-                    <KMap
-                      inputs={table.inputs.length}
-                      outputs={column}
-                      terms={simplestTerms(table.inputs.length, column)}
-                    />
+                    <p className="font-mono text-ink-soft" data-testid="sheet-product">
+                      <span className="mr-2 font-sans text-sm">{t('sheet.pos')}</span>
+                      {nameOf(id)} = {simplestProduct(table.inputs.length, column)}
+                    </p>
+                    {!exact && <p className="text-sm text-ink-soft">{t('sheet.notExact')}</p>}
+                    {table.inputs.length <= 4 && (
+                      <KMap
+                        inputs={table.inputs.length}
+                        outputs={column}
+                        terms={simplestTerms(table.inputs.length, column)}
+                      />
+                    )}
                   </div>
                 );
               })}
@@ -1406,9 +1771,9 @@ export function SheetView() {
 }
 
 /**
- * The truth table (or expression) a circuit is built from: how many inputs,
- * the output Y on each row, NAND gates only or not; and, for a sheet that is
- * not empty, whether to replace what is there.
+ * The truth table (or expression) a circuit is built from: how many inputs (up
+ * to six) and outputs (up to four), each output on each row, NAND gates only
+ * or not; and, for a sheet that is not empty, whether to replace what is there.
  */
 function BuildForm({
   building,
@@ -1420,8 +1785,10 @@ function BuildForm({
   onBuild: () => void;
 }) {
   const { t } = useT();
-  const { inputs, outputs } = building;
-  const letters = ['A', 'B', 'C', 'D'].slice(0, inputs);
+  const { inputs, columns } = building;
+  const letters = ['A', 'B', 'C', 'D', 'E', 'F'].slice(0, inputs);
+  const outName = (o: number) => (columns.length === 1 ? 'Y' : `Y${o + 1}`);
+  const blank = (count: number) => new Array<boolean>(1 << count).fill(false);
   return (
     <form
       data-testid="sheet-build-form"
@@ -1434,7 +1801,7 @@ function BuildForm({
       <p className="text-sm text-ink-soft">{t('sheet.buildAbout')}</p>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-sm text-ink-soft">{t('sheet.inputs')}</span>
-        {[1, 2, 3, 4].map((count) => (
+        {[1, 2, 3, 4, 5, 6].map((count) => (
           <button
             key={count}
             type="button"
@@ -1444,7 +1811,7 @@ function BuildForm({
               onChange({
                 ...building,
                 inputs: count,
-                outputs: new Array<boolean>(1 << count).fill(false),
+                columns: columns.map(() => blank(count)),
                 text: '',
                 bad: false,
                 asking: false,
@@ -1457,9 +1824,32 @@ function BuildForm({
             {count}
           </button>
         ))}
+        <span className="ml-3 text-sm text-ink-soft">{t('sheet.buildOutputs')}</span>
+        {[1, 2, 3, 4].map((count) => (
+          <button
+            key={count}
+            type="button"
+            data-testid={`sheet-build-outputs-${count}`}
+            aria-pressed={columns.length === count}
+            onClick={() =>
+              onChange({
+                ...building,
+                columns: Array.from({ length: count }, (_, o) => columns[o] ?? blank(inputs)),
+                asking: false,
+              })
+            }
+            className={`min-h-11 min-w-11 rounded-lg border-2 font-semibold ${
+              columns.length === count ? 'border-amber bg-amber-soft' : 'border-line'
+            }`}
+          >
+            {count}
+          </button>
+        ))}
       </div>
       <label className="block space-y-1">
-        <span className="text-sm text-ink-soft">{t('sheet.expression')}</span>
+        <span className="text-sm text-ink-soft">
+          {t('sheet.expression')} ({outName(0)})
+        </span>
         <input
           data-testid="sheet-build-expression"
           value={building.text}
@@ -1470,7 +1860,15 @@ function BuildForm({
             const read = text.trim() ? readExpression(text) : null;
             onChange(
               read
-                ? { ...building, ...read, text, bad: false, asking: false }
+                ? {
+                    ...building,
+                    inputs: read.inputs,
+                    // The expression is the first output; the others start again at that size.
+                    columns: columns.map((_, o) => (o === 0 ? read.outputs : blank(read.inputs))),
+                    text,
+                    bad: false,
+                    asking: false,
+                  }
                 : { ...building, text, bad: text.trim() !== '', asking: false },
             );
           }}
@@ -1486,53 +1884,65 @@ function BuildForm({
           {t('sheet.expressionBad')}
         </p>
       )}
-      <table className="tabular-nums" data-testid="sheet-build-table">
-        <thead>
-          <tr>
-            {letters.map((letter) => (
-              <th key={letter} className="px-3 py-1 text-left font-semibold">
-                {letter}
-              </th>
-            ))}
-            <th className="px-3 py-1 text-left font-semibold">Y</th>
-          </tr>
-        </thead>
-        <tbody>
-          {outputs.map((high, row) => (
-            <tr key={row} className="border-t border-line">
-              {letters.map((letter, i) => (
-                <td key={letter} className="px-3 py-0.5">
-                  {(row >> (inputs - 1 - i)) & 1}
-                </td>
+      <div className="max-h-96 overflow-auto">
+        <table className="tabular-nums" data-testid="sheet-build-table">
+          <thead>
+            <tr>
+              {letters.map((letter) => (
+                <th key={letter} className="px-2 py-1 text-left font-semibold">
+                  {letter}
+                </th>
               ))}
-              <td className="px-1 py-0.5">
-                <button
-                  type="button"
-                  data-testid="sheet-build-cell"
-                  aria-pressed={high}
-                  onClick={() =>
-                    onChange({
-                      ...building,
-                      outputs: outputs.map((level, r) => (r === row ? !level : level)),
-                      text: '',
-                      bad: false,
-                      asking: false,
-                    })
-                  }
-                  className={`min-h-9 min-w-11 rounded-lg border-2 font-semibold ${
-                    high ? 'border-amber bg-amber-soft' : 'border-line'
-                  }`}
-                >
-                  {high ? 1 : 0}
-                </button>
-              </td>
+              {columns.map((_, o) => (
+                <th key={o} className="px-2 py-1 text-left font-semibold">
+                  {outName(o)}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="font-mono text-lg" data-testid="sheet-build-sum">
-        Y = {simplestSum(inputs, outputs)}
-      </p>
+          </thead>
+          <tbody>
+            {columns[0]!.map((_, row) => (
+              <tr key={row} className="border-t border-line">
+                {letters.map((letter, i) => (
+                  <td key={letter} className="px-2 py-0.5">
+                    {(row >> (inputs - 1 - i)) & 1}
+                  </td>
+                ))}
+                {columns.map((column, o) => (
+                  <td key={o} className="px-1 py-0.5">
+                    <button
+                      type="button"
+                      data-testid={`sheet-build-cell${o === 0 ? '' : `-${o + 1}`}`}
+                      aria-pressed={column[row]}
+                      onClick={() =>
+                        onChange({
+                          ...building,
+                          columns: columns.map((c, k) =>
+                            k === o ? c.map((level, r) => (r === row ? !level : level)) : c,
+                          ),
+                          text: o === 0 ? '' : building.text,
+                          bad: false,
+                          asking: false,
+                        })
+                      }
+                      className={`min-h-9 min-w-11 rounded-lg border-2 font-semibold ${
+                        column[row] ? 'border-amber bg-amber-soft' : 'border-line'
+                      }`}
+                    >
+                      {column[row] ? 1 : 0}
+                    </button>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {columns.map((column, o) => (
+        <p key={o} className="font-mono text-lg" data-testid="sheet-build-sum">
+          {outName(o)} = {simplestSum(inputs, column)}
+        </p>
+      ))}
       <label className="flex items-center gap-2">
         <input
           type="checkbox"
@@ -1557,5 +1967,148 @@ function BuildForm({
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Test vectors (D-139): a row for each case, with what the sheet's switches are
+ * and what its lamps should show; Run checks every row, in order, and marks
+ * each one right or wrong. The rows are kept with the sheet.
+ */
+function TestVectors({
+  sheet,
+  apply,
+  nameOf,
+}: {
+  sheet: LogicSheet;
+  apply: (edit: (s: LogicSheet) => ReturnType<typeof setSheetVectors>) => unknown;
+  nameOf: (id: string) => string;
+}) {
+  const { t } = useT();
+  const order = (a: SheetElement, b: SheetElement) => a.y - b.y || a.x - b.x;
+  // The switches and lamps, top to bottom, at most eight of each.
+  const inputs = sheet.elements
+    .filter((e) => e.kind === 'input' || e.kind === 'button')
+    .sort(order)
+    .slice(0, 8)
+    .map((e) => e.id);
+  const outputs = sheet.elements
+    .filter((e) => e.kind === 'output')
+    .sort(order)
+    .slice(0, 8)
+    .map((e) => e.id);
+  const [results, setResults] = useState<ReturnType<typeof runTestVectors> | null>(null);
+  // The rows kept, if they still name these switches and lamps in this order.
+  const kept = sheet.vectors;
+  const fits =
+    kept && kept.inputs.join() === inputs.join() && kept.outputs.join() === outputs.join();
+  const rows = fits ? kept.rows : [];
+  useEffect(() => setResults(null), [sheet]);
+  if (inputs.length === 0 || outputs.length === 0)
+    return (
+      <p className="text-ink-soft" data-testid="sheet-vectors-none">
+        {t('sheet.testsNone')}
+      </p>
+    );
+  const save = (next: string[]) =>
+    apply((s) => setSheetVectors(s, next.length > 0 ? { inputs, outputs, rows: next } : null));
+  const cycle = (row: number, col: number) => {
+    const levels = col < inputs.length ? '01' : '01x';
+    const now = rows[row]![col]!;
+    const next = levels[(levels.indexOf(now) + 1) % levels.length]!;
+    save(rows.map((r, i) => (i === row ? r.slice(0, col) + next + r.slice(col + 1) : r)));
+  };
+  const passed = results?.filter((r) => r.ok).length ?? 0;
+  return (
+    <section
+      data-testid="sheet-vectors-panel"
+      className="space-y-3 rounded-[var(--radius-card)] border border-line bg-paper p-3"
+    >
+      <p className="text-sm text-ink-soft">{t('sheet.testsAbout')}</p>
+      <div className="max-h-96 overflow-auto">
+        <table className="tabular-nums">
+          <thead>
+            <tr>
+              {[...inputs, ...outputs].map((id, i) => (
+                <th
+                  key={id}
+                  className={`px-2 py-1 text-left font-semibold ${i === inputs.length ? 'border-l-2 border-line' : ''}`}
+                >
+                  {nameOf(id)}
+                </th>
+              ))}
+              <th className="px-2 py-1" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, r) => (
+              <tr
+                key={r}
+                className="border-t border-line"
+                data-testid="sheet-vector-row"
+                data-ok={results ? String(results[r]?.ok) : undefined}
+              >
+                {[...row].map((level, c) => (
+                  <td
+                    key={c}
+                    className={`px-1 py-0.5 ${c === inputs.length ? 'border-l-2 border-line' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      data-testid="sheet-vector-cell"
+                      onClick={() => cycle(r, c)}
+                      className="min-h-9 min-w-9 rounded-lg border-2 border-line font-semibold"
+                    >
+                      {level}
+                    </button>
+                  </td>
+                ))}
+                <td className="px-2 text-sm">
+                  {results?.[r] &&
+                    (results[r]!.ok ? (
+                      <span className="font-semibold text-accent">✓</span>
+                    ) : (
+                      <span className="font-semibold text-danger">✗ {results[r]!.actual}</span>
+                    ))}
+                  <button
+                    type="button"
+                    className="ml-2 text-ink-faint hover:text-danger"
+                    aria-label={t('sheet.testsRemove')}
+                    title={t('sheet.testsRemove')}
+                    onClick={() => save(rows.filter((_, i) => i !== r))}
+                  >
+                    ×
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-testid="sheet-vector-add"
+          onClick={() => save([...rows, '0'.repeat(inputs.length + outputs.length)])}
+          className="min-h-11 rounded-lg border-2 border-line px-3 font-medium hover:border-ink-soft"
+        >
+          {t('sheet.testsAdd')}
+        </button>
+        <button
+          type="button"
+          data-testid="sheet-vector-run"
+          disabled={rows.length === 0}
+          onClick={() => setResults(runTestVectors(sheet))}
+          className="btn btn-primary disabled:opacity-40"
+        >
+          {t('sheet.testsRun')}
+        </button>
+        {results && (
+          <span data-testid="sheet-vector-result" className="font-semibold">
+            {t('sheet.testsResult', { passed, total: results.length })}
+          </span>
+        )}
+      </div>
+    </section>
   );
 }

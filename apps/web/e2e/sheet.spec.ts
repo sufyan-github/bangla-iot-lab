@@ -570,3 +570,178 @@ test('the sheet zooms in and out, and is saved as a picture', async ({ page }) =
   await page.getByTestId('sheet-png').click();
   expect((await download).suggestedFilename()).toMatch(/\.png$/);
 });
+
+/** Opens a new project on the logic sheet. */
+async function newSheet(page: Page) {
+  await page.goto('/');
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('view-sheet').click();
+}
+const join = async (page: Page, pairs: [string, string][]) => {
+  await page.getByTestId('sheet-tool-select').click();
+  for (const [a, b] of pairs) {
+    await port(page, a);
+    await port(page, b);
+  }
+};
+const choose = (page: Page, id: string) =>
+  page.locator(`[data-element="${id}"] rect`).first().click();
+
+test('the clocks pause, and step one change at a time', async ({ page }) => {
+  await newSheet(page);
+  await place(page, 'clock', 2, 4);
+  await place(page, 'CNT', 9, 3);
+  await join(page, [['CLK1.q', 'CNT1.clk']]);
+  await page.getByTestId('sheet-pause').click();
+  await expect(page.getByTestId('sheet-paused')).toBeVisible();
+  const count = page.locator('[data-element="CNT1"] [data-value]');
+  const before = Number(await count.getAttribute('data-value'));
+  await page.waitForTimeout(1500);
+  await expect(count).toHaveAttribute('data-value', String(before));
+  // Two changes of the clock: one rising edge, one more.
+  await page.getByTestId('sheet-step').click();
+  await page.getByTestId('sheet-step').click();
+  await expect(count).toHaveAttribute('data-value', String(before + 1));
+  await page.getByTestId('sheet-pause').click();
+  await expect(page.getByTestId('sheet-step')).toBeDisabled();
+});
+
+test('controlled buffers share a lamp, a pull-down holds it LOW, and unknown levels can be shown', async ({
+  page,
+}) => {
+  await newSheet(page);
+  await place(page, 'input', 2, 2);
+  await place(page, 'input', 2, 8);
+  await place(page, 'TRI', 9, 4);
+  await place(page, 'PULLD', 9, 12);
+  await place(page, 'output', 17, 6);
+  await join(page, [
+    ['IN1.q', 'T1.a'],
+    ['IN2.q', 'T1.en'],
+    ['T1.y', 'OUT1.a'],
+    ['PD1.q', 'OUT1.a'],
+  ]);
+  const lamp = page.locator('[data-element="OUT1"]');
+  await expect(page.locator('[data-wire]')).toHaveCount(4);
+  // The buffer is off: its wire is floating, and the pull-down holds the lamp LOW.
+  await expect(page.locator('[data-wire][data-level="z"]')).toHaveCount(1);
+  await choose(page, 'IN1');
+  await expect(lamp).toHaveAttribute('data-high', 'false');
+  await choose(page, 'IN2');
+  await expect(lamp).toHaveAttribute('data-high', 'true');
+
+  // With unknown levels shown, a gate with a loose input shows X on its lamp.
+  await place(page, 'AND', 9, 17);
+  await place(page, 'output', 17, 17);
+  await join(page, [
+    ['IN1.q', 'G1.a'],
+    ['G1.y', 'OUT2.a'],
+  ]);
+  await expect(page.locator('[data-element="OUT2"]')).not.toHaveAttribute('data-level', 'x');
+  await page.getByTestId('sheet-strict').check();
+  await expect(page.locator('[data-element="OUT2"]')).toHaveAttribute('data-level', 'x');
+  await expect(page.locator('[data-element="OUT2"] text', { hasText: '?' })).toBeVisible();
+});
+
+test('a counter of 6 bits through a splitter and a probe; a tunnel carries a level', async ({
+  page,
+}) => {
+  await newSheet(page);
+  await place(page, 'CNT', 3, 2);
+  await page.getByTestId('sheet-tool-select').click();
+  await choose(page, 'CNT1');
+  await page.getByTestId('sheet-bits').selectOption('6');
+  await expect(page.locator('[data-port="CNT1.q5"]')).toBeVisible();
+  await place(page, 'SPLIT', 11, 1);
+  await page.getByTestId('sheet-tool-select').click();
+  await choose(page, 'SP1');
+  await page.getByTestId('sheet-bits').selectOption('6');
+  await page.locator('[data-group="CNT1.q"]').click();
+  await page.locator('[data-group="SP1.d"]').click();
+  await expect(page.locator('[data-bus]')).toHaveAttribute('data-width', '6');
+  // A probe on one bit, and a tunnel from the switch to a lamp far off.
+  await place(page, 'PROBE', 18, 2);
+  await place(page, 'input', 2, 15);
+  await place(page, 'TX', 8, 16);
+  await place(page, 'RX', 26, 18);
+  await place(page, 'output', 33, 17);
+  await join(page, [
+    ['SP1.q5', 'P1.a'],
+    ['IN1.q', 'TX1.a'],
+    ['RX1.q', 'OUT1.a'],
+  ]);
+  await expect(page.locator('[data-element="P1"] [data-value]')).toHaveAttribute('data-value', '0');
+  await choose(page, 'IN1');
+  await expect(page.locator('[data-element="OUT1"]')).toHaveAttribute('data-high', 'true');
+});
+
+test('test vectors check a circuit row by row', async ({ page }) => {
+  await newSheet(page);
+  await page.getByTestId('sheet-build').click();
+  await page.getByTestId('sheet-build-expression').fill("A'B + AB'");
+  await page.getByTestId('sheet-build-go').click();
+  await page.getByTestId('sheet-vectors').click();
+  for (let i = 0; i < 4; i++) await page.getByTestId('sheet-vector-add').click();
+  // Rows 00→0, 01→1, 10→1, 11→1 (the last one wrong on purpose).
+  const cell = (row: number, col: number) =>
+    page.getByTestId('sheet-vector-row').nth(row).getByTestId('sheet-vector-cell').nth(col);
+  await cell(1, 1).click();
+  await cell(1, 2).click();
+  await cell(2, 0).click();
+  await cell(2, 2).click();
+  await cell(3, 0).click();
+  await cell(3, 1).click();
+  await cell(3, 2).click();
+  await page.getByTestId('sheet-vector-run').click();
+  await expect(page.getByTestId('sheet-vector-result')).toContainText('3');
+  await expect(page.getByTestId('sheet-vector-row').nth(3)).toHaveAttribute('data-ok', 'false');
+  await expect(page.getByTestId('sheet-vector-row').nth(0)).toHaveAttribute('data-ok', 'true');
+});
+
+test('a table of five inputs and two outputs is built, with its product of sums', async ({
+  page,
+}) => {
+  await newSheet(page);
+  await page.getByTestId('sheet-build').click();
+  await page.getByTestId('sheet-build-expression').fill('A·E + B');
+  await page.getByTestId('sheet-build-outputs-2').click();
+  await expect(page.getByTestId('sheet-build-sum').first()).toHaveText('Y1 = A·E + B');
+  // Y2: only the last row.
+  await page.getByTestId('sheet-build-cell-2').last().click();
+  await page.getByTestId('sheet-build-go').click();
+  await expect(page.locator('[data-kind="input"]')).toHaveCount(5);
+  await expect(page.locator('[data-kind="output"]')).toHaveCount(2);
+  await page.getByTestId('sheet-table').click();
+  await expect(page.getByTestId('sheet-row')).toHaveCount(32);
+  await expect(page.getByTestId('sheet-product').first()).toContainText('(A + B)·(B + E)');
+});
+
+test('a large sheet, a wire branched from another, and a wire moved aside', async ({ page }) => {
+  await newSheet(page);
+  await place(page, 'input', 2, 4);
+  await place(page, 'output', 14, 2);
+  await place(page, 'output', 14, 9);
+  await join(page, [['IN1.q', 'OUT1.a']]);
+  // Choose the wire, then tap another input: a branch from the same switch.
+  await page.locator('[data-wire] path').first().click({ force: true });
+  await port(page, 'OUT2.a');
+  await expect(page.locator('[data-wire]')).toHaveCount(2);
+  await expect(page.locator('[data-joint]')).toHaveCount(1);
+  // Drag the chosen wire's upright run sideways, and put it back.
+  await page.locator('[data-wire] path').first().click({ force: true });
+  const handle = page.getByTestId('sheet-wire-handle');
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByTestId('sheet-route-reset')).toBeVisible();
+  await page.getByTestId('sheet-route-reset').click();
+  await expect(page.getByTestId('sheet-route-reset')).toHaveCount(0);
+
+  await page.getByTestId('sheet-large').check();
+  const canvas = page.getByTestId('sheet-canvas');
+  await expect(canvas).toHaveAttribute('data-large', 'true');
+  await expect(canvas).toHaveAttribute('viewBox', `0 0 ${80 * 24} ${48 * 24}`);
+  await expect(page.getByTestId('sheet-zoom-level')).toHaveText('50%');
+});

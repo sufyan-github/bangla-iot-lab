@@ -48,6 +48,13 @@ const BOX_TITLE: Partial<Record<SheetKind, string>> = {
   ADD4: 'A+B',
   SUB4: 'A−B',
   CMP4: 'A:B',
+  SHIFT: '»',
+  ROM: 'ROM',
+  MUL: 'A×B',
+  DIV: 'A÷B',
+  SHL: '«»',
+  NEG: '−A',
+  BITC: '#1',
 };
 
 /** A small drawing of each tool, a gate's symbol as a textbook draws it. */
@@ -105,6 +112,26 @@ export function ToolGlyph({ id }: { id: SheetTool }) {
     </>
   ) : id === 'NOT' || id === 'BUF' ? (
     <path d="M5 6l10 6-10 6z" {...common} />
+  ) : id === 'PROBE' ? (
+    <>
+      <rect x="4" y="7" width="16" height="10" rx="5" {...common} />
+      <text x="12" y="14.5" textAnchor="middle" fontSize={7} fontWeight={700} fill="currentColor">
+        01
+      </text>
+    </>
+  ) : id === 'TX' || id === 'RX' ? (
+    <path d={id === 'TX' ? 'M3 12h4l3-5h11v10H10z' : 'M3 7h11l3 5-3 5H3z'} {...common} />
+  ) : id === 'SPLIT' ? (
+    <path d="M3 12h6M9 6v12M9 6h12M9 10h12M9 14h12M9 18h12" {...common} />
+  ) : id === 'TRI' ? (
+    <path d="M5 6l10 6-10 6zM10 18v3M2 12h3M15 12h5" {...common} />
+  ) : id === 'PULLU' || id === 'PULLD' ? (
+    <>
+      <path d="M3 14h3l1.5-3 3 6 3-6 3 6 1.5-3h3" {...common} />
+      <text x="12" y="8" textAnchor="middle" fontSize={7} fontWeight={700} fill="currentColor">
+        {id === 'PULLU' ? '1' : '0'}
+      </text>
+    </>
   ) : id === 'MUX' || id === 'MUX4' || id === 'MUX8' ? (
     <>
       <path d="M7 4l10 4v8l-10 4z" {...common} />
@@ -200,6 +227,7 @@ const PIN_NAME: Record<string, string> = {
   lt: 'A<B',
   eq: 'A=B',
   gt: 'A>B',
+  dz: '÷0',
 };
 /** The title a box shows at its top, for kinds not in BOX_TITLE. */
 const LONG_TITLE: Partial<Record<SheetKind, string>> = {
@@ -207,6 +235,10 @@ const LONG_TITLE: Partial<Record<SheetKind, string>> = {
   MUX8: 'MUX',
   DMX4: 'DEMUX',
   PENC: 'PRI ENC',
+  SPLIT: 'SPLIT',
+  SHIFT: 'SHIFT',
+  SHL: 'SHIFT',
+  BITC: 'COUNT 1s',
 };
 
 /**
@@ -313,6 +345,117 @@ export function ElementBody({
   // A flip-flop with PRE and CLR is taller, and drawn as a box with every pin named.
   if (element.preset) return <BoxBody element={element} />;
   switch (element.kind) {
+    case 'SPLIT':
+    case 'ROM':
+    case 'MUL':
+    case 'DIV':
+    case 'SHL':
+    case 'NEG':
+    case 'BITC':
+      return <BoxBody element={element} />;
+    case 'SHIFT':
+      return (
+        <g data-value={state.store[element.id]?.[0] ?? 0}>
+          <BoxBody element={element} middle={String(state.store[element.id]?.[0] ?? 0)} />
+        </g>
+      );
+    case 'PROBE': {
+      const { w: across, h: down } = sheetSize(element);
+      const ports = sheetPorts(element).inputs;
+      const odd = ports.map((port) => state.unknown[`${element.id}.${port}`]).find(Boolean);
+      const value = ports.reduce((sum, port, bit) => sum + (level(port) ? 1 << bit : 0), 0);
+      // One wire shows 0 or 1; a bus its value, with its hex digits when it is wider.
+      const shown = odd
+        ? odd.toUpperCase()
+        : ports.length === 1
+          ? String(value)
+          : ports.length > 4
+            ? `${value} (${value.toString(16).toUpperCase()}h)`
+            : String(value);
+      return (
+        <g data-value={odd ? -1 : value} data-unknown={odd}>
+          <rect
+            x={10}
+            y={6}
+            width={across * CELL - 16}
+            height={down * CELL - 12}
+            rx={10}
+            fill="var(--color-surface)"
+            stroke="currentColor"
+            strokeWidth={1.6}
+            strokeDasharray="4 3"
+          />
+          <text
+            x={(across * CELL) / 2 + 3}
+            y={(down * CELL) / 2 + 5}
+            textAnchor="middle"
+            fontSize={ports.length > 4 ? 11 : 15}
+            fontWeight={700}
+            fontFamily="monospace"
+            fill={odd ? 'var(--color-danger)' : 'currentColor'}
+            stroke="none"
+          >
+            {shown}
+          </text>
+        </g>
+      );
+    }
+    case 'TX':
+    case 'RX': {
+      const height = 2 * CELL;
+      // A flag with the tunnel's name: pointing in at a sending end, out at a receiving one.
+      const d =
+        element.kind === 'TX'
+          ? `M12 ${height / 2}L22 8H${w - 4}V${height - 8}H22Z`
+          : `M4 8H${w - 22}L${w - 12} ${height / 2}L${w - 22} ${height - 8}H4Z`;
+      return (
+        <g>
+          <path d={d} fill="var(--color-mat-soft)" stroke="currentColor" strokeWidth={1.6} />
+          <text
+            x={element.kind === 'TX' ? w / 2 + 6 : w / 2 - 10}
+            y={height / 2 + 4}
+            textAnchor="middle"
+            fontSize={11}
+            fontWeight={700}
+            fill="currentColor"
+            stroke="none"
+          >
+            {label}
+          </text>
+        </g>
+      );
+    }
+    case 'TRI':
+      return (
+        <g>
+          <path
+            d={`M14 ${CELL - 8}L${w - 10} ${w / 2}L14 ${w - CELL + 8}Z`}
+            fill="var(--color-surface)"
+            stroke="currentColor"
+            strokeWidth={1.6}
+          />
+          <text x={16} y={2 * CELL + 13} fontSize={7} fill="currentColor" stroke="none">
+            EN
+          </text>
+        </g>
+      );
+    case 'PULLU':
+    case 'PULLD': {
+      const middle = CELL;
+      return (
+        <g>
+          <path
+            d={`M8 ${middle}h8l4-8 8 16 8-16 8 16 4-8h${w - 64}`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.6}
+          />
+          <text x={12} y={12} fontSize={9} fontWeight={700} fill="currentColor" stroke="none">
+            {element.kind === 'PULLU' ? '↑1' : '↓0'}
+          </text>
+        </g>
+      );
+    }
     case 'SRL':
     case 'DL':
     case 'SRFF':
@@ -400,7 +543,7 @@ export function ElementBody({
       );
     case 'output':
       return (
-        <g>
+        <g data-unknown={state.unknown[`${element.id}.a`]}>
           <circle
             cx={w / 2 + 4}
             cy={w / 2}
@@ -415,6 +558,20 @@ export function ElementBody({
             strokeWidth={1.2}
             opacity={0.5}
           />
+          {/* An unknown level lights nothing: a question mark says it is not known. */}
+          {state.unknown[`${element.id}.a`] && (
+            <text
+              x={w / 2 + 4}
+              y={w / 2 + 6}
+              textAnchor="middle"
+              fontSize={18}
+              fontWeight={700}
+              fill="var(--color-danger)"
+              stroke="none"
+            >
+              ?
+            </text>
+          )}
         </g>
       );
     case 'clock':
@@ -586,7 +743,9 @@ export function ElementBody({
       const ports = sheetPorts(element);
       const at = (index: number, count: number) => (height * (index + 1)) / (count + 1);
       const words = state.store[element.id] ?? [0];
-      const address = [0, 1, 2, 3].reduce((sum, bit) => sum + (level(`a${bit}`) ? 1 << bit : 0), 0);
+      const address = ports.inputs
+        .filter((port) => /^a[0-9]$/.test(port))
+        .reduce((sum, port, bit) => sum + (level(port) ? 1 << bit : 0), 0);
       // What the block holds, shown inside it: the count, the value, or the word at the address.
       const code = [0, 1, 2, 3].reduce((sum, bit) => sum + (level(`d${bit}`) ? 1 << bit : 0), 0);
       const shown =
@@ -597,7 +756,7 @@ export function ElementBody({
               ? String(code)
               : '–'
             : element.kind === 'RAM'
-              ? `[${address.toString(16).toUpperCase()}]=${words[address]!.toString(16).toUpperCase()}`
+              ? `[${address.toString(16).toUpperCase()}]=${(words[address] ?? 0).toString(16).toUpperCase()}`
               : String(words[0]);
       return (
         <g
@@ -620,7 +779,11 @@ export function ElementBody({
             strokeWidth={1.6}
           />
           <text x={width / 2} y={18} {...text} fontSize={10} fill="var(--color-ink-soft)">
-            {element.kind === 'RAM' ? 'RAM 16×4' : element.kind === 'BCD7' ? 'BCD→7' : element.kind}
+            {element.kind === 'RAM'
+              ? `RAM ${1 << (element.addr ?? 4)}×${element.bits ?? 4}`
+              : element.kind === 'BCD7'
+                ? 'BCD→7'
+                : element.kind}
           </text>
           <text
             x={width / 2}

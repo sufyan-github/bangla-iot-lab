@@ -44,6 +44,20 @@ export const SHEET_KINDS = [
   'REG',
   'RAM',
   'SUB',
+  'SPLIT',
+  'PROBE',
+  'TX',
+  'RX',
+  'SHIFT',
+  'ROM',
+  'MUL',
+  'DIV',
+  'SHL',
+  'NEG',
+  'BITC',
+  'TRI',
+  'PULLU',
+  'PULLD',
 ] as const;
 /**
  * Elements that remember one bit: the flip-flops, which change only on their
@@ -54,15 +68,111 @@ export const SHEET_MEMORY_KINDS = ['DFF', 'JKFF', 'TFF', 'SRFF', 'SRL', 'DL'] as
 export const SHEET_LATCH_KINDS = ['SRL', 'DL'] as const;
 /** Flip-flops that may be given PRE and CLR pins, which set or clear them at once. */
 export const SHEET_PRESET_KINDS = ['DFF', 'JKFF', 'TFF', 'SRFF'] as const;
-/** Blocks that hold a number (a count, a register's value, a memory's words), changed on a clock edge. */
-export const SHEET_STORE_KINDS = ['CNT', 'REG', 'RAM'] as const;
-/** How many 4-bit words the RAM block holds. */
+/**
+ * Blocks that hold a number (a count, a register's or shift register's value,
+ * a memory's words), changed on a clock edge.
+ */
+export const SHEET_STORE_KINDS = ['CNT', 'REG', 'RAM', 'SHIFT'] as const;
+/**
+ * Outputs that may share a line with others (D-142): a controlled buffer's,
+ * which lets go of the line while it is off, and a pull resistor's, which
+ * gives the line its level only while nothing else drives it.
+ */
+export const SHEET_SHARED_DRIVERS = ['TRI', 'PULLU', 'PULLD'] as const;
+/** Kinds whose width in bits can be chosen, and the widths each may have. */
+export const SHEET_WIDTHS: Partial<Record<SheetKind, { min: number; max: number; usual: number }>> =
+  {
+    SPLIT: { min: 2, max: 8, usual: 4 },
+    PROBE: { min: 1, max: 8, usual: 1 },
+    SHIFT: { min: 2, max: 8, usual: 4 },
+    ROM: { min: 1, max: 8, usual: 4 },
+    CNT: { min: 2, max: 8, usual: 4 },
+    REG: { min: 1, max: 8, usual: 4 },
+    RAM: { min: 1, max: 8, usual: 4 },
+    ADD4: { min: 2, max: 8, usual: 4 },
+    SUB4: { min: 2, max: 8, usual: 4 },
+    CMP4: { min: 2, max: 8, usual: 4 },
+    MUL: { min: 2, max: 4, usual: 4 },
+    DIV: { min: 2, max: 8, usual: 4 },
+    SHL: { min: 2, max: 8, usual: 4 },
+    NEG: { min: 2, max: 8, usual: 4 },
+    BITC: { min: 2, max: 8, usual: 4 },
+  };
+/** How many address bits a RAM may have: 16 to 64 words. */
+export const RAM_ADDRESS_BITS = { min: 4, max: 6 } as const;
+/** How many words a ROM holds (address A0 to A3). */
+export const ROM_WORDS = 16;
+/** How many words the RAM block holds when its address is not widened. */
 export const RAM_WORDS = 16;
 export type SheetKind = (typeof SHEET_KINDS)[number];
 
 /** Each kind's input and output ports, in the order they are drawn, with a gate's usual two inputs. */
 /** A seven-segment display's segments, a to g, as its pins are named. */
 const SEGMENT_PINS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const;
+
+/** Pins named by a letter and 0 up: d0, d1, d2… */
+const pinRow = (letter: string, count: number) =>
+  Array.from({ length: count }, (_, i) => `${letter}${i}`);
+/** How many bits it takes to write the numbers 0 to n. */
+const bitsFor = (n: number) => Math.max(1, Math.ceil(Math.log2(n + 1)));
+
+/** The ports of a kind whose width can be chosen, at a width (and a RAM's address bits). */
+function sizedPorts(
+  kind: SheetKind,
+  n: number,
+  addressBits = 4,
+): { inputs: readonly string[]; outputs: readonly string[] } | null {
+  switch (kind) {
+    case 'SPLIT':
+      return { inputs: pinRow('d', n), outputs: pinRow('q', n) };
+    case 'PROBE':
+      return { inputs: n === 1 ? ['a'] : pinRow('d', n), outputs: [] };
+    case 'SHIFT':
+      return { inputs: ['d', 'clk'], outputs: pinRow('q', n) };
+    case 'ROM':
+      return { inputs: pinRow('a', 4), outputs: pinRow('q', n) };
+    case 'CNT':
+      return { inputs: ['clk', 'clr'], outputs: [...pinRow('q', n), 'co'] };
+    case 'REG':
+      return { inputs: [...pinRow('d', n), 'clk'], outputs: pinRow('q', n) };
+    case 'RAM':
+      return {
+        inputs: [...pinRow('a', addressBits), ...pinRow('d', n), 'we', 'clk'],
+        outputs: pinRow('q', n),
+      };
+    case 'ADD4':
+      return {
+        inputs: [...pinRow('a', n), ...pinRow('b', n), 'cin'],
+        outputs: [...pinRow('s', n), 'cout'],
+      };
+    case 'SUB4':
+      return {
+        inputs: [...pinRow('a', n), ...pinRow('b', n), 'bin'],
+        outputs: [...pinRow('d', n), 'bout'],
+      };
+    case 'CMP4':
+      return { inputs: [...pinRow('a', n), ...pinRow('b', n)], outputs: ['lt', 'eq', 'gt'] };
+    case 'MUL':
+      return { inputs: [...pinRow('a', n), ...pinRow('b', n)], outputs: pinRow('p', 2 * n) };
+    case 'DIV':
+      return {
+        inputs: [...pinRow('a', n), ...pinRow('b', n)],
+        outputs: [...pinRow('q', n), ...pinRow('r', n), 'dz'],
+      };
+    case 'SHL':
+      return {
+        inputs: [...pinRow('a', n), ...pinRow('s', bitsFor(n - 1)), 'dir'],
+        outputs: pinRow('y', n),
+      };
+    case 'NEG':
+      return { inputs: pinRow('a', n), outputs: pinRow('y', n) };
+    case 'BITC':
+      return { inputs: pinRow('d', n), outputs: pinRow('c', bitsFor(n)) };
+    default:
+      return null;
+  }
+}
+const usualPorts = (kind: SheetKind) => sizedPorts(kind, SHEET_WIDTHS[kind]!.usual)!;
 
 export const SHEET_PORTS: Record<
   SheetKind,
@@ -150,6 +260,33 @@ export const SHEET_PORTS: Record<
   },
   /** A block the student made: its ports (i1, i2, … and o1, o2, …) come from its pins. */
   SUB: { inputs: [], outputs: [] },
+  /** A splitter: each bit of a bus on one side, as a pin of its own on the other, either way. */
+  SPLIT: usualPorts('SPLIT'),
+  /** Shows the level of a wire, or the value of a bus. */
+  PROBE: usualPorts('PROBE'),
+  /** A tunnel's sending end: what reaches it comes out of every receiving end of the same name. */
+  TX: { inputs: ['a'], outputs: [] },
+  /** A tunnel's receiving end. */
+  RX: { inputs: [], outputs: ['q'] },
+  /** A shift register: on each rising edge every bit moves up one, and Q0 takes D. */
+  SHIFT: usualPorts('SHIFT'),
+  /** 16 words, typed in by the student: Q is the word at address A3 to A0. */
+  ROM: usualPorts('ROM'),
+  /** A multiplier: P = A × B, twice as wide. */
+  MUL: usualPorts('MUL'),
+  /** A divider: Q and R from A ÷ B; DZ HIGH when B is 0. */
+  DIV: usualPorts('DIV'),
+  /** A shifter: A moved left (DIR LOW) or right (DIR HIGH) by S places, 0s coming in. */
+  SHL: usualPorts('SHL'),
+  /** A negator: Y = −A in two's complement. */
+  NEG: usualPorts('NEG'),
+  /** A bit counter: C is how many of D are HIGH. */
+  BITC: usualPorts('BITC'),
+  /** A controlled buffer: Y is A while EN is HIGH; with EN LOW it lets go of its line. */
+  TRI: { inputs: ['a', 'en'], outputs: ['y'] },
+  /** Pull resistors: they give a line HIGH (or LOW) while nothing else drives it. */
+  PULLU: { inputs: [], outputs: ['q'] },
+  PULLD: { inputs: [], outputs: ['q'] },
 };
 
 /** The most inputs, and the most outputs, a block may have; and how many blocks a sheet may hold. */
@@ -173,12 +310,53 @@ const SIZES: Partial<Record<SheetKind, { w: number; h: number }>> = {
   REG: { w: 3, h: 5 },
   RAM: { w: 4, h: 9 },
 };
-export function sheetSize(
-  element: Pick<SheetElement, 'kind'> & { pins?: number[]; preset?: boolean },
-): {
+/** What decides an element's size and pins, besides its kind. */
+type Shape = Pick<SheetElement, 'kind'> & {
+  pins?: number[];
+  preset?: boolean;
+  inputs?: number;
+  bits?: number;
+  addr?: number;
+};
+/** Kinds new in D-135 onwards, always as tall as their pins need. */
+const SMALL: Partial<Record<SheetKind, { w: number; h: number }>> = {
+  TX: { w: 3, h: 2 },
+  RX: { w: 3, h: 2 },
+  PULLU: { w: 3, h: 2 },
+  PULLD: { w: 3, h: 2 },
+};
+const ALWAYS_SIZED: readonly SheetKind[] = [
+  'SPLIT',
+  'PROBE',
+  'SHIFT',
+  'ROM',
+  'MUL',
+  'DIV',
+  'SHL',
+  'NEG',
+  'BITC',
+];
+const WIDE_BOX: readonly SheetKind[] = ['ADD4', 'SUB4', 'CMP4', 'MUL', 'DIV', 'RAM'];
+
+export function sheetSize(element: Shape): {
   w: number;
   h: number;
 } {
+  if (SMALL[element.kind]) return SMALL[element.kind]!;
+  // A width chosen (or a new kind) makes it as tall as its pins need; an older one keeps its size.
+  if (
+    SHEET_WIDTHS[element.kind] &&
+    (ALWAYS_SIZED.includes(element.kind) ||
+      element.bits !== undefined ||
+      element.addr !== undefined)
+  ) {
+    const { inputs, outputs } = sheetPorts(element);
+    const tall = Math.max(inputs.length, outputs.length) + 1;
+    return {
+      w: WIDE_BOX.includes(element.kind) ? 4 : SIZE,
+      h: Math.max(element.kind === 'PROBE' && tall <= 2 ? 2 : SIZE, tall),
+    };
+  }
   if (element.kind === 'SUB') {
     const [ins = 1, outs = 1] = element.pins ?? [];
     return { w: SIZE, h: Math.max(SIZE, Math.max(ins, outs) + 1) };
@@ -198,9 +376,7 @@ const WIDE_GATES: readonly SheetKind[] = SHEET_WIDE_GATES;
 const GATE_INPUTS = ['a', 'b', 'c', 'd'];
 
 /** An element's ports: a gate has as many inputs as it was given. */
-export function sheetPorts(
-  element: Pick<SheetElement, 'kind' | 'inputs'> & { pins?: number[]; preset?: boolean },
-): {
+export function sheetPorts(element: Shape): {
   inputs: readonly string[];
   outputs: readonly string[];
 } {
@@ -211,6 +387,9 @@ export function sheetPorts(
       outputs: Array.from({ length: outs }, (_, i) => `o${i + 1}`),
     };
   }
+  const width = SHEET_WIDTHS[element.kind];
+  if (width && (element.bits !== undefined || element.addr !== undefined))
+    return sizedPorts(element.kind, element.bits ?? width.usual, element.addr ?? 4)!;
   const base = SHEET_PORTS[element.kind];
   // PRE at the top and CLR at the bottom, as a textbook draws them.
   if (element.preset && PRESET_KINDS.includes(element.kind))
@@ -234,15 +413,27 @@ export function setSheetDelay(sheet: LogicSheet, delayMs: number): SheetEdit {
   return { ok: true, sheet: next };
 }
 
+/** How fast a clock may tick, in hertz. */
+export const MAX_HZ = 50;
+
 /** The longest name an element may be given. */
 export const MAX_LABEL = 12;
 
-/** How many elements and wires a sheet may hold. */
-export const MAX_SHEET_ELEMENTS = 60;
-export const MAX_SHEET_WIRES = 120;
-/** The sheet's size in grid steps. */
+/** How many elements and wires a sheet may hold (D-143). */
+export const MAX_SHEET_ELEMENTS = 200;
+export const MAX_SHEET_WIRES = 400;
+/** The sheet's size in grid steps; a large sheet is twice as wide and twice as high. */
 export const SHEET_WIDTH = 40;
 export const SHEET_HEIGHT = 24;
+export const LARGE_SHEET_WIDTH = 80;
+export const LARGE_SHEET_HEIGHT = 48;
+/** A sheet's size in grid steps. */
+export const sheetBounds = (sheet: Pick<LogicSheet, 'large'>) =>
+  sheet.large
+    ? { w: LARGE_SHEET_WIDTH, h: LARGE_SHEET_HEIGHT }
+    : { w: SHEET_WIDTH, h: SHEET_HEIGHT };
+/** The most rows a list of test vectors may have. */
+export const MAX_VECTOR_ROWS = 64;
 
 const SheetId = Type.String({ pattern: '^[A-Z]+[0-9]{1,3}$' });
 const BlockId = Type.String({ pattern: '^B[0-9]{1,3}$' });
@@ -290,10 +481,34 @@ export const SheetElementSchema = Type.Object({
     Type.Literal('REG'),
     Type.Literal('RAM'),
     Type.Literal('SUB'),
+    Type.Literal('SPLIT'),
+    Type.Literal('PROBE'),
+    Type.Literal('TX'),
+    Type.Literal('RX'),
+    Type.Literal('SHIFT'),
+    Type.Literal('ROM'),
+    Type.Literal('MUL'),
+    Type.Literal('DIV'),
+    Type.Literal('SHL'),
+    Type.Literal('NEG'),
+    Type.Literal('BITC'),
+    Type.Literal('TRI'),
+    Type.Literal('PULLU'),
+    Type.Literal('PULLD'),
   ]),
-  /** Where its top-left corner is, in grid steps. */
-  x: Type.Integer({ minimum: 0, maximum: SHEET_WIDTH - 1 }),
-  y: Type.Integer({ minimum: 0, maximum: SHEET_HEIGHT - 1 }),
+  /** Where its top-left corner is, in grid steps (a large sheet's are up to 79 and 47). */
+  x: Type.Integer({ minimum: 0, maximum: LARGE_SHEET_WIDTH - 1 }),
+  y: Type.Integer({ minimum: 0, maximum: LARGE_SHEET_HEIGHT - 1 }),
+  /** A block with a width: how many bits, when not its usual width. */
+  bits: Type.Optional(Type.Integer({ minimum: 1, maximum: 8 })),
+  /** A RAM: how many address bits, when not 4 (5 for 32 words, 6 for 64). */
+  addr: Type.Optional(
+    Type.Integer({ minimum: RAM_ADDRESS_BITS.min, maximum: RAM_ADDRESS_BITS.max }),
+  ),
+  /** A ROM: its 16 words, as the student typed them; a word not given is 0. */
+  words: Type.Optional(
+    Type.Array(Type.Integer({ minimum: 0, maximum: 255 }), { maxItems: ROM_WORDS }),
+  ),
   /**
    * A switch: whether it is on (HIGH); a constant: whether it is 1. A push
    * button is never saved as held: the view presses it while it is held.
@@ -314,7 +529,7 @@ export const SheetElementSchema = Type.Object({
     Type.Union([Type.Literal('south'), Type.Literal('west'), Type.Literal('north')]),
   ),
   /** A clock: how many times a second it ticks. */
-  hz: Type.Optional(Type.Number({ minimum: 0.2, maximum: 10 })),
+  hz: Type.Optional(Type.Number({ minimum: 0.2, maximum: MAX_HZ })),
   /** A name the student gives it ("A", "Sum"), shown instead of its id. */
   label: Type.Optional(Label),
   /** A block: which of the sheet's blocks it is, and how many inputs and outputs that has. */
@@ -336,6 +551,8 @@ export const SheetWireSchema = Type.Object({
   to: Port,
   /** Set on each wire of a bus: the wires of one bus share it and are drawn as one. */
   bus: Type.Optional(Type.String({ pattern: '^K[0-9]{1,3}$' })),
+  /** Where the wire's upright run is, in grid steps, when the student has moved it. */
+  mid: Type.Optional(Type.Integer({ minimum: 0, maximum: LARGE_SHEET_WIDTH })),
 });
 export type SheetWire = Static<typeof SheetWireSchema>;
 
@@ -363,6 +580,24 @@ export const LogicSheetSchema = Type.Object({
   blocks: Type.Optional(Type.Array(SheetBlockSchema, { maxItems: MAX_BLOCKS })),
   /** How long each gate takes to answer, in milliseconds; none (at once) when absent. */
   delayMs: Type.Optional(Type.Union([Type.Literal(10), Type.Literal(20), Type.Literal(50)])),
+  /** True for a large sheet, 80 × 48 grid steps instead of 40 × 24. */
+  large: Type.Optional(Type.Literal(true)),
+  /**
+   * True when the sheet shows unknown levels (D-142): an input joined to
+   * nothing is floating (Z), not LOW, and what it reaches is unknown (X).
+   */
+  strict: Type.Optional(Type.Literal(true)),
+  /**
+   * Test vectors (D-139): the switches and lamps they name, in order, and each
+   * row's levels for them, as 0 and 1 (an output may be x, for "either").
+   */
+  vectors: Type.Optional(
+    Type.Object({
+      inputs: Type.Array(SheetId, { minItems: 1, maxItems: MAX_PINS }),
+      outputs: Type.Array(SheetId, { minItems: 1, maxItems: MAX_PINS }),
+      rows: Type.Array(Type.String({ pattern: '^[01x]{2,16}$' }), { maxItems: MAX_VECTOR_ROWS }),
+    }),
+  ),
 });
 export type LogicSheet = Static<typeof LogicSheetSchema>;
 
@@ -409,14 +644,24 @@ function wiringProblem(
       if (ins !== block.inputs.length || outs !== block.outputs.length) return 'bad-pins';
     }
   }
-  const fed = new Set<string>();
+  const fed = new Map<string, string>();
   for (const wire of sheet.wires) {
     if (portOf(sheet, wire.from)?.side !== 'output') return 'bad-from';
     if (portOf(sheet, wire.to)?.side !== 'input') return 'bad-to';
-    if (fed.has(wire.to)) return 'input-taken';
-    fed.add(wire.to);
+    // An input may take several wires only from outputs that share a line.
+    const before = fed.get(wire.to);
+    if (before && !(sharesLine(sheet, before) && sharesLine(sheet, wire.from)))
+      return 'input-taken';
+    fed.set(wire.to, wire.from);
   }
   return null;
+}
+
+const SHARED: readonly SheetKind[] = SHEET_SHARED_DRIVERS;
+/** Whether an output may share a line with others: a controlled buffer's, or a pull resistor's. */
+export function sharesLine(sheet: Pick<LogicSheet, 'elements'>, port: string): boolean {
+  const kind = sheet.elements.find((e) => e.id === port.split('.')[0])?.kind;
+  return kind !== undefined && SHARED.includes(kind);
 }
 
 /** The element and side of a port, or null when there is no such port. */
@@ -472,6 +717,20 @@ const PREFIX: Record<SheetKind, string> = {
   REG: 'REG',
   RAM: 'RAM',
   SUB: 'U',
+  SPLIT: 'SP',
+  PROBE: 'P',
+  TX: 'TX',
+  RX: 'RX',
+  SHIFT: 'SR',
+  ROM: 'ROM',
+  MUL: 'MUL',
+  DIV: 'DIV',
+  SHL: 'SH',
+  NEG: 'NEG',
+  BITC: 'BC',
+  TRI: 'T',
+  PULLU: 'PU',
+  PULLD: 'PD',
 };
 
 export type SheetEdit =
@@ -485,25 +744,33 @@ export type SheetError =
   | 'missing'
   | 'no-pins'
   | 'in-use'
-  | 'not-bus';
+  | 'not-bus'
+  /** A ROM's words, as typed, are not hex numbers of one or two digits. */
+  | 'rom';
 
 function nextId(sheet: LogicSheet, prefix: string): string {
   const used = new Set(sheet.elements.map((e) => e.id));
   for (let n = 1; ; n++) if (!used.has(`${prefix}${n}`)) return `${prefix}${n}`;
 }
 
-type Placed = Pick<SheetElement, 'kind' | 'x' | 'y' | 'pins' | 'preset'>;
+type Placed = Pick<SheetElement, 'kind' | 'x' | 'y' | 'pins' | 'preset' | 'bits' | 'addr'>;
 /** True when two elements' blocks of the grid share any square. */
 const overlaps = (a: Placed, b: Placed) => {
   const [sa, sb] = [sheetSize(a), sheetSize(b)];
   return a.x < b.x + sb.w && b.x < a.x + sa.w && a.y < b.y + sb.h && b.y < a.y + sa.h;
 };
 /** The nearest place to (x, y) where the element lies wholly on the sheet. */
-const onSheet = (element: Pick<SheetElement, 'kind' | 'pins' | 'preset'>, x: number, y: number) => {
+const onSheet = (
+  sheet: Pick<LogicSheet, 'large'>,
+  element: Pick<SheetElement, 'kind' | 'pins' | 'preset' | 'bits' | 'addr'>,
+  x: number,
+  y: number,
+) => {
   const { w, h } = sheetSize(element);
+  const bounds = sheetBounds(sheet);
   return {
-    x: Math.max(0, Math.min(SHEET_WIDTH - w, Math.round(x))),
-    y: Math.max(0, Math.min(SHEET_HEIGHT - h, Math.round(y))),
+    x: Math.max(0, Math.min(bounds.w - w, Math.round(x))),
+    y: Math.max(0, Math.min(bounds.h - h, Math.round(y))),
   };
 };
 
@@ -522,7 +789,7 @@ export function addSheetElement(
   const extra = block
     ? { block: block.id, pins: [block.inputs.length, block.outputs.length] as [number, number] }
     : {};
-  const at = onSheet({ kind, pins: extra.pins }, x, y);
+  const at = onSheet(sheet, { kind, pins: extra.pins }, x, y);
   if (sheet.elements.some((e) => overlaps(e, { kind, ...at, ...extra })))
     return { ok: false, error: 'taken' };
   const id = nextId(sheet, PREFIX[kind]);
@@ -535,15 +802,27 @@ export function addSheetElement(
     // A constant starts as 1, as one is most often wanted.
     ...(kind === 'const' ? { on: true } : {}),
     ...(kind === 'clock' ? { hz: 1 } : {}),
+    ...(kind === 'TX' || kind === 'RX' ? { label: tunnelName(sheet, kind) } : {}),
   };
   return { ok: true, id, sheet: { ...sheet, elements: [...sheet.elements, element] } };
+}
+
+/**
+ * A new tunnel's name: a sending end takes the first letter no other sending
+ * end has; a receiving end, the name of the last sending end placed, ready to
+ * receive from it.
+ */
+function tunnelName(sheet: LogicSheet, kind: 'TX' | 'RX'): string {
+  const sending = sheet.elements.filter((e) => e.kind === 'TX').map(sheetName);
+  if (kind === 'RX') return sending.at(-1) ?? 'A';
+  return [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find((letter) => !sending.includes(letter)) ?? 'T';
 }
 
 /** Moves an element, keeping it on the sheet and off the others. */
 export function moveSheetElement(sheet: LogicSheet, id: string, x: number, y: number): SheetEdit {
   const element = sheet.elements.find((e) => e.id === id);
   if (!element) return { ok: false, error: 'missing' };
-  const at = onSheet(element, x, y);
+  const at = onSheet(sheet, element, x, y);
   if (sheet.elements.some((e) => e.id !== id && overlaps(e, { ...element, ...at })))
     return { ok: false, error: 'taken' };
   return {
@@ -586,6 +865,12 @@ export function setSheetElement(
     label?: string;
     preset?: boolean;
     facing?: SheetFacing;
+    /** A block with a width: how many bits. */
+    bits?: number;
+    /** A RAM: how many address bits. */
+    addr?: number;
+    /** A ROM: its words. */
+    words?: number[];
   },
 ): SheetEdit {
   const element = sheet.elements.find((e) => e.id === id);
@@ -599,12 +884,57 @@ export function setSheetElement(
   if (change.on !== undefined && (element.kind === 'input' || element.kind === 'const'))
     next.on = change.on;
   if (change.hz !== undefined && element.kind === 'clock')
-    next.hz = Math.max(0.2, Math.min(10, change.hz));
+    next.hz = Math.max(0.2, Math.min(MAX_HZ, change.hz));
   if (change.facing !== undefined && TURNING_KINDS.includes(element.kind)) {
     if (change.facing === 'east') delete next.facing;
     else next.facing = change.facing;
   }
   let wires = sheet.wires;
+  const width = SHEET_WIDTHS[element.kind];
+  if (change.words !== undefined && element.kind === 'ROM') {
+    const top = (1 << (element.bits ?? width!.usual)) - 1;
+    const words = change.words
+      .slice(0, ROM_WORDS)
+      .map((w) => Math.max(0, Math.min(top, Math.round(w) || 0)));
+    while (words.length > 0 && words.at(-1) === 0) words.pop();
+    if (words.length > 0) next.words = words;
+    else delete next.words;
+  }
+  if (
+    (change.bits !== undefined && width) ||
+    (change.addr !== undefined && element.kind === 'RAM')
+  ) {
+    if (change.bits !== undefined && width) {
+      const bits = Math.max(width.min, Math.min(width.max, Math.round(change.bits)));
+      if (bits === width.usual) delete next.bits;
+      else next.bits = bits;
+      // A ROM's words are cut to the new width.
+      if (next.words) next.words = next.words.map((w) => w & ((1 << bits) - 1));
+    }
+    if (change.addr !== undefined) {
+      const addr = Math.max(
+        RAM_ADDRESS_BITS.min,
+        Math.min(RAM_ADDRESS_BITS.max, Math.round(change.addr)),
+      );
+      if (addr === 4) delete next.addr;
+      else next.addr = addr;
+    }
+    // Wires to pins it no longer has go; it must still fit where it is.
+    const ports = sheetPorts(next);
+    const kept = new Set([...ports.inputs, ...ports.outputs].map((port) => `${id}.${port}`));
+    const mine = (port: string) => port.startsWith(`${id}.`);
+    wires = wires.filter(
+      (w) => (!mine(w.to) || kept.has(w.to)) && (!mine(w.from) || kept.has(w.from)),
+    );
+    // A bus with a wire gone is no bus: its other wires go too.
+    const broken = new Set(
+      sheet.wires.filter((w) => w.bus && !wires.includes(w)).map((w) => w.bus!),
+    );
+    wires = wires.filter((w) => !w.bus || !broken.has(w.bus));
+    const others = sheet.elements.filter((e) => e.id !== id);
+    if (!inside(sheet, next) || others.some((e) => overlaps(e, next)))
+      return { ok: false, error: 'taken' };
+  }
   if (change.preset !== undefined && PRESET_KINDS.includes(element.kind)) {
     if (change.preset) next.preset = true;
     else {
@@ -613,7 +943,7 @@ export function setSheetElement(
     }
     // Grown taller, it must still fit where it is.
     const others = sheet.elements.filter((e) => e.id !== id);
-    if (!inside(next) || others.some((e) => overlaps(e, next)))
+    if (!inside(sheet, next) || others.some((e) => overlaps(e, next)))
       return { ok: false, error: 'taken' };
   }
   if (change.inputs !== undefined && WIDE_GATES.includes(element.kind)) {
@@ -661,7 +991,14 @@ export function connectSheet(sheet: LogicSheet, a: string, b: string): SheetEdit
   const [from, to] = first.side === 'output' ? [a, b] : [b, a];
   if (portOf(sheet, from)!.side !== 'output') return { ok: false, error: 'not-output' };
   if (portOf(sheet, to)!.side !== 'input') return { ok: false, error: 'not-input' };
-  if (sheet.wires.some((w) => w.to === to)) return { ok: false, error: 'input-taken' };
+  // An input takes one wire, or several from outputs that share a line (controlled buffers, pulls).
+  const feeding = sheet.wires.filter((w) => w.to === to);
+  if (
+    feeding.length > 0 &&
+    !(sharesLine(sheet, from) && feeding.every((w) => sharesLine(sheet, w.from)))
+  )
+    return { ok: false, error: 'input-taken' };
+  if (feeding.some((w) => w.from === from)) return { ok: false, error: 'input-taken' };
   if (sheet.wires.length >= MAX_SHEET_WIRES) return { ok: false, error: 'full' };
   const used = new Set(sheet.wires.map((w) => w.id));
   let n = 1;
@@ -742,10 +1079,11 @@ function bringBlocks(
   return { sheet: have.length > 0 ? { ...sheet, blocks: have } : sheet, ids };
 }
 
-const inside = (e: Placed) => {
+function inside(sheet: Pick<LogicSheet, 'large'>, e: Placed): boolean {
   const { w, h } = sheetSize(e);
-  return e.x >= 0 && e.y >= 0 && e.x + w <= SHEET_WIDTH && e.y + h <= SHEET_HEIGHT;
-};
+  const bounds = sheetBounds(sheet);
+  return e.x >= 0 && e.y >= 0 && e.x + w <= bounds.w && e.y + h <= bounds.h;
+}
 
 /**
  * Puts a copy of copied elements on the sheet, with new ids and the wires
@@ -773,7 +1111,7 @@ export function pasteIntoSheet(sheet: LogicSheet, clip: SheetClip, dx = 2, dy = 
     const ox = dx + attempt;
     const oy = dy + attempt;
     const placed = clip.elements.map((e) => ({ ...e, x: e.x + ox, y: e.y + oy }));
-    if (!placed.every(inside)) continue;
+    if (!placed.every((e) => inside(sheet, e))) continue;
     if (placed.some((p) => sheet.elements.some((e) => overlaps(e, p)))) continue;
     // New ids, kind by kind, after those already on the sheet.
     let working: LogicSheet = sheet;
@@ -844,7 +1182,7 @@ export function moveSheetElements(
     .filter((e) => moving.has(e.id))
     .map((e) => ({ ...e, x: e.x + Math.round(dx), y: e.y + Math.round(dy) }));
   if (moved.length === 0) return { ok: false, error: 'missing' };
-  if (!moved.every(inside)) return { ok: false, error: 'taken' };
+  if (!moved.every((e) => inside(sheet, e))) return { ok: false, error: 'taken' };
   const staying = sheet.elements.filter((e) => !moving.has(e.id));
   if (moved.some((m) => staying.some((e) => overlaps(e, m)))) return { ok: false, error: 'taken' };
   const byId = new Map(moved.map((e) => [e.id, e]));
@@ -979,6 +1317,40 @@ const GROUPS: Partial<
     { letter: 'a', side: 'input' },
     { letter: 'b', side: 'input' },
   ],
+  SPLIT: [
+    { letter: 'd', side: 'input' },
+    { letter: 'q', side: 'output' },
+  ],
+  PROBE: [{ letter: 'd', side: 'input' }],
+  SHIFT: [{ letter: 'q', side: 'output' }],
+  ROM: [
+    { letter: 'a', side: 'input' },
+    { letter: 'q', side: 'output' },
+  ],
+  MUL: [
+    { letter: 'a', side: 'input' },
+    { letter: 'b', side: 'input' },
+    { letter: 'p', side: 'output' },
+  ],
+  DIV: [
+    { letter: 'a', side: 'input' },
+    { letter: 'b', side: 'input' },
+    { letter: 'q', side: 'output' },
+    { letter: 'r', side: 'output' },
+  ],
+  SHL: [
+    { letter: 'a', side: 'input' },
+    { letter: 's', side: 'input' },
+    { letter: 'y', side: 'output' },
+  ],
+  NEG: [
+    { letter: 'a', side: 'input' },
+    { letter: 'y', side: 'output' },
+  ],
+  BITC: [
+    { letter: 'd', side: 'input' },
+    { letter: 'c', side: 'output' },
+  ],
 };
 
 /** The element's pin groups that a bus can join. */
@@ -992,13 +1364,15 @@ export function sheetPinGroups(element: SheetElement): SheetPinGroup[] {
         : [];
     return [...group('i', ports.inputs, 'input'), ...group('o', ports.outputs, 'output')];
   }
-  return (GROUPS[element.kind] ?? []).map(({ letter, side, pins }) => ({
-    name: `${element.id}.${letter}`,
-    ports: (side === 'input' ? ports.inputs : ports.outputs)
-      .filter((port) => (pins ? pins.includes(port) : new RegExp(`^${letter}[0-9]$`).test(port)))
-      .map((port) => `${element.id}.${port}`),
-    side,
-  }));
+  return (GROUPS[element.kind] ?? [])
+    .flatMap(({ letter, side, pins }) => ({
+      name: `${element.id}.${letter}`,
+      ports: (side === 'input' ? ports.inputs : ports.outputs)
+        .filter((port) => (pins ? pins.includes(port) : new RegExp(`^${letter}[0-9]$`).test(port)))
+        .map((port) => `${element.id}.${port}`),
+      side,
+    }))
+    .filter((group) => group.ports.length >= 2);
 }
 
 /** The group with this name ("CNT1.q"), or null. */
@@ -1054,6 +1428,8 @@ export function blockAsSheet(sheet: LogicSheet, blockId: string): LogicSheet | n
     elements: block.elements,
     wires: block.wires,
     ...(earlier.length > 0 ? { blocks: earlier } : {}),
+    // A block made on a large sheet opens as large as it was made.
+    ...(sheet.large ? { large: true as const } : {}),
   };
 }
 
@@ -1134,3 +1510,59 @@ const SEGMENT_DIGITS = new Map<string, number>(
     ] as const
   ).map(([segments, digit]) => [segments, digit]),
 );
+
+/** Makes the sheet large (80 × 48) or normal (40 × 24); it cannot shrink past what is on it. */
+export function setSheetLarge(sheet: LogicSheet, large: boolean): SheetEdit {
+  const next: LogicSheet = { ...sheet };
+  if (large) next.large = true;
+  else {
+    delete next.large;
+    if (!sheet.elements.every((e) => inside(next, e))) return { ok: false, error: 'taken' };
+  }
+  return { ok: true, sheet: next };
+}
+
+/** Whether the sheet shows unknown levels (X and Z) instead of reading a loose input as LOW. */
+export function setSheetStrict(sheet: LogicSheet, strict: boolean): SheetEdit {
+  const next: LogicSheet = { ...sheet };
+  if (strict) next.strict = true;
+  else delete next.strict;
+  return { ok: true, sheet: next };
+}
+
+/** A sheet's test vectors, or none. Rows of the wrong length, or naming a level not 0, 1 or x, are left out. */
+export function setSheetVectors(
+  sheet: LogicSheet,
+  vectors: LogicSheet['vectors'] | null,
+): SheetEdit {
+  const next: LogicSheet = { ...sheet };
+  if (!vectors) {
+    delete next.vectors;
+    return { ok: true, sheet: next };
+  }
+  const width = vectors.inputs.length + vectors.outputs.length;
+  const known = new Set(sheet.elements.map((e) => e.id));
+  if (![...vectors.inputs, ...vectors.outputs].every((id) => known.has(id)))
+    return { ok: false, error: 'missing' };
+  next.vectors = {
+    ...vectors,
+    rows: vectors.rows
+      .filter((row) => row.length === width && /^[01]*$/.test(row.slice(0, vectors.inputs.length)))
+      .slice(0, MAX_VECTOR_ROWS),
+  };
+  return { ok: true, sheet: next };
+}
+
+/** Moves a wire's upright run to grid x, or back to where it is drawn by itself (null). */
+export function setWireRoute(sheet: LogicSheet, wireId: string, mid: number | null): SheetEdit {
+  const wire = sheet.wires.find((w) => w.id === wireId);
+  if (!wire) return { ok: false, error: 'missing' };
+  const bounds = sheetBounds(sheet);
+  const next = { ...wire };
+  if (mid === null) delete next.mid;
+  else next.mid = Math.max(0, Math.min(bounds.w, Math.round(mid)));
+  return {
+    ok: true,
+    sheet: { ...sheet, wires: sheet.wires.map((w) => (w.id === wireId ? next : w)) },
+  };
+}

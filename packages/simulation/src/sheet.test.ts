@@ -19,7 +19,11 @@ import {
   updateBlock,
   CD4511_DIGITS,
   pinGroupOf,
+  setSheetLarge,
+  setSheetStrict,
+  setSheetVectors,
   sevenSegmentDigit,
+  sheetPorts,
   type LogicSheet,
   type SheetEdit,
   type SheetKind,
@@ -27,7 +31,11 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   evaluateSheet,
+  runTestVectors,
+  sheetShownValues,
   sheetTruthTable,
+  simplestCover,
+  simplestProduct,
   simplestSum,
   simplestTerms,
   type SheetState,
@@ -1320,5 +1328,359 @@ describe('logic sheet: a 4-bit adder, subtractor and comparator', () => {
         a > b,
       ]);
     }
+  });
+});
+
+describe('logic sheet, group 2: larger sheets, widths and a splitter', () => {
+  it('a large sheet is 80 × 48, takes elements far out, and will not shrink past them', () => {
+    let sheet = ok(setSheetLarge(emptySheet(), true));
+    sheet = ok(addSheetElement(sheet, 'AND', 75, 44));
+    expect(sheet.elements[0]).toMatchObject({ x: 75, y: 44 });
+    expect(isLogicSheet(sheet)).toBe(true);
+    expect(setSheetLarge(sheet, false)).toEqual({ ok: false, error: 'taken' });
+    // On a normal sheet the same place is pulled back onto it.
+    expect(ok(addSheetElement(emptySheet(), 'AND', 75, 44)).elements[0]).toMatchObject({
+      x: 37,
+      y: 21,
+    });
+  });
+
+  it('a counter of 6 bits counts to 63, with its carry out there; narrower again, its wires go', () => {
+    let sheet = build(['input', 'CNT'], [['IN1.q', 'CNT1.clk']]);
+    sheet = ok(setSheetElement(sheet, 'CNT1', { bits: 6 }));
+    expect(sheetPorts(sheet.elements[1]!).outputs).toEqual([
+      'q0',
+      'q1',
+      'q2',
+      'q3',
+      'q4',
+      'q5',
+      'co',
+    ]);
+    let state = evaluateSheet(sheet, 0);
+    for (let n = 0; n < 63; n++)
+      for (const on of [true, false]) ({ state } = flip(sheet, { IN1: on }, state));
+    expect(state.store['CNT1']).toEqual([63]);
+    expect(state.levels['CNT1.co']).toBe(true);
+    sheet = ok(addSheetElement(sheet, 'output', 10, 0));
+    sheet = ok(connectSheet(sheet, 'CNT1.q5', 'OUT1.a'));
+    const narrow = ok(setSheetElement(sheet, 'CNT1', { bits: 4 }));
+    expect(narrow.wires.map((w) => w.to)).toEqual(['CNT1.clk']);
+    // The usual width is not stored.
+    expect(narrow.elements[1]!.bits).toBeUndefined();
+    expect(isLogicSheet(sheet)).toBe(true);
+  });
+
+  it('a RAM of 64 words of 8 bits keeps a word at address 63', () => {
+    let sheet = ok(addSheetElement(emptySheet(), 'RAM', 10, 0));
+    sheet = ok(setSheetElement(sheet, 'RAM1', { addr: 6, bits: 8 }));
+    for (let i = 0; i < 6; i++) sheet = ok(addSheetElement(sheet, 'const', 0, i * 3));
+    for (let i = 0; i < 6; i++) sheet = ok(connectSheet(sheet, `C${i + 1}.q`, `RAM1.a${i}`));
+    sheet = ok(addSheetElement(sheet, 'const', 4, 0));
+    sheet = ok(addSheetElement(sheet, 'input', 4, 4));
+    sheet = ok(connectSheet(sheet, 'C7.q', 'RAM1.we'));
+    sheet = ok(connectSheet(sheet, 'C7.q', 'RAM1.d7'));
+    sheet = ok(connectSheet(sheet, 'IN1.q', 'RAM1.clk'));
+    let state = evaluateSheet(sheet, 0);
+    for (const on of [true, false]) ({ state } = flip(sheet, { IN1: on }, state));
+    expect(state.store['RAM1']).toHaveLength(64);
+    expect(state.store['RAM1']![63]).toBe(128);
+    expect(state.levels['RAM1.q7']).toBe(true);
+  });
+
+  it('a splitter passes each bit through, so a bus can be taken apart and put together', () => {
+    let sheet = ok(addSheetElement(emptySheet(), 'CNT', 0, 0));
+    sheet = ok(addSheetElement(sheet, 'SPLIT', 6, 0));
+    sheet = ok(addSheetElement(sheet, 'output', 12, 0));
+    sheet = ok(addSheetElement(sheet, 'input', 0, 8));
+    sheet = ok(connectSheet(sheet, 'IN1.q', 'CNT1.clk'));
+    sheet = ok(connectBus(sheet, 'CNT1.q', 'SP1.d'));
+    sheet = ok(connectSheet(sheet, 'SP1.q2', 'OUT1.a'));
+    let state = evaluateSheet(sheet, 0);
+    for (let n = 0; n < 4; n++)
+      for (const on of [true, false]) ({ state } = flip(sheet, { IN1: on }, state));
+    // 4 is 0100: bit 2 lit.
+    expect(state.levels['OUT1.a']).toBe(true);
+    expect(pinGroupOf(sheet, 'SP1.q')!.ports).toHaveLength(4);
+  });
+});
+
+describe('logic sheet, group 2: probes and tunnels', () => {
+  it('a probe shows a bus as a number', () => {
+    let sheet = ok(addSheetElement(emptySheet(), 'REG', 0, 0));
+    sheet = ok(addSheetElement(sheet, 'PROBE', 6, 0));
+    sheet = ok(setSheetElement(sheet, 'P1', { bits: 4 }));
+    sheet = ok(connectBus(sheet, 'REG1.q', 'P1.d'));
+    const before = evaluateSheet(sheet, 0);
+    before.store = { REG1: [11] };
+    const state = evaluateSheet(sheet, 0, before);
+    expect(sheetShownValues(sheet, state)).toContainEqual({ type: 'PROBE', value: 11 });
+  });
+
+  it('what reaches a sending tunnel comes out of each receiving one of its name, and no other', () => {
+    let sheet = build(['input', 'TX', 'RX', 'output', 'RX', 'output'], []);
+    // The receivers took the sender's name, A.
+    expect(sheet.elements.map((e) => e.label)).toEqual([
+      undefined,
+      'A',
+      'A',
+      undefined,
+      'A',
+      undefined,
+    ]);
+    sheet = ok(setSheetElement(sheet, 'RX2', { label: 'B' }));
+    for (const [a, b] of [
+      ['IN1.q', 'TX1.a'],
+      ['RX1.q', 'OUT1.a'],
+      ['RX2.q', 'OUT2.a'],
+    ] as const)
+      sheet = ok(connectSheet(sheet, a, b));
+    const { state } = flip(sheet, { IN1: true });
+    expect([state.levels['OUT1.a'], state.levels['OUT2.a']]).toEqual([true, false]);
+    // A second sending tunnel takes the next letter.
+    expect(ok(addSheetElement(sheet, 'TX', 30, 10)).elements.at(-1)!.label).toBe('B');
+  });
+});
+
+describe('logic sheet, group 2: memory and arithmetic parts', () => {
+  it('a shift register moves each bit up on every rising edge, D coming in at Q0', () => {
+    let sheet = build(
+      ['input', 'input', 'SHIFT'],
+      [
+        ['IN1.q', 'SR1.d'],
+        ['IN2.q', 'SR1.clk'],
+      ],
+    );
+    let state = evaluateSheet(sheet, 0);
+    for (const d of [true, false, true, true]) {
+      ({ sheet, state } = flip(sheet, { IN1: d }, state));
+      for (const on of [true, false]) ({ sheet, state } = flip(sheet, { IN2: on }, state));
+    }
+    // In order 1, 0, 1, 1: the first is now at Q3.
+    expect(state.store['SR1']).toEqual([0b1011]);
+    expect(state.levels['SR1.q3']).toBe(true);
+  });
+
+  it('a ROM gives the word typed in at each address, cut to its width', () => {
+    let sheet = ok(addSheetElement(emptySheet(), 'ROM', 6, 0));
+    sheet = ok(setSheetElement(sheet, 'ROM1', { words: [7, 300, 0, 9] }));
+    expect(sheet.elements[0]!.words).toEqual([7, 15, 0, 9]);
+    sheet = ok(addSheetElement(sheet, 'input', 0, 0));
+    sheet = ok(addSheetElement(sheet, 'input', 0, 4));
+    sheet = ok(connectSheet(sheet, 'IN1.q', 'ROM1.a0'));
+    sheet = ok(connectSheet(sheet, 'IN2.q', 'ROM1.a1'));
+    const word = (on: Record<string, boolean>) => {
+      const { state } = flip(sheet, on);
+      return [0, 1, 2, 3].reduce((sum, b) => sum + (state.levels[`ROM1.q${b}`] ? 1 << b : 0), 0);
+    };
+    expect([word({}), word({ IN1: true }), word({ IN1: true, IN2: true })]).toEqual([7, 15, 9]);
+  });
+
+  /** One block's outputs for numbers on its A and B groups, set by registers. */
+  function arith(kind: SheetKind, a: number, b: number, extra: Record<string, number> = {}) {
+    let sheet = ok(addSheetElement(emptySheet(), 'REG', 0, 0));
+    sheet = ok(addSheetElement(sheet, 'REG', 0, 8));
+    sheet = ok(addSheetElement(sheet, kind, 8, 0));
+    const id = sheet.elements[2]!.id;
+    sheet = ok(connectBus(sheet, 'REG1.q', `${id}.${kind === 'BITC' ? 'd' : 'a'}`));
+    if (pinGroupOf(sheet, `${id}.b`)) sheet = ok(connectBus(sheet, 'REG2.q', `${id}.b`));
+    for (const [port, level] of Object.entries(extra)) {
+      sheet = ok(addSheetElement(sheet, 'const', 16, sheet.elements.length * 3));
+      const c = sheet.elements.at(-1)!.id;
+      if (!level) sheet = ok(setSheetElement(sheet, c, { on: false }));
+      sheet = ok(connectSheet(sheet, `${c}.q`, `${id}.${port}`));
+    }
+    const before = evaluateSheet(sheet, 0);
+    before.store = { REG1: [a], REG2: [b] };
+    const levels = evaluateSheet(sheet, 0, before).levels;
+    return (letter: string, count = 4) =>
+      Array.from({ length: count }, (_, i) => i).reduce(
+        (sum, i) => sum + (levels[`${id}.${letter}${i}`] ? 1 << i : 0),
+        0,
+      );
+  }
+
+  it('multiplies, divides (and says so when dividing by 0), negates and counts bits', () => {
+    expect(arith('MUL', 13, 11)('p', 8)).toBe(143);
+    const div = arith('DIV', 14, 4);
+    expect([div('q'), div('r')]).toEqual([3, 2]);
+    const byZero = arith('DIV', 9, 0);
+    expect([byZero('q'), byZero('r')]).toEqual([0, 9]);
+    expect(arith('NEG', 3, 0)('y')).toBe(13);
+    expect(arith('BITC', 0b1011, 0)('c', 3)).toBe(3);
+  });
+
+  it('a shifter moves A left or right by S places, 0s coming in', () => {
+    expect(arith('SHL', 0b0011, 0, { s0: 1, s1: 0, dir: 0 })('y')).toBe(0b0110);
+    expect(arith('SHL', 0b1100, 0, { s0: 0, s1: 1, dir: 1 })('y')).toBe(0b0011);
+    expect(arith('SHL', 0b1001, 0, { s0: 1, s1: 0, dir: 0 })('y')).toBe(0b0010);
+  });
+
+  it('an adder 8 bits wide carries past 255', () => {
+    let sheet = ok(addSheetElement(emptySheet(), 'ADD4', 0, 0));
+    sheet = ok(setSheetElement(sheet, 'ADD1', { bits: 8 }));
+    expect(sheetPorts(sheet.elements[0]!).inputs).toHaveLength(17);
+    expect(pinGroupOf(sheet, 'ADD1.a')!.ports).toHaveLength(8);
+  });
+});
+
+describe('logic sheet, group 2: shared lines and unknown levels', () => {
+  /** Two controlled buffers and a pull resistor on one lamp. */
+  function line() {
+    let sheet = build(['input', 'input', 'input', 'input', 'TRI', 'TRI', 'PULLD', 'output'], []);
+    for (const [a, b] of [
+      ['IN1.q', 'T1.a'],
+      ['IN2.q', 'T1.en'],
+      ['IN3.q', 'T2.a'],
+      ['IN4.q', 'T2.en'],
+      ['T1.y', 'OUT1.a'],
+      ['T2.y', 'OUT1.a'],
+      ['PD1.q', 'OUT1.a'],
+    ] as const)
+      sheet = ok(connectSheet(sheet, a, b));
+    return sheet;
+  }
+
+  it('controlled buffers share a line: the one on drives it, a pull decides when none is', () => {
+    const sheet = line();
+    expect(isLogicSheet(sheet)).toBe(true);
+    expect(flip(sheet, { IN1: true }).state.levels['OUT1.a']).toBe(false);
+    expect(flip(sheet, { IN1: true, IN2: true }).state.levels['OUT1.a']).toBe(true);
+    expect(flip(sheet, { IN3: true, IN4: true }).state.levels['OUT1.a']).toBe(true);
+    // Both on and disagreeing: a clash, reported.
+    const clash = flip(sheet, { IN1: true, IN2: true, IN4: true }).state;
+    expect(clash.clashes).toEqual(['OUT1.a']);
+    // A buffer that is off lets go of its line: Z.
+    expect(flip(sheet, {}).state.unknown['T1.y']).toBe('z');
+  });
+
+  it('an ordinary output still cannot share an input with another', () => {
+    const sheet = build(['input', 'input', 'output'], [['IN1.q', 'OUT1.a']]);
+    expect(connectSheet(sheet, 'IN2.q', 'OUT1.a')).toEqual({ ok: false, error: 'input-taken' });
+    const shared = build(['TRI', 'input', 'output'], [['T1.y', 'OUT1.a']]);
+    expect(connectSheet(shared, 'IN1.q', 'OUT1.a')).toEqual({ ok: false, error: 'input-taken' });
+  });
+
+  it('with unknown levels shown, a loose input is Z, and a gate is unknown unless a known input decides', () => {
+    let sheet = build(
+      ['input', 'AND', 'OR', 'output', 'output'],
+      [
+        ['IN1.q', 'G1.a'],
+        ['IN1.q', 'G2.a'],
+        ['G1.y', 'OUT1.a'],
+        ['G2.y', 'OUT2.a'],
+      ],
+    );
+    // As before: a loose input is read as LOW, and nothing is unknown.
+    expect(evaluateSheet(sheet, 0).unknown).toEqual({});
+    sheet = ok(setSheetStrict(sheet, true));
+    let state = evaluateSheet(sheet, 0);
+    expect(state.unknown['G1.b']).toBe('z');
+    // 0 AND Z is 0; 0 OR Z is unknown.
+    expect([state.unknown['OUT1.a'], state.levels['OUT1.a']]).toEqual([undefined, false]);
+    expect(state.unknown['OUT2.a']).toBe('x');
+    ({ state } = flip(sheet, { IN1: true }, state));
+    expect([state.unknown['OUT1.a'], state.unknown['OUT2.a'], state.levels['OUT2.a']]).toEqual([
+      'x',
+      undefined,
+      true,
+    ]);
+  });
+
+  it('with unknown levels shown, a flip-flop clocking in an unknown level holds an unknown one', () => {
+    let sheet = ok(setSheetStrict(build(['input', 'input', 'DFF'], [['IN2.q', 'FF1.clk']]), true));
+    let state = evaluateSheet(sheet, 0);
+    for (const on of [true, false]) ({ sheet, state } = flip(sheet, { IN2: on }, state));
+    expect(state.unknown['FF1.q']).toBe('x');
+    sheet = ok(connectSheet(sheet, 'IN1.q', 'FF1.d'));
+    for (const on of [true, false]) ({ sheet, state } = flip(sheet, { IN2: on }, state));
+    expect([state.unknown['FF1.q'], state.levels['FF1.q']]).toEqual([undefined, false]);
+  });
+});
+
+describe('logic sheet, group 2: test vectors and bigger tables', () => {
+  const xor = () =>
+    build(
+      ['input', 'input', 'XOR', 'output'],
+      [
+        ['IN1.q', 'G1.a'],
+        ['IN2.q', 'G1.b'],
+        ['G1.y', 'OUT1.a'],
+      ],
+    );
+
+  it('runs each row and says which came out wrong', () => {
+    const sheet = ok(
+      setSheetVectors(xor(), {
+        inputs: ['IN1', 'IN2'],
+        outputs: ['OUT1'],
+        rows: ['000', '011', '101', '111', '11x'],
+      }),
+    );
+    expect(runTestVectors(sheet)).toEqual([
+      { actual: '0', ok: true },
+      { actual: '1', ok: true },
+      { actual: '1', ok: true },
+      { actual: '0', ok: false },
+      { actual: '0', ok: true },
+    ]);
+    // A row of the wrong length is left out; an element not on the sheet is refused.
+    expect(
+      ok(setSheetVectors(sheet, { ...sheet.vectors!, rows: ['00', '000'] })).vectors!.rows,
+    ).toEqual(['000']);
+    expect(setSheetVectors(sheet, { inputs: ['IN9'], outputs: ['OUT1'], rows: [] })).toEqual({
+      ok: false,
+      error: 'missing',
+    });
+    expect(isLogicSheet(sheet)).toBe(true);
+  });
+
+  it('keeps what a counter holds from row to row, so rows can clock it', () => {
+    let sheet = build(
+      ['input', 'CNT', 'output'],
+      [
+        ['IN1.q', 'CNT1.clk'],
+        ['CNT1.q1', 'OUT1.a'],
+      ],
+    );
+    sheet = ok(
+      setSheetVectors(sheet, {
+        inputs: ['IN1'],
+        outputs: ['OUT1'],
+        rows: ['00', '10', '00', '11', '01'],
+      }),
+    );
+    // At first the counter has seen no clock yet, so the first edge comes on the second row.
+    expect(runTestVectors(sheet).map((r) => r.ok)).toEqual([true, true, true, true, true]);
+  });
+
+  it('makes a table of six switches, and simplifies six-input functions', () => {
+    let sheet = emptySheet();
+    for (let i = 0; i < 6; i++) sheet = ok(addSheetElement(sheet, 'input', 0, i * 4));
+    sheet = ok(addSheetElement(sheet, 'AND', 8, 0));
+    sheet = ok(addSheetElement(sheet, 'output', 14, 0));
+    sheet = ok(connectSheet(sheet, 'IN1.q', 'G1.a'));
+    sheet = ok(connectSheet(sheet, 'IN6.q', 'G1.b'));
+    sheet = ok(connectSheet(sheet, 'G1.y', 'OUT1.a'));
+    const table = sheetTruthTable(sheet)!;
+    expect(table.rows).toHaveLength(64);
+    const column = table.rows.map((r) => r.outputs[0]!);
+    expect(simplestSum(6, column)).toBe('A·F');
+    // Six-way parity: 32 terms, each its own; certainly the simplest.
+    const parity = Array.from({ length: 64 }, (_, r) => r.toString(2).split('1').length % 2 === 0);
+    const cover = simplestCover(6, parity);
+    expect(cover.terms).toHaveLength(32);
+    expect(cover.exact).toBe(true);
+  });
+
+  it('writes the simplest product of sums', () => {
+    // A OR B: one clause.
+    expect(simplestProduct(2, [false, true, true, true])).toBe('A + B');
+    // A AND B: two clauses of one letter.
+    expect(simplestProduct(2, [false, false, false, true])).toBe('A·B');
+    // XOR: (A + B)·(A̅ + B̅).
+    expect(simplestProduct(2, [false, true, true, false])).toBe('(A + B)·(A̅ + B̅)');
+    expect(simplestProduct(1, [true, true])).toBe('1');
+    expect(simplestProduct(1, [false, false])).toBe('0');
   });
 });

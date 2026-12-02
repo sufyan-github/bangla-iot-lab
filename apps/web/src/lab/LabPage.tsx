@@ -1,7 +1,7 @@
 import type { MessageKey } from '@banglalab/i18n';
 import { isProgrammable } from '@banglalab/shared';
 import { proxy } from 'comlink';
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link, useParams } from 'react-router';
 import { useT } from '../i18n';
 import { simulation } from '../sim/client';
@@ -10,13 +10,15 @@ import { Canvas } from './Canvas';
 import { Diagram } from './diagram/Diagram';
 import { CodePanel } from './CodePanel';
 import { CanvasHint, PartsDrawer, ToolPicker } from './Palette';
-import { SheetView } from './SheetView';
 import { Inspector, Messages, Meter, TruthTablePanel } from './panels';
 import { SignalsPanel } from './SignalsPanel';
 import { BlePanel } from './BlePanel';
 import { IotPanel } from './IotPanel';
 import { WebPanel } from './WebPanel';
 import { checkStep } from '@banglalab/lessons';
+
+/** The logic sheet is loaded when it is first opened, so the lab itself opens sooner. */
+const SheetView = lazy(() => import('./SheetView').then((m) => ({ default: m.SheetView })));
 import { LessonPanel } from '../lessons/LessonPanel';
 import { RunCheckCard, useRunCheckWatch } from '../lessons/RunCheck';
 import { TutorButton, TutorCard, useTutorWatch } from './Tutor';
@@ -876,7 +878,9 @@ export function LabPage() {
           >
             {view === 'sheet' ? (
               <>
-                <SheetView />
+                <Suspense fallback={null}>
+                  <SheetView />
+                </Suspense>
               </>
             ) : (
               <>

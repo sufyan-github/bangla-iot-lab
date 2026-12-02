@@ -1,7 +1,7 @@
 import { SHEET_GATES, isLogicSheet } from '@banglalab/shared';
 import { describe, expect, it } from 'vitest';
 import { sheetTruthTable } from './sheet';
-import { circuitFromTable, readExpression } from './sheet-build';
+import { circuitFromColumns, circuitFromTable, readExpression } from './sheet-build';
 
 /** The output column of a built circuit, read back through the sheet's own truth table. */
 const column = (inputs: number, outputs: boolean[], nand = false) => {
@@ -30,7 +30,7 @@ describe('a circuit from a truth table or an expression', () => {
       outputs: [false, true, false, true, false, true, false, true],
     });
     expect(readExpression('1')).toEqual({ inputs: 1, outputs: [true, true] });
-    for (const bad of ['', 'A +', 'E', '(A', 'A)', 'A ^ B', 'A'.repeat(201)])
+    for (const bad of ['', 'A +', 'G', '(A', 'A)', 'A ^ B', 'A'.repeat(201)])
       expect(readExpression(bad), bad).toBeNull();
   });
 
@@ -83,5 +83,40 @@ describe('a circuit from a truth table or an expression', () => {
       expect(back).toEqual([value, value, value, value]);
       expect(constant.elements.find((e) => e.kind === 'const')!.on).toBe(value);
     }
+  });
+
+  it('builds several outputs at once, sharing the gates they have in common', () => {
+    // A half adder: S = A XOR B, C = A·B.
+    const sum = [false, true, true, false];
+    const carry = [false, false, false, true];
+    const sheet = circuitFromColumns(2, [sum, carry])!;
+    expect(isLogicSheet(sheet)).toBe(true);
+    const table = sheetTruthTable(sheet)!;
+    expect(table.rows.map((r) => r.outputs)).toEqual(sum.map((s, i) => [s, carry[i]]));
+    expect(sheet.elements.filter((e) => e.kind === 'output').map((e) => e.label)).toEqual([
+      'Y1',
+      'Y2',
+    ]);
+    // Two outputs with a term in common share its AND gate: A·B and A·B + C.
+    const shared = circuitFromColumns(3, [
+      [false, false, false, false, false, false, true, true],
+      [false, true, false, true, false, true, true, true],
+    ])!;
+    expect(shared.elements.filter((e) => e.kind === 'AND')).toHaveLength(1);
+  });
+
+  it('reads E and F, and builds on a large sheet what does not fit on a normal one', () => {
+    const six = readExpression('AB + CD + EF')!;
+    expect(six.inputs).toBe(6);
+    const sheet = circuitFromTable(six)!;
+    expect(sheetTruthTable(sheet)!.rows.map((r) => r.outputs[0])).toEqual(six.outputs);
+    // Six-way parity: 32 terms of six letters, too many for a normal sheet, and for a large one.
+    const parity = Array.from({ length: 64 }, (_, r) => r.toString(2).split('1').length % 2 === 0);
+    expect(circuitFromTable({ inputs: 6, outputs: parity })).toBeNull();
+    // Five-way parity, 16 terms, fits on a large sheet.
+    const five = Array.from({ length: 32 }, (_, r) => r.toString(2).split('1').length % 2 === 0);
+    const big = circuitFromTable({ inputs: 5, outputs: five })!;
+    expect(big.large).toBe(true);
+    expect(sheetTruthTable(big)!.rows.map((r) => r.outputs[0])).toEqual(five);
   });
 });

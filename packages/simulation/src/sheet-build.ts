@@ -1,4 +1,5 @@
 import {
+  LARGE_SHEET_HEIGHT,
   SHEET_HEIGHT,
   addSheetElement,
   connectSheet,
@@ -26,7 +27,7 @@ export interface OneOutputTable {
 
 /**
  * Reads an expression in A to D into its truth table, or null when it cannot
- * be read. OR is "+" (or "|"); AND is "·", "*", "&", "." or nothing between;
+ * be read. The letters are A to F. OR is "+" (or "|"); AND is "·", "*", "&", "." or nothing between;
  * NOT is "'" or a bar after, or "!", "~" or "¬" before; brackets group; 0 and 1
  * are themselves. The table has as many inputs as the last letter used needs.
  */
@@ -41,7 +42,7 @@ export function readExpression(text: string): OneOutputTable | null {
   let at = 0;
   let last = -1;
   const peek = () => source[at];
-  const startsFactor = (c: string | undefined) => c !== undefined && /[A-Da-d01(!~¬]/.test(c);
+  const startsFactor = (c: string | undefined) => c !== undefined && /[A-Fa-f01(!~¬]/.test(c);
 
   const sum = (): Tree | null => {
     const terms = [product()];
@@ -80,7 +81,7 @@ export function readExpression(text: string): OneOutputTable | null {
     } else if (c === '0' || c === '1') {
       at++;
       tree = { op: 'const', value: c === '1' };
-    } else if (c && /[A-Da-d]/.test(c)) {
+    } else if (c && /[A-Fa-f]/.test(c)) {
       at++;
       const index = c.toUpperCase().charCodeAt(0) - 65;
       last = Math.max(last, index);
@@ -123,34 +124,49 @@ type Node =
 /** The most inputs a gate on the sheet takes. */
 const WIDEST = 4;
 
-/** The sum of products as gates, each NOT shared by every term that uses it. */
-function sumOfProducts(table: OneOutputTable): Node {
-  const terms = simplestTerms(table.inputs, table.outputs);
-  if (terms.length === 0) return { op: 'const', value: false };
-  if (terms[0]!.mask === 0) return { op: 'const', value: true };
-  const switches: Node[] = Array.from({ length: table.inputs }, (_, index) => ({
-    op: 'in',
-    index,
-  }));
-  const inverted = new Map<number, Node>();
-  const products = terms.map((term): Node => {
-    const literals: Node[] = [];
-    for (let i = 0; i < table.inputs; i++) {
-      const bit = 1 << (table.inputs - 1 - i);
-      if (!(term.mask & bit)) continue;
-      if (term.value & bit) literals.push(switches[i]!);
-      else {
-        if (!inverted.has(i)) inverted.set(i, { op: 'NOT', of: [switches[i]!] });
-        literals.push(inverted.get(i)!);
-      }
-    }
-    return literals.length === 1 ? literals[0]! : { op: 'AND', of: literals };
-  });
-  return widest('OR', products);
+/** The gates of the circuit, shared between outputs: one NOT per input, one AND per term. */
+class Gates {
+  private readonly inverted = new Map<number, Node>();
+  private readonly products = new Map<string, Node>();
+  private readonly constants = new Map<boolean, Node>();
+  readonly switches: Node[];
+  constructor(private readonly inputs: number) {
+    this.switches = Array.from({ length: inputs }, (_, index) => ({ op: 'in', index }));
+  }
+  constant(value: boolean): Node {
+    if (!this.constants.has(value)) this.constants.set(value, { op: 'const', value });
+    return this.constants.get(value)!;
+  }
+  /** One output's simplest sum of products as gates. */
+  sum(outputs: readonly boolean[]): Node {
+    const terms = simplestTerms(this.inputs, outputs);
+    if (terms.length === 0) return this.constant(false);
+    if (terms[0]!.mask === 0) return this.constant(true);
+    return widest(
+      'OR',
+      terms.map((term) => {
+        const key = `${term.mask}:${term.value}`;
+        if (this.products.has(key)) return this.products.get(key)!;
+        const literals: Node[] = [];
+        for (let i = 0; i < this.inputs; i++) {
+          const bit = 1 << (this.inputs - 1 - i);
+          if (!(term.mask & bit)) continue;
+          if (term.value & bit) literals.push(this.switches[i]!);
+          else {
+            if (!this.inverted.has(i)) this.inverted.set(i, { op: 'NOT', of: [this.switches[i]!] });
+            literals.push(this.inverted.get(i)!);
+          }
+        }
+        const product = widest('AND', literals);
+        this.products.set(key, product);
+        return product;
+      }),
+    );
+  }
 }
 
 /** One gate over all of these, or a gate over gates when there are more than one may take. */
-function widest(op: 'OR', of: Node[]): Node {
+function widest(op: 'OR' | 'AND', of: Node[]): Node {
   if (of.length === 1) return of[0]!;
   if (of.length <= WIDEST) return { op, of };
   const groups: Node[] = [];
@@ -163,7 +179,7 @@ function widest(op: 'OR', of: Node[]): Node {
  * turned over, OR is a NAND of the inputs turned over, and two turns over in a
  * row cancel; so a sum of products becomes NAND gates feeding a NAND.
  */
-function nandOnly(root: Node): Node {
+function nandOnly(roots: Node[]): Node[] {
   const done = new Map<Node, Node>();
   const turned = new Map<Node, Node>();
   const turn = (n: Node): Node => {
@@ -188,27 +204,50 @@ function nandOnly(root: Node): Node {
     done.set(n, result);
     return result;
   };
-  return convert(root);
+  return roots.map(convert);
 }
 
-/** Columns: switches at the left, each gate one column right of what feeds it, the lamp last. */
+/** Columns: switches at the left, each gate one column right of what feeds it, the lamps last. */
 const COLUMN_GAP = 6;
 const FIRST_COLUMN = 5;
-const LETTERS = ['A', 'B', 'C', 'D'];
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+/** The most outputs a circuit is built with. */
+export const MAX_BUILD_OUTPUTS = 4;
 
 /**
- * The circuit for a truth table of one to four inputs, on a sheet of its own:
- * switches named A to D, a lamp named Y. Null when it would not fit.
+ * The circuit for a truth table of one to six inputs and one output, on a
+ * sheet of its own: switches named A to F, a lamp named Y. Null when it would
+ * not fit even on a large sheet.
  */
 export function circuitFromTable(
   table: OneOutputTable,
   options: { nand?: boolean } = {},
 ): LogicSheet | null {
-  if (table.inputs < 1 || table.inputs > 4 || table.outputs.length !== 1 << table.inputs)
-    return null;
-  let root = sumOfProducts(table);
-  if (options.nand) root = nandOnly(root);
+  return circuitFromColumns(table.inputs, [table.outputs], options);
+}
 
+/**
+ * The circuit for a truth table with several outputs (D-140), each its own
+ * simplest sum of products, sharing NOT and AND gates where outputs use the
+ * same term: lamps Y1, Y2… (or Y alone). Built on a normal sheet when it fits,
+ * on a large one when it does not; null when it fits on neither.
+ */
+export function circuitFromColumns(
+  inputs: number,
+  columns: readonly (readonly boolean[])[],
+  options: { nand?: boolean } = {},
+): LogicSheet | null {
+  if (inputs < 1 || inputs > LETTERS.length) return null;
+  if (columns.length < 1 || columns.length > MAX_BUILD_OUTPUTS) return null;
+  if (columns.some((column) => column.length !== 1 << inputs)) return null;
+  const gates = new Gates(inputs);
+  let roots = columns.map((column) => gates.sum(column));
+  if (options.nand) roots = nandOnly(roots);
+  return place(inputs, roots, false) ?? place(inputs, roots, true);
+}
+
+/** Lays the gates out in columns on a sheet, normal or large; null when they do not fit. */
+function place(inputs: number, roots: Node[], large: boolean): LogicSheet | null {
   // Every gate, by how far it is from the switches.
   const depth = new Map<Node, number>();
   const gates: Node[] = [];
@@ -220,16 +259,17 @@ export function circuitFromTable(
     gates.push(n);
     return d;
   };
-  const deepest = visit(root);
+  const deepest = Math.max(0, ...roots.map(visit));
+  const height = large ? LARGE_SHEET_HEIGHT : SHEET_HEIGHT;
   // Down each column in the order the gates were reached, so wires cross as little as they can.
   const column = (d: number) => gates.filter((g) => depth.get(g) === d);
-  const rows = (count: number, height: number) => {
-    const step = count > 1 ? Math.min(6, Math.floor((SHEET_HEIGHT - height) / (count - 1))) : 0;
-    const top = Math.floor((SHEET_HEIGHT - ((count - 1) * step + height)) / 2);
+  const rows = (count: number, tall: number) => {
+    const step = count > 1 ? Math.min(6, Math.floor((height - tall) / (count - 1))) : 0;
+    const top = Math.floor((height - ((count - 1) * step + tall)) / 2);
     return Array.from({ length: count }, (_, i) => top + i * step);
   };
 
-  let sheet = emptySheet();
+  let sheet: LogicSheet = large ? { ...emptySheet(), large: true } : emptySheet();
   const ids = new Map<Node, string>();
   const must = (edit: SheetEdit): boolean => {
     if (!edit.ok) return false;
@@ -237,7 +277,7 @@ export function circuitFromTable(
     return true;
   };
   const switchIds: string[] = [];
-  for (const [i, y] of rows(table.inputs, 3).entries()) {
+  for (const [i, y] of rows(inputs, 3).entries()) {
     if (!must(addSheetElement(sheet, 'input', 0, y))) return null;
     const id = sheet.elements.at(-1)!.id;
     switchIds.push(id);
@@ -245,7 +285,10 @@ export function circuitFromTable(
   }
   for (let d = 1; d <= deepest; d++) {
     const list = column(d);
-    for (const [i, y] of rows(list.length, 3).entries()) {
+    const spots = rows(list.length, 3);
+    // Too many for one column: they would overlap.
+    if (list.length > 1 && spots[1]! - spots[0]! < 3) return null;
+    for (const [i, y] of spots.entries()) {
       const gate = list[i]!;
       const kind: SheetKind = gate.op === 'const' ? 'const' : gate.op === 'in' ? 'input' : gate.op;
       if (!must(addSheetElement(sheet, kind, FIRST_COLUMN + (d - 1) * COLUMN_GAP, y))) return null;
@@ -264,14 +307,20 @@ export function circuitFromTable(
     for (const [i, from] of gate.of.entries())
       if (!must(connectSheet(sheet, output(from), `${ids.get(gate)}.${ports[i]}`))) return null;
   }
-  const lampY =
-    root.op === 'in'
-      ? sheet.elements.find((e) => e.id === switchIds[root.index])!.y
-      : sheet.elements.find((e) => e.id === ids.get(root))!.y;
-  if (!must(addSheetElement(sheet, 'output', FIRST_COLUMN + deepest * COLUMN_GAP, lampY)))
-    return null;
-  const lamp = sheet.elements.at(-1)!.id;
-  must(setSheetElement(sheet, lamp, { label: 'Y' }));
-  if (!must(connectSheet(sheet, output(root), `${lamp}.a`))) return null;
+  // The lamps in the last column, one under another.
+  const lampColumn = FIRST_COLUMN + deepest * COLUMN_GAP;
+  for (const [o, y] of rows(roots.length, 3).entries()) {
+    const root = roots[o]!;
+    const rootY =
+      roots.length === 1
+        ? sheet.elements.find(
+            (e) => e.id === (root.op === 'in' ? switchIds[root.index] : ids.get(root)),
+          )!.y
+        : y;
+    if (!must(addSheetElement(sheet, 'output', lampColumn, rootY))) return null;
+    const lamp = sheet.elements.at(-1)!.id;
+    must(setSheetElement(sheet, lamp, { label: roots.length === 1 ? 'Y' : `Y${o + 1}` }));
+    if (!must(connectSheet(sheet, output(root), `${lamp}.a`))) return null;
+  }
   return sheet;
 }

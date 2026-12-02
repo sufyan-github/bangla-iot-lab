@@ -2971,3 +2971,114 @@ faces right), so earlier sheets are unchanged.
   digit by a bus; 5 + 3, then 9 + 9 with the carry lamp.
 
 Each has a walkthrough that completes it against the real simulation.
+
+## D-135 — The logic sheet, group 2: clock control
+
+Group 2 of the Logisim comparison, built on 2 December 2026 on one branch.
+**Pause** stops the sheet's own time (the clocks and the timing diagram);
+**One step** moves it on to the next change of any clock, so two steps are
+one whole tick. A clock may now tick up to 50 times a second, chosen from
+0.2, 0.5, 1, 2, 5, 10, 20 and 50 Hz. **Not done:** a delay for each gate of
+its own, and set-up and hold times (D-092 still holds).
+
+## D-136 — Probes and tunnels
+
+- **A probe** (1 to 8 bits) shows the level of a wire, or a bus's value in
+  decimal, with hex when it is wider than 4 bits; X or Z when it is unknown.
+- **Tunnels** come as two kinds: a sending end (one input) and a receiving
+  end (one output); every receiving end gives what reaches the sending end of
+  the same name. **Chosen over** one kind that is both, as Logisim has: every
+  port of the sheet is an input or an output, and a direction makes the
+  circuit easier to follow. A new sending end takes the next free letter; a
+  new receiving end takes the last sending end's name. Inside a block, names
+  are the block's own, so two copies of one block do not hear each other.
+
+## D-137 — A splitter, and widths of 1 to 8 bits
+
+A wire carries one bit, as before; a bus is still a bundle of them. What is
+new is that blocks can be **1 to 8 bits wide** (`bits`, stored only when it
+is not the usual width, so older sheets keep their sizes): counters,
+registers, RAM (and its address, 4 to 6 bits), adders, subtractors,
+comparators, and the new parts. **A splitter** (2 to 8 bits) passes each bit
+straight through: its D side and its Q side are both bus groups and single
+pins, so one splitter takes a bus apart or puts bits together. **Chosen
+over** wires that themselves carry many bits: the sheet's buses already join
+groups in one go, and every level stays visible on its own wire. Narrowing a
+block takes away the wires to pins it no longer has, and any bus one of them
+was part of.
+
+## D-138 — A shift register and a ROM
+
+- **A shift register** (2 to 8 bits): on each rising edge every bit moves up
+  one and Q0 takes D; Q of the last bit is its serial output, and all Q pins
+  are its parallel output (serial in, serial or parallel out).
+- **A ROM**: 16 words (A3 to A0), 1 to 8 bits wide, typed in as hex numbers;
+  words not given are 0, and a narrower ROM cuts its words to its width.
+
+## D-139 — Test vectors
+
+A sheet may keep test vectors: the switches and lamps they name (top to
+bottom, at most 8 of each) and up to 64 rows of 0 and 1 (and x, "either",
+for a lamp). **Check them** runs the rows in order, keeping what flip-flops
+and counters hold from one row to the next, so a row can clock a circuit by
+turning a switch on; each row is marked right or wrong with what the lamps
+showed. A circuit with a clock is checked at time 0, so it is clocked by its
+switches, not its clock.
+
+## D-140 — Bigger truth tables
+
+- A sheet's truth table takes up to **6 switches** (64 rows). Up to 16 prime
+  implicants every set is tried, as before, so tables of up to 4 inputs give
+  exactly what they did. With more, the essential primes are taken, then the
+  fewest others in growing sets; if that search passes 200,000 sets, the
+  prime covering most rows left is taken each time, and the sheet says the
+  answer may not be the simplest. A K-map is drawn for up to 4 inputs.
+- **The product of sums** is shown under each sum of products: the simplest
+  sum of products of the zeros, turned over by De Morgan's law.
+- **Circuit from a table** takes 1 to 6 inputs and **1 to 4 outputs**; terms
+  that outputs share share their AND gate. An expression may use A to F and
+  fills the first output. A circuit too big for a normal sheet is built on a
+  large one; one too big for that (a six-way XOR has 32 terms) is refused.
+
+## D-141 — Wire branches, joints and moved wires
+
+With a wire chosen, a tap on an input joins it to the same output: a branch.
+Where one wire leaves another from the same output, a dot is drawn. A chosen
+wire's upright run has a handle to drag it sideways (`mid`, kept with the
+wire), and **Wire back to its own path** undoes that. **Not done:** a wire
+bent at more than two places, or a branch from a point with no input there.
+
+## D-142 — Unknown levels, controlled buffers and pull resistors
+
+- **A controlled buffer** gives A while EN is HIGH and lets go of its line
+  (Z) while it is LOW. **Pull-up and pull-down** resistors give a line HIGH
+  or LOW while nothing else drives it. Only these outputs may feed an input
+  that already has a wire: they share a line. Two buffers on and
+  disagreeing are a clash, reported under the sheet, and the line is X.
+- **Show unknown levels** (kept with the sheet, off by default): an input
+  joined to nothing is floating (Z), not LOW, and what it reaches is unknown
+  (X) unless a known input decides (0 AND X is 0, 1 OR X is 1). Other blocks
+  with an unknown input give X on every output. A flip-flop or latch taking
+  in an unknown level holds X until it takes a known one; an unknown clock
+  gives no edge. Counters, registers, RAM and shift registers read an unknown
+  input as LOW. X and Z wires are drawn dashed, and a lamp shows a question
+  mark. **Off by default** so that every sheet and lesson so far works as it
+  did, a loose input read as LOW.
+
+## D-143 — Large sheets and higher limits
+
+Any sheet may hold up to 200 elements and 400 wires (from 60 and 120). A
+**large sheet** is 80 × 48 grid steps; it is drawn at the scale of a normal
+one, so its box scrolls, and Whole sheet shows it at 50 %. It cannot be made
+normal again while something lies outside 40 × 24. The logic sheet's code is
+now loaded when the sheet is first opened: the lab's main file had grown past
+the 2 MB its offline copy may hold.
+
+## D-144 — More arithmetic parts
+
+A **multiplier** (2 to 4 bits, P twice as wide), a **divider** (Q and R; DZ
+HIGH when B is 0, with Q 0 and R A), a **shifter** (A moved left or right by
+S places, 0s coming in), a **negator** (−A in two's complement) and a **bit
+counter** (how many of D are HIGH). The adder, subtractor and comparator are
+named without "4-bit", as their width can now be chosen; the adder lesson
+says it starts 4 bits wide.

@@ -103,6 +103,35 @@ make no promise of compatibility, except that saved circuits are always migrated
   go round with it.
 - **Three new lessons on the logic sheet**: counting 0 to 9 on a
   seven-segment display, every gate from NAND alone, and a 4-bit adder.
+- **Clock control on the logic sheet**: Pause stops the clocks, One step
+  moves them on to their next change, and a clock can tick up to 50 times a
+  second.
+- **Probes and tunnels**: a probe shows the level of a wire or the value of a
+  bus; a sending tunnel and the receiving tunnels of the same name are joined
+  without a wire drawn between them.
+- **A splitter, and widths of 1 to 8 bits**: a splitter takes a bus apart
+  into its bits or puts bits together into a bus. Counters, registers, RAM,
+  adders, subtractors and comparators can be 1 to 8 bits wide, and a RAM can
+  hold 16, 32 or 64 words.
+- **More memory and arithmetic parts**: a shift register, a ROM whose 16
+  words are typed in, a multiplier, a divider (which says when it divides by
+  0), a shifter, a negator and a bit counter. The adder, subtractor and
+  comparator are now called just that, as their width can change.
+- **Test vectors**: rows of switch levels and the lamp levels expected; the
+  sheet checks them in order and marks each row right or wrong. They are kept
+  with the sheet.
+- **Bigger truth tables**: up to 6 switches (64 rows), the product of sums
+  besides the sum of products, and circuits built with up to 4 outputs from
+  up to 6 inputs, sharing the gates outputs have in common.
+- **Wire branches and moved wires**: choose a wire, then tap an input, and a
+  branch goes there from the same output, with a dot where it leaves; a
+  chosen wire's upright run can be dragged aside.
+- **Unknown levels, controlled buffers and pull resistors**: controlled
+  buffers can share one line, with a pull-up or pull-down for when none
+  drives it; two that disagree are reported. Show unknown levels makes a
+  loose input floating (Z) and what it reaches unknown (X), drawn dashed.
+- **Large sheets**: 80 × 48 instead of 40 × 24, and up to 200 elements and
+  400 wires on any sheet.
 - **The logic sheet's toolbar keeps to one row**, scrolling sideways when it
   is too wide, with a fade at its edge while there are more tools, so the
   sheet keeps its room.
