@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { isProgrammable, type ProgrammableType } from '@banglalab/shared';
-import { compileSketch, hasChipEmulator } from '../api';
+import { compileSketch, hasChipEmulator, LAB_ONLY } from '../api';
 import { useT } from '../i18n';
 import { useOnline } from '../shell/useOnline';
 import { matchingStarter, starterIds, starterLabel, starterProgram } from './starters';
@@ -133,7 +133,8 @@ export function CodePanel({ boardId }: { boardId: string }) {
           </Link>
         </p>
       )}
-      {board === 'esp32' && emulatorBuilt && (
+      {/* The chip emulator builds every program on the server, so a build with none leaves it out. */}
+      {board === 'esp32' && emulatorBuilt && !LAB_ONLY && (
         <fieldset data-testid="engine">
           <legend className="mb-1.5 text-sm text-ink-soft">{t('code.engine')}</legend>
           <div className="grid gap-2">
@@ -253,7 +254,7 @@ export function CodePanel({ boardId }: { boardId: string }) {
         <button
           type="button"
           data-testid="upload"
-          disabled={!online || build.isPending || upToDate}
+          disabled={LAB_ONLY || !online || build.isPending || upToDate}
           onClick={() => build.mutate({ source, files })}
           className="min-h-12 w-full rounded-xl bg-amber px-4 text-lg font-semibold text-graphite hover:brightness-105 disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-soft"
         >
@@ -296,6 +297,13 @@ export function CodePanel({ boardId }: { boardId: string }) {
               data-uploaded="true"
             >
               {t('code.uploaded')}
+            </p>
+          ) : LAB_ONLY ? (
+            <p
+              className="rounded-lg border-l-4 border-amber bg-amber-soft px-3 py-2"
+              data-testid="lab-only-code"
+            >
+              {t('code.labOnly')}
             </p>
           ) : (
             <p className="rounded-lg border-l-4 border-amber bg-amber-soft px-3 py-2">

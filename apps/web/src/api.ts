@@ -11,6 +11,13 @@ export async function hasChipEmulator(): Promise<boolean> {
   }
 }
 
+/**
+ * True for a build of the lab with no server (`VITE_LAB_ONLY=1`), as on a free
+ * static host: no compiling of the student's own code, no accounts. The
+ * simulation, the lessons and the ready-made programs all work without one.
+ */
+export const LAB_ONLY: boolean = import.meta.env.VITE_LAB_ONLY === '1';
+
 /** Base URL of the API. Only compiling needs it; everything else works offline. */
 export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
 
@@ -34,6 +41,7 @@ export async function compileSketch(
   /** The sketch's other files, its tabs besides the main one. */
   files: readonly { name: string; source: string }[] = [],
 ): Promise<CompileResult> {
+  if (LAB_ONLY) throw new Error('this build of the lab has no compile server');
   const response = await fetch(`${API_URL}/v1/compile`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

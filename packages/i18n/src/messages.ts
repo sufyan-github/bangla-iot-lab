@@ -1539,6 +1539,12 @@ export const bn = {
   'code.changed': 'কোড বদলেছে। নতুন কোড চালাতে আবার আপলোড করো।',
   'code.needsInternet': 'আপলোডের আগে কোড কম্পাইল করতে ইন্টারনেট লাগে। তৈরি প্রোগ্রামগুলো অফলাইনেও চলে।',
   'code.compilerDown': 'কম্পাইল সার্ভারে পৌঁছানো যাচ্ছে না। পরে আবার চেষ্টা করো।',
+  'code.labOnly':
+    'ল্যাবের এই সংস্করণে নিজের লেখা কোড কম্পাইল করা যায় না; এটা পুরো ল্যাবে আসবে। কোনো প্রোগ্রাম চালাতে ওপরের তালিকা থেকে একটা তৈরি প্রোগ্রাম বেছে নাও।',
+  'labOnly.title': 'অ্যাকাউন্ট আর ক্লাস শিগগিরই আসছে',
+  'labOnly.text':
+    'ল্যাবের এই সংস্করণে সাইন ইন, ক্লাস আর ক্লাউডে সেভ করা নেই। বাকি সবকিছু অ্যাকাউন্ট ছাড়াই চলে: সার্কিট বানানো, সিমুলেশন, পাঠ আর তৈরি প্রোগ্রাম। তোমার সার্কিট আর পাঠের অগ্রগতি এই ডিভাইসেই থাকে।',
+  'labOnly.home': 'আমার সার্কিটে ফিরে যাও',
   'code.compileError': 'কোডে ভুল আছে:',
   'code.line': 'লাইন {line}: ',
   'code.tooLarge': 'প্রোগ্রামটা UNO-র মেমরিতে আঁটছে না।',
@@ -3134,6 +3140,12 @@ export const en: Record<MessageKey, string> = {
   'code.needsInternet':
     'Compiling before upload needs internet. The ready-made programs also run offline.',
   'code.compilerDown': 'The compile server cannot be reached. Try again later.',
+  'code.labOnly':
+    'This version of the lab cannot compile code you write yourself; that comes with the full lab. To run a program, choose a ready-made one from the list above.',
+  'labOnly.title': 'Accounts and classes are coming',
+  'labOnly.text':
+    'This version of the lab has no sign-in, classes or cloud saving. Everything else works without an account: building circuits, the simulation, the lessons and the ready-made programs. Your circuits and lesson progress stay on this device.',
+  'labOnly.home': 'Back to my circuits',
   'code.compileError': 'The code has errors:',
   'code.line': 'Line {line}: ',
   'code.tooLarge': 'The program does not fit in the UNO’s memory.',

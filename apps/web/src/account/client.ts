@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { API_URL } from '../api';
+import { API_URL, LAB_ONLY } from '../api';
 
 /** Who is signed in, as the API describes them. */
 export interface Me {
@@ -50,6 +50,8 @@ export type Answer<T> = { ok: true; value: T } | { ok: false; error: string };
 
 /** Calls the API with the session cookie. Never throws. */
 export async function call<T>(path: string, body?: unknown): Promise<Answer<T>> {
+  // A build with no server asks nothing of one.
+  if (LAB_ONLY) return { ok: false, error: 'lab-only' };
   try {
     const response = await fetch(`${API_URL}${path}`, {
       method: body === undefined ? 'GET' : 'POST',
@@ -73,6 +75,10 @@ export const useAccount = create<{
 }>((set) => ({
   me: undefined,
   async refresh() {
+    if (LAB_ONLY) {
+      set({ me: null });
+      return;
+    }
     const answer = await call<Me>('/v1/me');
     // Only the API's own "signed out" signs the page out. Too many requests, or no
     // connection, says nothing about the session: keep what was known.

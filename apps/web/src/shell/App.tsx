@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router';
+import { LAB_ONLY } from '../api';
 import { useAccount } from '../account/client';
 import { HomePage } from '../home/HomePage';
 import { useLocale, useT } from '../i18n';
@@ -31,6 +32,8 @@ const GuardianPage = lazy(() =>
 );
 // The lab office and its component library load only when an owner opens it.
 const OwnerPage = lazy(() => import('../owner/OwnerPage'));
+// A build with no server shows this in place of every account page.
+const LabOnlyPage = lazy(() => import('./LabOnlyPage').then((m) => ({ default: m.LabOnlyPage })));
 
 /** Sun for light, moon for dark, and a half-filled circle for following the device. */
 function ThemeIcon({ choice }: { choice: ThemeChoice }) {
@@ -113,27 +116,29 @@ function Header() {
           </NavLink>
           {!menu && <nav className="hidden gap-0.5 md:flex">{links}</nav>}
           <div className="ml-auto flex items-center gap-2">
-            <NavLink
-              to="/account"
-              data-testid="nav-account"
-              className={({ isActive }) =>
-                `flex min-h-9 max-w-32 items-center gap-2 truncate rounded-full sm:max-w-40 border px-3 text-sm font-medium ${
-                  isActive
-                    ? 'border-chalk bg-chalk text-band-deep'
-                    : 'border-chalk/35 hover:bg-chalk/10'
-                }`
-              }
-            >
-              {me && (
-                <span
-                  aria-hidden
-                  className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-amber text-xs font-bold text-graphite"
-                >
-                  {[...me.user.displayName][0]}
-                </span>
-              )}
-              <span className="truncate">{me ? me.user.displayName : t('nav.account')}</span>
-            </NavLink>
+            {!LAB_ONLY && (
+              <NavLink
+                to="/account"
+                data-testid="nav-account"
+                className={({ isActive }) =>
+                  `flex min-h-9 max-w-32 items-center gap-2 truncate rounded-full sm:max-w-40 border px-3 text-sm font-medium ${
+                    isActive
+                      ? 'border-chalk bg-chalk text-band-deep'
+                      : 'border-chalk/35 hover:bg-chalk/10'
+                  }`
+                }
+              >
+                {me && (
+                  <span
+                    aria-hidden
+                    className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-amber text-xs font-bold text-graphite"
+                  >
+                    {[...me.user.displayName][0]}
+                  </span>
+                )}
+                <span className="truncate">{me ? me.user.displayName : t('nav.account')}</span>
+              </NavLink>
+            )}
             <button
               type="button"
               data-testid="language"
@@ -222,13 +227,28 @@ export function App() {
             <Route path="/glossary" element={<GlossaryPage />} />
             <Route path="/licences" element={<LicencesPage />} />
             <Route path="/esp32" element={<Esp32Page />} />
-            <Route path="/account" element={<AccountPage />} />
-            <Route path="/owner" element={<OwnerPage />} />
-            <Route path="/account/verify" element={<EmailLinkPage expected="verify-email" />} />
-            <Route path="/account/approve" element={<EmailLinkPage expected="approve-learner" />} />
-            <Route path="/account/reset" element={<EmailLinkPage expected="reset-password" />} />
-            <Route path="/account/close" element={<EmailLinkPage expected="close-account" />} />
-            <Route path="/account/guardian" element={<GuardianPage />} />
+            {LAB_ONLY ? (
+              <>
+                <Route path="/account/*" element={<LabOnlyPage />} />
+                <Route path="/owner" element={<LabOnlyPage />} />
+              </>
+            ) : (
+              <>
+                <Route path="/account" element={<AccountPage />} />
+                <Route path="/owner" element={<OwnerPage />} />
+                <Route path="/account/verify" element={<EmailLinkPage expected="verify-email" />} />
+                <Route
+                  path="/account/approve"
+                  element={<EmailLinkPage expected="approve-learner" />}
+                />
+                <Route
+                  path="/account/reset"
+                  element={<EmailLinkPage expected="reset-password" />}
+                />
+                <Route path="/account/close" element={<EmailLinkPage expected="close-account" />} />
+                <Route path="/account/guardian" element={<GuardianPage />} />
+              </>
+            )}
             <Route path="*" element={<HomePage />} />
           </Routes>
         </Suspense>

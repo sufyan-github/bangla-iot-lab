@@ -73,6 +73,10 @@ make no promise of compatibility, except that saved circuits are always migrated
 
 ### Added
 
+- **A build of the lab with no server** (`VITE_LAB_ONLY=1`), for a free
+  static host: circuits, the simulation, the logic sheet, the lessons and the
+  ready-made programs all work; sign-in and compiling your own code are not
+  offered, and the lab says they come with the full lab (D-145).
 - **Four small parts on the logic sheet**: an XNOR gate (two to four
   inputs), a buffer, a constant that is 0 or 1 (tap it to change it), and a
   push button that is HIGH only while it is held, by mouse, finger or Space.

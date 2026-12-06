@@ -3,7 +3,8 @@
 //   node scripts/cloudflare.mjs before   refuses a build that would carry private text
 //   node scripts/cloudflare.mjs after    writes dist/_headers, then checks dist again
 //
-// The server's address is VITE_API_URL, as for every build of the app.
+// The server's address is VITE_API_URL, as for every build of the app. With
+// VITE_LAB_ONLY=1 the build has no server, and its pages may talk to no other site.
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,15 +52,17 @@ function privatePassages() {
   return passages;
 }
 
-/** The response headers for every file, and the caching each kind needs to work offline. */
-function headers(apiUrl) {
-  const api = new URL(apiUrl).origin;
+/**
+ * The response headers for every file, and the caching each kind needs to work
+ * offline. `api` is the server's origin, or null for a build with none.
+ */
+function headers(api) {
   const policy = [
     "default-src 'self'",
     // The simulation's WebAssembly (the ESP32 chip emulator) needs this, and nothing else does.
     "script-src 'self' 'wasm-unsafe-eval'",
     "worker-src 'self'",
-    `connect-src 'self' ${api}`,
+    api ? `connect-src 'self' ${api}` : "connect-src 'self'",
     "img-src 'self' data: blob:",
     // The code editor adds its own style elements.
     "style-src 'self' 'unsafe-inline'",
@@ -98,13 +101,15 @@ if (step === 'before') {
   }
 } else if (step === 'after') {
   if (!existsSync(path.join(dist, 'index.html'))) fail('no dist/index.html: run the build first.');
+  const labOnly = process.env.VITE_LAB_ONLY === '1';
   const apiUrl = process.env.VITE_API_URL ?? 'http://localhost:4000';
-  if (!process.env.VITE_API_URL) {
+  if (!labOnly && !process.env.VITE_API_URL) {
     console.warn(
       'cloudflare build: VITE_API_URL is not set; this build talks to a server on this computer.',
     );
   }
-  writeFileSync(path.join(dist, '_headers'), headers(apiUrl));
+  const api = labOnly ? null : new URL(apiUrl).origin;
+  writeFileSync(path.join(dist, '_headers'), headers(api));
   const passages = privatePassages();
   for (const file of files(dist)) {
     if (!/\.(html|js|json|css|txt|webmanifest)$/.test(file)) continue;
@@ -113,7 +118,7 @@ if (step === 'before') {
     if (found) fail(`${path.relative(web, file)} carries private text; it is not repeated here.`);
   }
   console.log(
-    `cloudflare build: dist is ready, with headers for ${new URL(apiUrl).origin}; ` +
+    `cloudflare build: dist is ready, with headers for ${api ?? 'the lab alone, with no server'}; ` +
       `checked against ${passages.length} private passages on this computer.`,
   );
 } else {

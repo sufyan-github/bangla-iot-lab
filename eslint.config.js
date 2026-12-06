@@ -7,6 +7,7 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      '**/dist-lab-only/**',
       '**/dev-dist/**',
       '**/node_modules/**',
       '**/.cache/**',

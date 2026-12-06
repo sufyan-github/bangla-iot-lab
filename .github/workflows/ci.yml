@@ -46,3 +46,5 @@ jobs:
       # The browser tests sign in, so the API's database needs its tables.
       - run: pnpm db:migrate
       - run: pnpm test:e2e
+      # The build with no server, for a free static host: no account pages, no compiling.
+      - run: pnpm --filter @banglalab/web e2e:lab-only

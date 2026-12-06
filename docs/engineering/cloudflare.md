@@ -46,6 +46,18 @@ pnpm build:cloudflare
 pnpm exec playwright test -c playwright.cloudflare.config.ts
 ```
 
+### The lab alone, with no server
+
+For a free static host (D-145): the lab with no server, no sign-in and no
+compiling of the student's own code. Everything else works as usual.
+
+```sh
+VITE_LAB_ONLY=1 pnpm build:cloudflare
+pnpm e2e:lab-only   # its own browser tests, with no API started
+```
+
+Its headers let the pages talk to the site alone.
+
 ## Stage 2: the compile service
 
 `apps/compile-gateway` is a Worker with the compile worker's image behind it

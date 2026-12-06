@@ -3082,3 +3082,34 @@ S places, 0s coming in), a **negator** (−A in two's complement) and a **bit
 counter** (how many of D are HIGH). The adder, subtractor and comparator are
 named without "4-bit", as their width can now be chosen; the adder lesson
 says it starts 4 bits wide.
+
+## D-145 — A build of the lab with no server, for a free static host
+
+Chosen by the owner on 6 December 2026, after a check of Cloudflare's free
+plan against D-118 (Cloudflare's documentation, checked on 4 December 2026,
+VERIFIED): requests for static files are free and unlimited, with at most
+20,000 files a version and 25 MiB a file; Containers are not on the free
+plan; a Worker on it has 10 ms of CPU a request; Email Service on it sends
+only to addresses verified beforehand. So the lab alone fits the free plan,
+and compiling, accounts and email do not.
+
+- **`VITE_LAB_ONLY=1`** builds the lab with no server. It never calls one:
+  the account client answers every call itself, and a compile is refused
+  before any request.
+- **What it leaves out, and says so.** The header has no sign-in. Every
+  account page, and the owner's office, shows one page instead: accounts and
+  classes are coming, and everything else works without one, with circuits
+  and lesson progress kept on the device. In the code panel, Upload stays
+  off; changed code says that compiling one's own code comes with the full
+  lab, and to choose a ready-made program to run one. The ESP32's choice of
+  the chip emulator is not offered, as it builds every program on a server.
+- **What works as before.** Building circuits, the simulation and its
+  instruments, the logic sheet, every lesson (they use ready-made programs
+  only), the ready-made programs, working offline.
+- **On Cloudflare**, `VITE_LAB_ONLY=1 pnpm build:cloudflare` writes headers
+  whose content security policy lets the pages talk to the site alone.
+- **Tested**: `playwright.lab-only.config.ts` serves this build alone, with
+  no API, and checks that no page asks any other site for anything; it runs
+  in CI after the ordinary browser tests.
+- Nothing is deployed. Deploying needs the owner's Cloudflare account and
+  approval.

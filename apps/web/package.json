@@ -9,6 +9,7 @@
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "e2e": "playwright test",
+    "e2e:lab-only": "playwright test -c playwright.lab-only.config.ts",
     "build:cloudflare": "node scripts/cloudflare.mjs before && pnpm build && node scripts/cloudflare.mjs after",
     "preview:cloudflare": "wrangler dev --port 4175"
   },
