@@ -3103,6 +3103,9 @@ and compiling, accounts and email do not.
   off; changed code says that compiling one's own code comes with the full
   lab, and to choose a ready-made program to run one. The ESP32's choice of
   the chip emulator is not offered, as it builds every program on a server.
+  Putting a program on a real UNO by USB (D-117) is left out too, at the
+  owner's choice on 6 December 2026: it has not yet been tried on a real
+  board.
 - **What works as before.** Building circuits, the simulation and its
   instruments, the logic sheet, every lesson (they use ready-made programs
   only), the ready-made programs, working offline.

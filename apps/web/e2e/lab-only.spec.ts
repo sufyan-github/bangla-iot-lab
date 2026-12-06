@@ -47,6 +47,8 @@ test('ready-made programs run; code of one’s own says it needs the full lab', 
 
   await page.getByTestId('tab-code').click();
   await expect(page.getByTestId('upload-status').locator('[data-uploaded]')).toBeVisible();
+  // Putting the program on a real board is not offered: it has not been tried on one yet.
+  await expect(page.getByTestId('real-board')).toHaveCount(0);
   await writeProgram(page, 'void setup() {}\nvoid loop() {}\n');
   await expect(page.getByTestId('upload')).toBeDisabled();
   await expect(page.getByTestId('lab-only-code')).toBeVisible();
