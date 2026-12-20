@@ -8,6 +8,7 @@ import { desc, eq } from 'drizzle-orm';
 import { LocalMailbox, ResendMailer } from './mail';
 import { authRoutes } from './routes/auth';
 import { individualRoutes } from './routes/individuals';
+import { ownerRoutes } from './routes/owner';
 import { paymentRoutes } from './routes/payments';
 import { usageRoutes } from './routes/usage';
 
@@ -57,6 +58,7 @@ export function createApp() {
   app.route('/', individualRoutes());
   app.route('/', usageRoutes());
   app.route('/', paymentRoutes());
+  app.route('/', ownerRoutes());
 
   // Development and tests only: the local mailbox, so a test can follow a link.
   app.get('/dev/mail', async (c) => {
