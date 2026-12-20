@@ -3116,3 +3116,6 @@ and compiling, accounts and email do not.
   in CI after the ordinary browser tests.
 - Nothing is deployed. Deploying needs the owner's Cloudflare account and
   approval.
+- **Deployed** on 20 December 2026, with the owner's approval, to the
+  owner's Cloudflare account on the free plan, at a workers.dev address; a
+  domain of the owner's is to be added later.

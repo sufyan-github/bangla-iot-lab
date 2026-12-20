@@ -9,6 +9,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import { useT } from '../i18n';
+import { LAB_ONLY } from '../api';
 import { listCloud, openFromCloud, saveToCloud } from '../account/cloud';
 import { useAccount } from '../account/client';
 import { canvasBox } from '../lab/geometry';
@@ -142,7 +143,9 @@ export function HomePage() {
             <h1 className="text-3xl leading-tight font-extrabold sm:text-[2.75rem]">
               {t('app.tagline')}
             </h1>
-            <p className="mt-3 max-w-xl text-lg text-chalk/80">{t('home.pitch')}</p>
+            <p className="mt-3 max-w-xl text-lg text-chalk/80">
+              {t(LAB_ONLY ? 'home.pitchLabOnly' : 'home.pitch')}
+            </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <button
                 type="button"

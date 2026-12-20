@@ -521,6 +521,8 @@ export const bn = {
 
   'home.title': 'আমার সার্কিট',
   'home.pitch': 'ব্রেডবোর্ডে পার্টস বসাও, তার জোড়ো, প্রোগ্রাম লেখো। ভুল হলে কিছুই পোড়ে না।',
+  'home.pitchLabOnly':
+    'ব্রেডবোর্ডে পার্টস বসাও, তার জোড়ো, তৈরি প্রোগ্রাম চালিয়ে দেখো। ভুল হলে কিছুই পোড়ে না।',
   'home.intro':
     'এখানে তোমার বানানো সার্কিটগুলো থাকে। সবকিছু এই ডিভাইসেই সেভ হয়, তাই ইন্টারনেট ছাড়াও খুলতে পারবে।',
   'home.new': 'নতুন সার্কিট',
@@ -2102,6 +2104,8 @@ export const en: Record<MessageKey, string> = {
   'home.title': 'My circuits',
   'home.pitch':
     'Put parts on a breadboard, join them with wires and write the program. Nothing burns when you get it wrong.',
+  'home.pitchLabOnly':
+    'Put parts on a breadboard, join them with wires and run a ready-made program. Nothing burns when you get it wrong.',
   'home.intro':
     'The circuits you build are kept here. Everything is saved on this device, so you can open it without internet.',
   'home.new': 'New circuit',
