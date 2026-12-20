@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { AppEnv } from '../context';
 import type { Db } from '../db/client';
-import { auditLogs, sessions, users } from '../db/schema';
+import { auditLogs, sessions, usageEvents, users } from '../db/schema';
 import { randomToken, sha256 } from './crypto';
 
 /**
@@ -31,12 +31,17 @@ export async function startSession(
   const lifetimeMs = persistent
     ? SESSION_DAYS * 24 * 60 * 60 * 1000
     : SHORT_SESSION_HOURS * 60 * 60 * 1000;
-  await c.var.db.insert(sessions).values({
-    userId,
-    tokenHash: await sha256(token),
-    expiresAt: new Date(Date.now() + lifetimeMs),
-    persistent,
-  });
+  const now = new Date();
+  // Every sign-in is also counted in the usage the owner sees (D-146).
+  await c.var.db.batch([
+    c.var.db.insert(sessions).values({
+      userId,
+      tokenHash: await sha256(token),
+      expiresAt: new Date(now.getTime() + lifetimeMs),
+      persistent,
+    }),
+    c.var.db.insert(usageEvents).values({ userId, kind: 'sign-in', occurredAt: now }),
+  ]);
   setCookie(c, SESSION_COOKIE, token, {
     ...cookieOptions(c),
     ...(persistent ? { maxAge: SESSION_DAYS * 86400 } : {}),

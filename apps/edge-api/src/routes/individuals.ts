@@ -7,6 +7,7 @@ import { hashPassword } from '../auth/password';
 import { audit, endAllSessions, startSession } from '../auth/session';
 import type { AppEnv } from '../context';
 import type { Db } from '../db/client';
+import { isUniqueViolation } from '../db/errors';
 import { uuidv7 } from '../db/ids';
 import { consentRecords, guardianLinks, users } from '../db/schema';
 import { accountEmails } from '../emails';
@@ -71,10 +72,6 @@ async function pendingGuardian(db: Db, learnerId: string) {
     .limit(1);
   return row ?? null;
 }
-
-/** True when D1 refused a row for breaking a unique index. */
-const isUniqueViolation = (error: unknown) =>
-  /UNIQUE constraint failed/i.test(String((error as { message?: string })?.message ?? error));
 
 export function individualRoutes() {
   const app = new Hono<AppEnv>();
