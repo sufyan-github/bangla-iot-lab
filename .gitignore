@@ -28,3 +28,6 @@ apps/web/public/esp32sim
 worker-configuration.d.ts
 # A Worker's secrets when run here
 .dev.vars
+
+# The live deploy settings: they name the owner's Cloudflare database (D-146)
+apps/edge-api/wrangler.deploy.jsonc
