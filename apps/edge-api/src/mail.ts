@@ -31,7 +31,8 @@ export class ResendMailer implements Mailer {
   constructor(
     private readonly apiKey: string,
     private readonly from: string,
-    private readonly fetcher: typeof fetch = fetch,
+    // Called through a wrapper: Workers refuse `fetch` called with another `this`.
+    private readonly fetcher: typeof fetch = (input, init) => fetch(input, init),
   ) {}
   async send(message: MailMessage): Promise<void> {
     const response = await this.fetcher('https://api.resend.com/emails', {
