@@ -1,4 +1,5 @@
 import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
+import { PREHASH_PATTERN } from '@banglalab/shared/password';
 import { Hono } from 'hono';
 import { Type } from 'typebox';
 import { approvedGuardian, onOwnAccount, requireUser } from '../auth/access';
@@ -32,8 +33,12 @@ export const Email = Type.String({
   maxLength: 254,
   pattern: '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$',
 });
-/** At least 10 characters; long passphrases are welcome. */
-export const Password = Type.String({ minLength: 10, maxLength: 200 });
+/**
+ * A password as the browser sends it: never the password itself, but its
+ * 600,000-round PBKDF2 (packages/shared/src/password.ts). The page checks the
+ * length of what was typed, as the server cannot.
+ */
+export const Password = Type.String({ pattern: PREHASH_PATTERN });
 export const Name = Type.String({ minLength: 1, maxLength: 80 });
 
 /**
@@ -159,7 +164,7 @@ export function authRoutes() {
         {
           identifier: Type.Optional(Type.String({ minLength: 3, maxLength: 254 })),
           email: Type.Optional(Email),
-          password: Type.String({ maxLength: 200 }),
+          password: Password,
           keep: Type.Optional(Type.Boolean()),
         },
         { additionalProperties: false },
@@ -229,10 +234,7 @@ export function authRoutes() {
   app.post('/me/password', async (c) => {
     const input = await body(
       c,
-      Type.Object(
-        { current: Type.String({ maxLength: 200 }), next: Password },
-        { additionalProperties: false },
-      ),
+      Type.Object({ current: Password, next: Password }, { additionalProperties: false }),
     );
     const who = await requireUser(c);
     const { db, config } = c.var;

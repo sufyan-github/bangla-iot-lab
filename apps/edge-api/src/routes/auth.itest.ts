@@ -1,9 +1,13 @@
 import { eq } from 'drizzle-orm';
+import { prehashPassword } from '@banglalab/shared/password';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { database } from '../db/client';
 import { hashCode } from '../auth/crypto';
 import { schoolMemberships, schools, teacherInvites, users } from '../db/schema';
 import { testServer } from '../test-env';
+
+/** The password as the browser would send it (fewer rounds, for speed). */
+const ph = (password: string, identifier: string) => prehashPassword(password, identifier, 1000);
 
 describe('sign-up, sign-in and who is signed in, on D1', () => {
   let server: Awaited<ReturnType<typeof testServer>>;
@@ -12,12 +16,15 @@ describe('sign-up, sign-in and who is signed in, on D1', () => {
   });
   afterAll(() => server.dispose());
 
-  const teacher = {
-    email: 'Rahima@example.com',
-    password: 'a long enough password',
-    displayName: 'Rahima',
-    schoolName: 'Test School',
-  };
+  let teacher: { email: string; password: string; displayName: string; schoolName: string };
+  beforeAll(async () => {
+    teacher = {
+      email: 'Rahima@example.com',
+      password: await ph('a long enough password', 'Rahima@example.com'),
+      displayName: 'Rahima',
+      schoolName: 'Test School',
+    };
+  });
 
   it('answers its health check', async () => {
     expect((await server.call('GET', '/v1/health')).body).toEqual({ ok: true });
@@ -39,7 +46,7 @@ describe('sign-up, sign-in and who is signed in, on D1', () => {
       (
         await server.call('POST', '/v1/auth/sign-in', {
           identifier: teacher.email,
-          password: 'wrong password',
+          password: await ph('wrong password', teacher.email),
         })
       ).status,
     ).toBe(401);
@@ -57,7 +64,7 @@ describe('sign-up, sign-in and who is signed in, on D1', () => {
       .where(eq(users.email, 'rahima@example.com'));
     const signIn = await server.call('POST', '/v1/auth/sign-in', {
       identifier: 'RAHIMA@example.com',
-      password: teacher.password,
+      password: await ph('a long enough password', 'RAHIMA@example.com'),
     });
     expect(signIn.status).toBe(200);
     expect(signIn.setCookie).toMatch(/bl_session=.+; .*HttpOnly/);
@@ -72,6 +79,14 @@ describe('sign-up, sign-in and who is signed in, on D1', () => {
     expect(me.body.schools[0].schoolStatus).toBe('pending');
     await server.call('POST', '/v1/auth/sign-out');
     expect((await server.call('GET', '/v1/me')).status).toBe(401);
+  });
+
+  it('refuses a password that was not hashed in the browser', async () => {
+    const plain = await server.call('POST', '/v1/auth/sign-in', {
+      identifier: teacher.email,
+      password: 'a long enough password',
+    });
+    expect(plain.status).toBe(400);
   });
 
   it('refuses a change from another site, and a body that does not fit', async () => {
@@ -89,7 +104,7 @@ describe('sign-up, sign-in and who is signed in, on D1', () => {
   it('refuses an invitation code that does not work, and keeps no account for it', async () => {
     const result = await server.call('POST', '/v1/auth/sign-up', {
       email: 'karim@example.com',
-      password: 'another long password',
+      password: await ph('another long password', 'karim@example.com'),
       displayName: 'Karim',
       inviteCode: 'ABCD-EFGH-JKMN',
     });
@@ -116,7 +131,7 @@ describe('sign-up, sign-in and who is signed in, on D1', () => {
     });
     const joined = await server.call('POST', '/v1/auth/sign-up', {
       email: 'nadia@example.com',
-      password: 'yet another long password',
+      password: await ph('yet another long password', 'nadia@example.com'),
       displayName: 'Nadia',
       inviteCode: 'wxyz 2345 6789',
     });
@@ -132,7 +147,7 @@ describe('sign-up, sign-in and who is signed in, on D1', () => {
     expect(roles.map((r) => [r.schoolId, r.role])).toEqual([[school!.id, 'teacher']]);
     const again = await server.call('POST', '/v1/auth/sign-up', {
       email: 'other@example.com',
-      password: 'yet another long password',
+      password: await ph('yet another long password', 'other@example.com'),
       displayName: 'Other',
       inviteCode: 'WXYZ-2345-6789',
     });

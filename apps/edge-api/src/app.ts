@@ -7,6 +7,7 @@ import { devMail } from './db/schema';
 import { desc, eq } from 'drizzle-orm';
 import { LocalMailbox, ResendMailer } from './mail';
 import { authRoutes } from './routes/auth';
+import { individualRoutes } from './routes/individuals';
 
 /** The server: every route under /v1, as in apps/api. */
 export function createApp() {
@@ -51,6 +52,7 @@ export function createApp() {
 
   app.get('/health', (c) => c.json({ ok: true }));
   app.route('/', authRoutes());
+  app.route('/', individualRoutes());
 
   // Development and tests only: the local mailbox, so a test can follow a link.
   app.get('/dev/mail', async (c) => {

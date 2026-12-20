@@ -12,6 +12,7 @@
   },
   "license": "Apache-2.0",
   "dependencies": {
+    "@banglalab/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.27",
     "typebox": "^1.4.7"
