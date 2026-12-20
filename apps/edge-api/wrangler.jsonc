@@ -1,0 +1,40 @@
+// The whole lab on one Worker (D-146): the web app's files (apps/web/dist, built
+// first) served as static files, free and unlimited, and this server answering
+// only /v1/*, so pages and server share one address and the session cookie is
+// first-party. Hono in place of Fastify, D1 (SQLite) in place of PostgreSQL,
+// sized for the free plan (10 ms of CPU a request). Try it with `pnpm dev`.
+// Deploying needs the owner's account and approval; the database id is set then.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "bangla-iot-lab-web",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    // Only the server's addresses reach the Worker; everything else is a file.
+    "run_worker_first": ["/v1/*"],
+    "binding": "ASSETS",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bangla-iot-lab",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "vars": {
+    // The pages' own address, for the origin check (the same as the server's).
+    "WEB_ORIGIN": "http://localhost:4001",
+    // "local": emails are kept in the database's dev mailbox, never sent.
+    "MAIL_TRANSPORT": "local",
+    "MAIL_FROM": "Bangla IoT Lab <no-reply@example.invalid>",
+    "DEV_MAILBOX": "true",
+    // PBKDF2-SHA256 rounds on the server. Cloudflare allows at most 100,000;
+    // 50,000 took 7 to 9 ms of CPU on the free plan (measured 20 December 2026).
+    "PASSWORD_ROUNDS": "50000",
+  },
+  // The daily retention job (the 7-day rule of D-146 among others).
+  "triggers": { "crons": ["30 20 * * *"] },
+}
