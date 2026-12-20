@@ -3119,3 +3119,39 @@ and compiling, accounts and email do not.
 - **Deployed** on 20 December 2026, with the owner's approval, to the
   owner's Cloudflare account on the free plan, at a workers.dev address; a
   domain of the owner's is to be added later.
+
+## D-146 — Sign-in required, free history for a week, paid by bKash; all on Cloudflare's free plan
+
+Chosen by the owner on 20 December 2026. Nothing of it is built yet.
+
+- **Sign-in required.** The lab is used only when signed in, so the owner
+  knows who uses it. The accounts of D-096 to D-100 stay as designed (adults
+  by email, learners under 18 approved by a guardian's email, schools and
+  classes, the owner's lab office). What still opens without signing in: the
+  sign-in pages, the licences, and the pages the law asks for (a privacy notice).
+- **Usage recorded, in the lab's own database only.** Sign-ins, pages and
+  lessons opened, time spent, circuits made and programs run, shown in the lab
+  office. No outside trackers. Device, browser and location are not recorded.
+- **History kept for a week, unless paid.** For an account that has not paid,
+  every circuit, lesson-progress and usage record is deleted once it is
+  7 days old (a rolling window); the account itself stays. A paid account
+  keeps everything until its paid time ends, after which the same rule
+  applies. This is a new retention rule beside D-101's.
+- **Paid by bKash, checked by hand.** No payment gateway at first. The pay
+  page shows the owner's bKash number and the price; the user sends money and
+  writes the transaction ID (TrxID) in a form; the request waits in the lab
+  office, where the owner checks it against the bKash statement and approves
+  it, giving "paid until" a date, or refuses it. The bKash number and prices
+  are settings the owner enters in the lab office, never in the repository.
+- **Hosting: Cloudflare's free plan only.** The server (Fastify, PostgreSQL,
+  about 7,000 lines) is rewritten for Workers with Hono and D1. Limits on the
+  free plan, from Cloudflare's documentation checked on 20 December 2026:
+  10 ms of CPU per request and per cron run (time spent waiting on the
+  database does not count); 100,000 requests a day; 5 cron triggers; D1 with
+  5 million rows read and 100,000 written a day, 500 MB per database. Email
+  goes through an outside service, as Cloudflare's own sends only to verified
+  addresses on this plan; Resend's free plan allows 100 emails a day.
+- **Open.** How passwords are hashed within 10 ms of CPU (scrypt does not
+  fit; PBKDF2 from Web Crypto needs a measurement on a deployed Worker), or
+  sign-in without passwords. A lawyer's word on requiring children to sign in
+  and on recording their use, under the Personal Data Protection Act 2026.
