@@ -1,3 +1,4 @@
+import { prehashPassword } from '@banglalab/shared/password';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useT } from '../i18n';
@@ -18,6 +19,8 @@ interface LinkInfo {
   purpose: Purpose;
   displayName: string;
   username: string | null;
+  /** For a reset: the email or sign-in name the new password is hashed with (D-146). */
+  signInName?: string | null;
 }
 
 /** The token from the address, read once and removed from it. */
@@ -177,7 +180,14 @@ function Reset({ token, info }: { token: string; info: LinkInfo }) {
       className="space-y-4"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (await reset.submit('/v1/auth/reset-password', { token, password })) setDone(true);
+        if (
+          await reset.submit('/v1/auth/reset-password', async () => ({
+            token,
+            // The account's sign-in name, from the link: what its password is hashed with.
+            password: await prehashPassword(password, info.signInName ?? ''),
+          }))
+        )
+          setDone(true);
       }}
     >
       <h1 className="text-2xl font-bold">{t('link.resetTitle')}</h1>
@@ -185,7 +195,13 @@ function Reset({ token, info }: { token: string; info: LinkInfo }) {
         {t('link.resetFor', { name: info.username ?? info.displayName })}
       </p>
       {/* The sign-in name, for the browser's password manager to save with the new password. */}
-      <input type="text" autoComplete="username" value={info.username ?? ''} readOnly hidden />
+      <input
+        type="text"
+        autoComplete="username"
+        value={info.signInName ?? info.username ?? ''}
+        readOnly
+        hidden
+      />
       <Field label={t('link.newPassword')}>
         <input
           data-testid="reset-password"

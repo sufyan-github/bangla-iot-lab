@@ -1,3 +1,4 @@
+import { prehashPassword } from '@banglalab/shared/password';
 import { LESSONS } from '@banglalab/lessons';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
@@ -821,6 +822,7 @@ function LinkToHandOn({ link, about }: { link: string; about: string }) {
 function MyAccount() {
   const { t } = useT();
   const signOut = useAccount((s) => s.signOut);
+  const signInName = useAccount((s) => s.me?.user.signInName ?? '');
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [changed, setChanged] = useState(false);
@@ -833,7 +835,12 @@ function MyAccount() {
         onSubmit={async (event) => {
           event.preventDefault();
           setChanged(false);
-          if (await change.submit('/v1/me/password', { current, next })) {
+          if (
+            await change.submit('/v1/me/password', async () => ({
+              current: await prehashPassword(current, signInName),
+              next: await prehashPassword(next, signInName),
+            }))
+          ) {
             setChanged(true);
             setCurrent('');
             setNext('');
@@ -932,7 +939,13 @@ function CloseAccount({ withPassword }: { withPassword: boolean }) {
           className="space-y-3"
           onSubmit={async (event) => {
             event.preventDefault();
-            if (await close.submit('/v1/me/close', withPassword ? { password } : {})) {
+            if (
+              await close.submit('/v1/me/close', async () =>
+                withPassword
+                  ? { password: await prehashPassword(password, me.user.signInName ?? '') }
+                  : {},
+              )
+            ) {
               await refresh();
             }
           }}

@@ -80,14 +80,21 @@ export function ShownOnce({
   );
 }
 
-/** A form that posts to the API and reports its error, if any. */
+/**
+ * A form that posts to the API and reports its error, if any. The body may be
+ * a function, for work done before sending while the form shows it is busy:
+ * hashing a password takes about a second on a low-cost phone.
+ */
 export function useSubmit() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const submit = async <T,>(path: string, body: unknown): Promise<T | null> => {
+  const submit = async <T,>(
+    path: string,
+    body: unknown | (() => Promise<unknown>),
+  ): Promise<T | null> => {
     setBusy(true);
     setError(null);
-    const answer = await call<T>(path, body);
+    const answer = await call<T>(path, typeof body === 'function' ? await body() : body);
     setBusy(false);
     if (!answer.ok) {
       setError(answer.error);

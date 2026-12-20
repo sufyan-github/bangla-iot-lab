@@ -157,18 +157,16 @@ describe('usage, bKash payments and the 7-day rule (D-146)', () => {
         { userId, kind: 'page-open', occurredAt: old },
         { userId, kind: 'page-open', occurredAt: recent },
       ]);
-      await db
-        .insert(progressEvents)
-        .values([
-          {
-            learnerId: userId,
-            lessonId: 'blink-led',
-            step: 1,
-            outcome: 'step-done',
-            clientEventId: uuidv7(),
-            occurredAt: old,
-          },
-        ]);
+      await db.insert(progressEvents).values([
+        {
+          learnerId: userId,
+          lessonId: 'blink-led',
+          step: 1,
+          outcome: 'step-done',
+          clientEventId: uuidv7(),
+          occurredAt: old,
+        },
+      ]);
       const stale = uuidv7();
       const active = uuidv7();
       await db.insert(projects).values([

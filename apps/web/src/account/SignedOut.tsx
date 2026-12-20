@@ -1,3 +1,4 @@
+import { prehashPassword } from '@banglalab/shared/password';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useT } from '../i18n';
@@ -265,7 +266,14 @@ function SignInForm({ onForgot }: { onForgot: () => void }) {
   const send = async (event: FormEvent) => {
     event.preventDefault();
     setResent(false);
-    if (await signIn.submit('/v1/auth/sign-in', { identifier, password, keep })) await refresh();
+    if (
+      await signIn.submit('/v1/auth/sign-in', async () => ({
+        identifier,
+        password: await prehashPassword(password, identifier),
+        keep,
+      }))
+    )
+      await refresh();
   };
   return (
     <form onSubmit={send} className="space-y-3" data-testid="sign-in-form">
@@ -391,7 +399,14 @@ function AdultForm({ onSent }: { onSent: (email: string) => void }) {
       data-testid="adult-form"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (await made.submit('/v1/auth/register', { ...form, adult: true })) onSent(form.email);
+        if (
+          await made.submit('/v1/auth/register', async () => ({
+            ...form,
+            password: await prehashPassword(form.password, form.email),
+            adult: true,
+          }))
+        )
+          onSent(form.email);
       }}
     >
       <h2 className="text-xl font-semibold">{t('account.newTitle')}</h2>
@@ -456,7 +471,12 @@ function LearnerForm({ onSent }: { onSent: (email: string, username: string) => 
       data-testid="learner-form"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (await made.submit('/v1/auth/register-learner', form)) {
+        if (
+          await made.submit('/v1/auth/register-learner', async () => ({
+            ...form,
+            password: await prehashPassword(form.password, form.username),
+          }))
+        ) {
           onSent(form.guardianEmail, form.username.toLowerCase());
         }
       }}
@@ -569,12 +589,12 @@ function TeacherSignUp({ onSent }: { onSent: (email: string) => void }) {
   const send = async (event: FormEvent) => {
     event.preventDefault();
     const { email, password, displayName, inviteCode, schoolName, district } = form;
-    const done = await submit(
-      '/v1/auth/sign-up',
-      invited
-        ? { email, password, displayName, inviteCode }
-        : { email, password, displayName, schoolName, district: district || undefined },
-    );
+    const done = await submit('/v1/auth/sign-up', async () => {
+      const hashed = await prehashPassword(password, email);
+      return invited
+        ? { email, password: hashed, displayName, inviteCode }
+        : { email, password: hashed, displayName, schoolName, district: district || undefined };
+    });
     if (done) onSent(email);
   };
   return (

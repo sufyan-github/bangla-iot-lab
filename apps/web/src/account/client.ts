@@ -19,6 +19,11 @@ export interface Me {
     username: string | null;
     /** "platform_admin" for the lab's owners. */
     platformRole: string | null;
+    /** The email or sign-in name its password is hashed with in the browser (D-146). */
+    signInName?: string | null;
+    /** D-146: whether the account's history is kept in full, and until when. */
+    plan?: 'free' | 'paid';
+    paidUntil?: string | null;
   };
   schools: {
     schoolId: string;
