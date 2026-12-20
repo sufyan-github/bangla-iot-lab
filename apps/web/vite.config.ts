@@ -36,7 +36,8 @@ export default defineConfig({
         // The ESP32 chip emulator is several megabytes and only some students
         // use it: it is not fetched at install, but once fetched it is kept, so
         // it works without a connection afterwards.
-        navigateFallbackDenylist: [/^\/esp32sim\//, /^\/licences\//],
+        // The lab office (/admin) is its own app, and /v1 is the server (D-146).
+        navigateFallbackDenylist: [/^\/esp32sim\//, /^\/licences\//, /^\/admin/, /^\/v1\//],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/esp32sim/'),

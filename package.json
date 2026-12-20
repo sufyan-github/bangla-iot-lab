@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "বাংলা IoT ল্যাব: a Bangla-first virtual electronics and IoT lab that runs in the browser",
+  "description": "\u09ac\u09be\u0982\u09b2\u09be IoT \u09b2\u09cd\u09af\u09be\u09ac: a Bangla-first virtual electronics and IoT lab that runs in the browser",
   "packageManager": "pnpm@12.4.2",
   "engines": {
     "node": ">=22.18"
@@ -34,7 +34,8 @@
     "catalog:browse": "pnpm --filter @banglalab/catalog run browse",
     "parts:coverage": "pnpm --filter @banglalab/parts run coverage",
     "esp32:charts": "node scripts/esp32-charts.mjs",
-    "esp32:board": "pnpm --filter @banglalab/web exec tsx scripts/export-esp32-board.tsx"
+    "esp32:board": "pnpm --filter @banglalab/web exec tsx scripts/export-esp32-board.tsx",
+    "build:site": "VITE_API_URL= pnpm --filter @banglalab/web build:cloudflare && pnpm --filter @banglalab/admin build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

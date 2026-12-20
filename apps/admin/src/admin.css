@@ -1,0 +1,28 @@
+/*
+ * The lab office's styles: Tailwind with Cloudflare's Kumo (D-099, D-146), and
+ * the lab's Bangla typefaces and text sizes (Bangla needs the larger steps).
+ */
+@import 'tailwindcss';
+@import '@cloudflare/kumo/styles/tailwind';
+@import '@fontsource-variable/noto-sans';
+@import '@fontsource-variable/noto-sans-bengali';
+@import '@fontsource-variable/noto-sans-mono';
+
+@source '../node_modules/@cloudflare/kumo/dist';
+
+@theme {
+  --font-sans: 'Noto Sans Variable', 'Noto Sans Bengali Variable', system-ui, sans-serif;
+  --font-mono: 'Noto Sans Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.4375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.125rem;
+}
+
+@layer base {
+  body {
+    @apply bg-kumo-base text-kumo-default;
+  }
+}

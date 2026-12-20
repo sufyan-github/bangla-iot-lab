@@ -103,12 +103,15 @@ if (step === 'before') {
   if (!existsSync(path.join(dist, 'index.html'))) fail('no dist/index.html: run the build first.');
   const labOnly = process.env.VITE_LAB_ONLY === '1';
   const apiUrl = process.env.VITE_API_URL ?? 'http://localhost:4000';
-  if (!labOnly && !process.env.VITE_API_URL) {
+  // An empty VITE_API_URL: the server shares the pages' address, in the same
+  // Worker (D-146), so the pages talk to their own site alone.
+  const sameSite = !labOnly && process.env.VITE_API_URL === '';
+  if (!labOnly && !sameSite && !process.env.VITE_API_URL) {
     console.warn(
       'cloudflare build: VITE_API_URL is not set; this build talks to a server on this computer.',
     );
   }
-  const api = labOnly ? null : new URL(apiUrl).origin;
+  const api = labOnly || sameSite ? null : new URL(apiUrl).origin;
   writeFileSync(path.join(dist, '_headers'), headers(api));
   const passages = privatePassages();
   for (const file of files(dist)) {
@@ -118,7 +121,7 @@ if (step === 'before') {
     if (found) fail(`${path.relative(web, file)} carries private text; it is not repeated here.`);
   }
   console.log(
-    `cloudflare build: dist is ready, with headers for ${api ?? 'the lab alone, with no server'}; ` +
+    `cloudflare build: dist is ready, with headers for ${api ?? (sameSite ? 'the lab and its server on one address' : 'the lab alone, with no server')}; ` +
       `checked against ${passages.length} private passages on this computer.`,
   );
 } else {

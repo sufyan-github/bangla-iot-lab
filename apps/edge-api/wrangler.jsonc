@@ -12,8 +12,8 @@
   "assets": {
     "directory": "../web/dist",
     "not_found_handling": "single-page-application",
-    // Only the server's addresses reach the Worker; everything else is a file.
-    "run_worker_first": ["/v1/*"],
+    // Only the server's addresses and the lab office reach the Worker; the rest are files.
+    "run_worker_first": ["/v1/*", "/admin", "/admin/*"],
     "binding": "ASSETS",
   },
   "d1_databases": [
