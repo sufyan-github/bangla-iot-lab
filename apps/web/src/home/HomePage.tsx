@@ -9,6 +9,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import { useT } from '../i18n';
+import { track } from '../account/usage';
 import { LAB_ONLY } from '../api';
 import { listCloud, openFromCloud, saveToCloud } from '../account/cloud';
 import { useAccount } from '../account/client';
@@ -52,7 +53,10 @@ export function HomePage() {
     // Content may be waiting for a ready-made program to load.
     mutationFn: async (content: ProjectContent | Promise<ProjectContent>) =>
       projectStore.create(await content),
-    onSuccess: (project) => navigate(`/lab/${project.id}`),
+    onSuccess: (project) => {
+      track('circuit-made');
+      navigate(`/lab/${project.id}`);
+    },
   });
   const remove = useMutation({
     mutationFn: projectStore.remove,

@@ -1,5 +1,6 @@
 import type { Lesson } from '@banglalab/lessons';
 import { addBattery, addEsp32, emptyCircuit, type CircuitDocument } from '@banglalab/shared';
+import { track } from '../account/usage';
 import { placeBesideOtherBoard } from '../lab/geometry';
 import { projectStore, type ProjectRecord } from '../storage/projects';
 import { freshProgress } from './progress';
@@ -22,6 +23,7 @@ export function lessonCircuit(lesson: Lesson): CircuitDocument {
 
 /** Makes a new project for a lesson, at its first step. */
 export function startLesson(lesson: Lesson, name: string): Promise<ProjectRecord> {
+  track('circuit-made', lesson.id);
   return projectStore.create({
     name,
     circuit: lessonCircuit(lesson),

@@ -24,6 +24,7 @@ import { RunCheckCard, useRunCheckWatch } from '../lessons/RunCheck';
 import { TutorButton, TutorCard, useTutorWatch } from './Tutor';
 import { TimeControls } from './TimeControls';
 import { useLessonState } from '../lessons/progress';
+import { track } from '../account/usage';
 import { setBuzzing } from './sound';
 import { matchingStarter } from './starters';
 import { useLab } from './store';
@@ -46,6 +47,7 @@ function useProject(id: string | undefined) {
         if (project) {
           useLab.getState().open(project);
           useLessonState.getState().open(project.id, project.lesson);
+          if (project.lesson) track('lesson-open', project.lesson.id);
         }
         setStatus(project ? 'ready' : 'missing');
       });

@@ -72,6 +72,29 @@ export async function call<T>(path: string, body?: unknown): Promise<Answer<T>> 
   }
 }
 
+/**
+ * The last account seen signed in on this device (D-146). The lab needs a
+ * sign-in, but students often have no connection: offline, the remembered
+ * account lets the lab open, and the server checks again once it is back.
+ */
+const REMEMBERED = 'banglalab.account';
+function remembered(): Me | null {
+  try {
+    const text = localStorage.getItem(REMEMBERED);
+    return text ? (JSON.parse(text) as Me) : null;
+  } catch {
+    return null;
+  }
+}
+function remember(me: Me | null): void {
+  try {
+    if (me) localStorage.setItem(REMEMBERED, JSON.stringify(me));
+    else localStorage.removeItem(REMEMBERED);
+  } catch {
+    // Private mode: nothing is remembered.
+  }
+}
+
 /** The account, as far as this page knows: undefined while asking, null when signed out. */
 export const useAccount = create<{
   me: Me | null | undefined;
@@ -88,10 +111,12 @@ export const useAccount = create<{
     // Only the API's own "signed out" signs the page out. Too many requests, or no
     // connection, says nothing about the session: keep what was known.
     if (!answer.ok && answer.error !== 'signed-out') {
-      set((state) => ({ me: state.me === undefined ? null : state.me }));
+      set((state) => ({ me: state.me === undefined ? remembered() : state.me }));
       return;
     }
-    set({ me: answer.ok ? answer.value : null });
+    const me = answer.ok ? answer.value : null;
+    remember(me);
+    set({ me });
     // Progress made while offline goes now.
     if (answer.ok && answer.value.user.account !== 'staff') {
       const { flushProgress } = await import('./outbox');
@@ -106,6 +131,7 @@ export const useAccount = create<{
       await forgetProgress(me.user.id);
     }
     await call('/v1/auth/sign-out', {});
+    remember(null);
     set({ me: null });
   },
 }));

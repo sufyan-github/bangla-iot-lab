@@ -1247,10 +1247,25 @@ function LearnerHome() {
  * with its code and a nickname; anyone may open an account of their own
  * (D-096). The lab works without signing in.
  */
+/**
+ * Where to go once signed in: the page the sign-in wall or the lab office sent
+ * the person from (?next=/lab/…), on this site only.
+ */
+function useGoBackOnceSignedIn(signedIn: boolean) {
+  useEffect(() => {
+    if (!signedIn) return;
+    const next = new URLSearchParams(window.location.search).get('next');
+    if (next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/account')) {
+      window.location.replace(next);
+    }
+  }, [signedIn]);
+}
+
 export function AccountPage() {
   const { t } = useT();
   const { me, refresh, signOut } = useAccount();
   useEffect(() => void refresh(), [refresh]);
+  useGoBackOnceSignedIn(Boolean(me));
   return (
     <main className="flex-1" data-testid="account-page">
       <PageBand title={t('account.title')}>
@@ -1259,6 +1274,9 @@ export function AccountPage() {
             <span className="text-sm text-chalk/80" data-testid="signed-in-as">
               {t('account.signedInAs', { name: me.user.displayName })}
             </span>
+            <Link to="/account/pay" data-testid="to-pay" className={bandButton}>
+              {t('account.pay')}
+            </Link>
             <button
               type="button"
               data-testid="sign-out"

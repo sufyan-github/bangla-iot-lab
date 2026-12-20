@@ -29,7 +29,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `pnpm build && pnpm exec vite preview --port ${WEB_PORT} --strictPort`,
+      // These tests use the lab without an account: the sign-in wall (D-146) is off here.
+      command: `VITE_SIGN_IN_WALL=0 pnpm build && pnpm exec vite preview --port ${WEB_PORT} --strictPort`,
       url: `http://localhost:${WEB_PORT}`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

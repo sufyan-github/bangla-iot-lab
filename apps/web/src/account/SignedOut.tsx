@@ -33,7 +33,13 @@ type Step =
 
 export function SignedOut() {
   const { t } = useT();
-  const [step, setStep] = useState<Step>({ name: 'entry' });
+  // The sign-in wall's buttons open the page at a step: ?start=sign-in, new or class.
+  const [step, setStep] = useState<Step>(() => {
+    const start = new URLSearchParams(window.location.search).get('start');
+    return start === 'sign-in' || start === 'new' || start === 'class'
+      ? { name: start }
+      : { name: 'entry' };
+  });
   const go = (next: Step['name']) => setStep({ name: next } as Step);
 
   if (step.name === 'entry') {

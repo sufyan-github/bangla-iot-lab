@@ -26,6 +26,7 @@ import {
   type BreadboardSize,
   type WireStyle,
 } from '@banglalab/shared';
+import { track } from '../account/usage';
 import type {
   BleNote,
   BoardStatus,
@@ -577,7 +578,11 @@ export const useLab = create<LabState>((set, get) => {
     setProbes: (probes) => set({ probes }),
     setNotice: (notice) => set({ notice }),
     setRunning(running) {
-      if (running) signals.reset(get().probes);
+      if (running) {
+        signals.reset(get().probes);
+        // Starting the simulation counts as running a program (D-146); restarts do not.
+        if (!get().running) track('program-run');
+      }
       set(running ? { running, paused: false } : STOPPED);
     },
     setPaused(paused) {

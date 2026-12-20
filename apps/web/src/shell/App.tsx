@@ -3,6 +3,8 @@ import { NavLink, Route, Routes, useLocation } from 'react-router';
 import { LAB_ONLY } from '../api';
 import { useAccount } from '../account/client';
 import { HomePage } from '../home/HomePage';
+import { SignInWall } from './SignInWall';
+import { sendUsage, startUsage, track } from '../account/usage';
 import { useLocale, useT } from '../i18n';
 import { THEME_ORDER, useTheme, type ThemeChoice } from '../theme';
 import { useOnline } from './useOnline';
@@ -30,8 +32,8 @@ const EmailLinkPage = lazy(() =>
 const GuardianPage = lazy(() =>
   import('../account/EmailLink').then((m) => ({ default: m.GuardianPage })),
 );
-// The lab office and its component library load only when an owner opens it.
-const OwnerPage = lazy(() => import('../owner/OwnerPage'));
+// D-146: paying for a paid account by bKash.
+const PayPage = lazy(() => import('../account/PayPage').then((m) => ({ default: m.PayPage })));
 // A build with no server shows this in place of every account page.
 const LabOnlyPage = lazy(() => import('./LabOnlyPage').then((m) => ({ default: m.LabOnlyPage })));
 
@@ -98,10 +100,11 @@ function Header() {
       <NavLink to="/licences" className={link} data-testid="nav-licences">
         {t('nav.licences')}
       </NavLink>
+      {/* The lab office is its own app at /admin (D-146): a full page load, not a route. */}
       {me?.user.platformRole === 'platform_admin' && (
-        <NavLink to="/owner" className={link} data-testid="nav-owner">
+        <a href="/admin/" className={link({ isActive: false })} data-testid="nav-owner">
           {t('nav.owner')}
-        </NavLink>
+        </a>
       )}
     </>
   );
@@ -214,7 +217,52 @@ function Header() {
   );
 }
 
+/** The old address of the lab office: it moved to its own app (D-146). */
+function ToAdmin() {
+  useEffect(() => window.location.replace('/admin/'), []);
+  return null;
+}
+
+/**
+ * The sign-in wall (D-146) is on in every build with a server, except the one
+ * the older browser tests build (VITE_SIGN_IN_WALL=0), which use the lab
+ * without an account; the wall has its own tests.
+ */
+const SIGN_IN_WALL = !LAB_ONLY && import.meta.env.VITE_SIGN_IN_WALL !== '0';
+
+/** Pages anyone may open without signing in: signing in itself, and the licences. */
+const OPEN_PAGES = /^\/(account|licences)(\/|$)/;
+
 export function App() {
+  const me = useAccount((s) => s.me);
+  const { pathname } = useLocation();
+  // D-146: usage for the owner, while someone is signed in.
+  const signedIn = Boolean(me);
+  useEffect(() => (signedIn ? startUsage() : undefined), [signedIn]);
+  useEffect(() => {
+    if (!signedIn) return;
+    track('page-open', pathname);
+    void sendUsage();
+  }, [pathname, signedIn]);
+  // D-146: the lab is used signed in. Until the account is known, nothing flashes.
+  const walled = SIGN_IN_WALL && !OPEN_PAGES.test(pathname);
+  if (walled && me === undefined) {
+    return (
+      <div className="flex h-dvh flex-col">
+        <Header />
+      </div>
+    );
+  }
+  if (walled && me === null) {
+    return (
+      <div className="flex h-dvh flex-col">
+        <Header />
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <SignInWall />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex h-dvh flex-col">
       <Header />
@@ -235,7 +283,8 @@ export function App() {
             ) : (
               <>
                 <Route path="/account" element={<AccountPage />} />
-                <Route path="/owner" element={<OwnerPage />} />
+                <Route path="/account/pay" element={<PayPage />} />
+                <Route path="/owner" element={<ToAdmin />} />
                 <Route path="/account/verify" element={<EmailLinkPage expected="verify-email" />} />
                 <Route
                   path="/account/approve"
