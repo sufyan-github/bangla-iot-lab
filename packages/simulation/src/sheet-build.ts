@@ -25,19 +25,26 @@ export interface OneOutputTable {
   outputs: boolean[];
 }
 
+/** An expression as it was written: what each part of it does to what. */
+export type ExpressionTree =
+  | { op: 'in'; index: number }
+  | { op: 'const'; value: boolean }
+  | { op: 'not'; of: ExpressionTree }
+  | { op: 'and' | 'or' | 'xor'; of: ExpressionTree[] };
+
 /**
- * Reads an expression in A to D into its truth table, or null when it cannot
- * be read. The letters are A to F. OR is "+" (or "|"); AND is "·", "*", "&", "." or nothing between;
- * NOT is "'" or a bar after, or "!", "~" or "¬" before; brackets group; 0 and 1
- * are themselves. The table has as many inputs as the last letter used needs.
+ * Reads an expression into its tree, or null when it cannot be read. The
+ * letters are A to F. OR is "+" (or "|"); XOR is "⊕" or "^"; AND is "·", "*",
+ * "&", "." or nothing between; NOT is "'" or a bar after, or "!", "~" or "¬"
+ * before; brackets group; 0 and 1 are themselves. AND binds tightest, then
+ * XOR, then OR. A name and "=" in front ("Y = …") is left out. `inputs` is as
+ * many as the last letter used needs.
  */
-export function readExpression(text: string): OneOutputTable | null {
-  type Tree =
-    | { op: 'in'; index: number }
-    | { op: 'const'; value: boolean }
-    | { op: 'not'; of: Tree }
-    | { op: 'and' | 'or'; of: Tree[] };
-  const source = text.normalize('NFD').replace(/\s+/g, '');
+export function parseExpression(text: string): { tree: ExpressionTree; inputs: number } | null {
+  type Tree = ExpressionTree;
+  // "Y = A'B + AB'": the name of the output is not part of the expression.
+  const written = text.includes('=') ? text.slice(text.indexOf('=') + 1) : text;
+  const source = written.normalize('NFD').replace(/\s+/g, '');
   if (source.length === 0 || source.length > 200) return null;
   let at = 0;
   let last = -1;
@@ -45,13 +52,22 @@ export function readExpression(text: string): OneOutputTable | null {
   const startsFactor = (c: string | undefined) => c !== undefined && /[A-Fa-f01(!~¬]/.test(c);
 
   const sum = (): Tree | null => {
-    const terms = [product()];
+    const terms = [parity()];
     while (peek() === '+' || peek() === '|' || peek() === '∨') {
+      at++;
+      terms.push(parity());
+    }
+    if (terms.some((t) => t === null)) return null;
+    return terms.length === 1 ? terms[0]! : { op: 'or', of: terms as Tree[] };
+  };
+  const parity = (): Tree | null => {
+    const terms = [product()];
+    while (peek() === '⊕' || peek() === '^') {
       at++;
       terms.push(product());
     }
     if (terms.some((t) => t === null)) return null;
-    return terms.length === 1 ? terms[0]! : { op: 'or', of: terms as Tree[] };
+    return terms.length === 1 ? terms[0]! : { op: 'xor', of: terms as Tree[] };
   };
   const product = (): Tree | null => {
     const factors = [factor()];
@@ -97,29 +113,46 @@ export function readExpression(text: string): OneOutputTable | null {
 
   const tree = sum();
   if (!tree || at !== source.length) return null;
-  const inputs = Math.max(1, last + 1);
-  const value = (t: Tree, row: number): boolean => {
-    switch (t.op) {
-      case 'in':
-        return ((row >> (inputs - 1 - t.index)) & 1) === 1;
-      case 'const':
-        return t.value;
-      case 'not':
-        return !value(t.of, row);
-      case 'and':
-        return t.of.every((x) => value(x, row));
-      case 'or':
-        return t.of.some((x) => value(x, row));
-    }
+  return { tree, inputs: Math.max(1, last + 1) };
+}
+
+/** The value of an expression's tree on one row of its truth table (A is the highest bit). */
+export function expressionValue(tree: ExpressionTree, inputs: number, row: number): boolean {
+  switch (tree.op) {
+    case 'in':
+      return ((row >> (inputs - 1 - tree.index)) & 1) === 1;
+    case 'const':
+      return tree.value;
+    case 'not':
+      return !expressionValue(tree.of, inputs, row);
+    case 'and':
+      return tree.of.every((x) => expressionValue(x, inputs, row));
+    case 'or':
+      return tree.of.some((x) => expressionValue(x, inputs, row));
+    case 'xor':
+      return tree.of.filter((x) => expressionValue(x, inputs, row)).length % 2 === 1;
+  }
+}
+
+/**
+ * Reads an expression into its truth table, or null when it cannot be read
+ * (see parseExpression for what it reads).
+ */
+export function readExpression(text: string): OneOutputTable | null {
+  const parsed = parseExpression(text);
+  if (!parsed) return null;
+  const { tree, inputs } = parsed;
+  return {
+    inputs,
+    outputs: Array.from({ length: 1 << inputs }, (_, row) => expressionValue(tree, inputs, row)),
   };
-  return { inputs, outputs: Array.from({ length: 1 << inputs }, (_, row) => value(tree, row)) };
 }
 
 /** One element of the circuit before it is placed: a switch, a constant, or a gate and what feeds it. */
 type Node =
   | { op: 'in'; index: number }
   | { op: 'const'; value: boolean }
-  | { op: 'NOT' | 'AND' | 'OR' | 'NAND'; of: Node[] };
+  | { op: 'NOT' | 'AND' | 'OR' | 'NAND' | 'XOR'; of: Node[] };
 
 /** The most inputs a gate on the sheet takes. */
 const WIDEST = 4;
@@ -166,7 +199,7 @@ class Gates {
 }
 
 /** One gate over all of these, or a gate over gates when there are more than one may take. */
-function widest(op: 'OR' | 'AND', of: Node[]): Node {
+function widest(op: 'OR' | 'AND' | 'XOR', of: Node[]): Node {
   if (of.length === 1) return of[0]!;
   if (of.length <= WIDEST) return { op, of };
   const groups: Node[] = [];
@@ -244,6 +277,55 @@ export function circuitFromColumns(
   let roots = columns.map((column) => gates.sum(column));
   if (options.nand) roots = nandOnly(roots);
   return place(inputs, roots, false) ?? place(inputs, roots, true);
+}
+
+/**
+ * The circuit of an expression exactly as it was written, for the logic lab
+ * (D-147): a gate for each operation in it, in the order written, rather than
+ * the simplest circuit for its table. The same input inverted twice shares
+ * one NOT, as on paper. Null when it cannot be read or would not fit.
+ */
+export function circuitFromExpression(text: string): LogicSheet | null {
+  const parsed = parseExpression(text);
+  if (!parsed || parsed.inputs > LETTERS.length) return null;
+  const switches: Node[] = Array.from({ length: parsed.inputs }, (_, index) => ({
+    op: 'in',
+    index,
+  }));
+  const inverted = new Map<number, Node>();
+  const constants = new Map<boolean, Node>();
+  const build = (tree: ExpressionTree): Node => {
+    switch (tree.op) {
+      case 'in':
+        return switches[tree.index]!;
+      case 'const':
+        if (!constants.has(tree.value))
+          constants.set(tree.value, { op: 'const', value: tree.value });
+        return constants.get(tree.value)!;
+      case 'not':
+        if (tree.of.op === 'in') {
+          const index = tree.of.index;
+          if (!inverted.has(index)) inverted.set(index, { op: 'NOT', of: [switches[index]!] });
+          return inverted.get(index)!;
+        }
+        return { op: 'NOT', of: [build(tree.of)] };
+      case 'and':
+        return widest('AND', tree.of.map(build));
+      case 'or':
+        return widest('OR', tree.of.map(build));
+      case 'xor':
+        return widest('XOR', tree.of.map(build));
+    }
+  };
+  const root = build(parsed.tree);
+  return place(parsed.inputs, [root], false) ?? place(parsed.inputs, [root], true);
+}
+
+/** How many gates a circuit uses: everything but its switches, constants and lamps. */
+export function gateCount(sheet: LogicSheet): number {
+  return sheet.elements.filter(
+    (e) => e.kind !== 'input' && e.kind !== 'output' && e.kind !== 'const',
+  ).length;
 }
 
 /** Lays the gates out in columns on a sheet, normal or large; null when they do not fit. */

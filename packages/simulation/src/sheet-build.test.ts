@@ -1,7 +1,13 @@
 import { SHEET_GATES, isLogicSheet } from '@banglalab/shared';
 import { describe, expect, it } from 'vitest';
 import { sheetTruthTable } from './sheet';
-import { circuitFromColumns, circuitFromTable, readExpression } from './sheet-build';
+import {
+  circuitFromColumns,
+  circuitFromExpression,
+  circuitFromTable,
+  gateCount,
+  readExpression,
+} from './sheet-build';
 
 /** The output column of a built circuit, read back through the sheet's own truth table. */
 const column = (inputs: number, outputs: boolean[], nand = false) => {
@@ -9,6 +15,10 @@ const column = (inputs: number, outputs: boolean[], nand = false) => {
   expect(isLogicSheet(sheet)).toBe(true);
   return { sheet, back: sheetTruthTable(sheet)!.rows.map((row) => row.outputs[0]) };
 };
+
+/** A built circuit's own truth table, read by the sheet, as one output column. */
+const circuitTable = (sheet: Parameters<typeof sheetTruthTable>[0]) =>
+  sheetTruthTable(sheet)!.rows.map((row) => row.outputs[0]);
 
 /** A fixed run of pseudo-random numbers, so the test is the same every time. */
 function* numbers(seed: number) {
@@ -30,8 +40,13 @@ describe('a circuit from a truth table or an expression', () => {
       outputs: [false, true, false, true, false, true, false, true],
     });
     expect(readExpression('1')).toEqual({ inputs: 1, outputs: [true, true] });
-    for (const bad of ['', 'A +', 'G', '(A', 'A)', 'A ^ B', 'A'.repeat(201)])
+    for (const bad of ['', 'A +', 'G', '(A', 'A)', 'A ^', 'A'.repeat(201)])
       expect(readExpression(bad), bad).toBeNull();
+    // XOR (D-147), binding looser than AND and tighter than OR, and a name in front.
+    expect(readExpression('A ^ B')?.outputs).toEqual([false, true, true, false]);
+    expect(readExpression('Y = A ⊕ B')?.outputs).toEqual([false, true, true, false]);
+    expect(readExpression('A ⊕ B + C')?.outputs).toEqual(readExpression('(A ⊕ B) + C')?.outputs);
+    expect(readExpression("A ⊕ BC'")?.outputs).toEqual(readExpression("A ⊕ (BC')")?.outputs);
   });
 
   it('builds a circuit with the same table, with AND, OR and NOT or with NAND alone', () => {
@@ -118,5 +133,28 @@ describe('a circuit from a truth table or an expression', () => {
     const big = circuitFromTable({ inputs: 5, outputs: five })!;
     expect(big.large).toBe(true);
     expect(sheetTruthTable(big)!.rows.map((r) => r.outputs[0])).toEqual(five);
+  });
+});
+
+describe('the circuit of an expression as written (D-147)', () => {
+  it('has a gate for each operation written, and works as the expression does', () => {
+    const text = "Y = A'B + AB' + AB";
+    const sheet = circuitFromExpression(text)!;
+    const kinds = sheet.elements.map((e) => e.kind).sort();
+    // Two NOTs (A', B'), three ANDs, one OR; switches A and B; lamp Y.
+    expect(kinds).toEqual(['AND', 'AND', 'AND', 'NOT', 'NOT', 'OR', 'input', 'input', 'output']);
+    expect(gateCount(sheet)).toBe(6);
+    expect(circuitTable(sheet)).toEqual(readExpression(text)!.outputs);
+    // The simplest circuit of the same table is one OR gate.
+    expect(gateCount(circuitFromTable(readExpression(text)!)!)).toBe(1);
+  });
+
+  it('builds XOR, nested brackets and NOT of a bracket as written', () => {
+    for (const text of ["(A + B)' C", 'A ⊕ B ⊕ C', "((A B)' + C)(D + A')", '1', "A'"]) {
+      const sheet = circuitFromExpression(text);
+      expect(sheet, text).not.toBeNull();
+      expect(circuitTable(sheet!), text).toEqual(readExpression(text)!.outputs);
+    }
+    expect(circuitFromExpression('A +')).toBeNull();
   });
 });

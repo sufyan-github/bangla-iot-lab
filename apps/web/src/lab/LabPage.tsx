@@ -591,7 +591,10 @@ export function LabPage() {
   // A project made from a lesson opens at its lesson.
   useEffect(() => setTab(hasLesson ? 'lesson' : 'circuit'), [hasLesson]);
   /** The breadboard is where the circuit is built; the diagram is the same circuit as a schematic. */
-  const [view, setView] = useState<'board' | 'diagram' | 'sheet'>('board');
+  // ?view=sheet opens at the logic sheet, as from the logic lab (D-147).
+  const [view, setView] = useState<'board' | 'diagram' | 'sheet'>(() =>
+    new URLSearchParams(window.location.search).get('view') === 'sheet' ? 'sheet' : 'board',
+  );
   // A lesson on the logic sheet opens there.
   const sheetLesson = useLessonState((s) => s.lesson?.sheet === true);
   useEffect(() => {

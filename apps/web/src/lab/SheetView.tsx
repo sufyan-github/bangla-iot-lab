@@ -87,7 +87,7 @@ const LEFT: Point = { x: -1, y: 0 };
  * Where a port sits, in grid steps: inputs on the left edge and outputs on the
  * right, turned round with the element when it faces another way.
  */
-function portPoint(element: SheetElement, port: string): Point {
+export function portPoint(element: SheetElement, port: string): Point {
   const { inputs, outputs } = sheetPorts(element);
   const side = inputs.includes(port) ? inputs : outputs;
   const index = side.indexOf(port);
@@ -101,7 +101,7 @@ function portPoint(element: SheetElement, port: string): Point {
 }
 
 /** The way out of an element at a port, one grid step: right of an output, left of an input, turned. */
-function portOutward(element: SheetElement, port: string): Point {
+export function portOutward(element: SheetElement, port: string): Point {
   const [dx, dy] = TURN[element.facing ?? 'east'](
     sheetPorts(element).inputs.includes(port) ? -1 : 1,
     0,
@@ -114,7 +114,7 @@ function portOutward(element: SheetElement, port: string): Point {
  * drawn in right angles; leaving and reaching a turned element the way its
  * pins point. `mid` is where the student moved its upright run to.
  */
-function wirePoints(
+export function wirePoints(
   a: Point,
   b: Point,
   out: Point = RIGHT,
@@ -143,7 +143,7 @@ function wirePoints(
     b,
   ];
 }
-const pathOf = (points: Point[]) =>
+export const pathOf = (points: Point[]) =>
   points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x * CELL} ${p.y * CELL}`).join('');
 /** A wire's path, drawn in right angles. */
 const wirePath = (a: Point, b: Point, out?: Point, into?: Point) =>

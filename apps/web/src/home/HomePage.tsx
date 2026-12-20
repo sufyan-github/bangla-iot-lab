@@ -162,6 +162,19 @@ export function HomePage() {
                 <span aria-hidden>＋</span>
                 {t('home.new')}
               </button>
+              {/* D-147: gates, truth tables and Boolean equations, in a lab of their own. */}
+              <Link
+                to="/logic"
+                data-testid="home-logic"
+                title={t('home.logicAbout')}
+                className="btn min-h-12 flex-col items-start gap-0 border-2 border-amber px-6 leading-tight text-chalk hover:bg-chalk/10"
+              >
+                <span className="text-lg font-bold">
+                  <span aria-hidden>⊕ </span>
+                  {t('home.logic')}
+                </span>
+                <span className="text-xs font-normal text-chalk/80">{t('home.logicAbout')}</span>
+              </Link>
               <Link
                 to="/lessons"
                 data-testid="home-lessons"

@@ -32,6 +32,10 @@ const EmailLinkPage = lazy(() =>
 const GuardianPage = lazy(() =>
   import('../account/EmailLink').then((m) => ({ default: m.GuardianPage })),
 );
+// D-147: the digital logic lab.
+const LogicLabPage = lazy(() =>
+  import('../logic/LogicLabPage').then((m) => ({ default: m.LogicLabPage })),
+);
 // D-146: paying for a paid account by bKash.
 const PayPage = lazy(() => import('../account/PayPage').then((m) => ({ default: m.PayPage })));
 // A build with no server shows this in place of every account page.
@@ -273,6 +277,7 @@ export function App() {
             <Route path="/lab/:projectId" element={<LabPage />} />
             <Route path="/lessons" element={<LessonsPage />} />
             <Route path="/glossary" element={<GlossaryPage />} />
+            <Route path="/logic" element={<LogicLabPage />} />
             <Route path="/licences" element={<LicencesPage />} />
             <Route path="/esp32" element={<Esp32Page />} />
             {LAB_ONLY ? (

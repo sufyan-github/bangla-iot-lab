@@ -3155,3 +3155,25 @@ Chosen by the owner on 20 December 2026. Nothing of it is built yet.
   fit; PBKDF2 from Web Crypto needs a measurement on a deployed Worker), or
   sign-in without passwords. A lawyer's word on requiring children to sign in
   and on recording their use, under the Personal Data Protection Act 2026.
+
+## D-147 — The digital logic lab
+
+Chosen by the owner on 20 December 2026, from a mock-up.
+
+- **Way in.** A "ডিজিটাল লজিক ল্যাব" button on the home page, between a new
+  circuit and the kit's lessons, with "logic gates · truth tables · Boolean
+  equations" under it; it opens `/logic`.
+- **An equation in.** A to F, `+` for OR, letters side by side for AND, `'`
+  (or the ways of D-130) for NOT, and now `⊕` or `^` for XOR, binding looser
+  than AND and tighter than OR; a name and `=` in front (`Y = …`) is left out.
+- **What comes out.** The truth table, which the student may also fill in and
+  have checked, row by row, with the right value said for each wrong row; the
+  simplest sum of products by K-map (D-090), with how many gates it saves and
+  the K-map itself for two to four inputs; the circuit exactly as the
+  equation is written (`circuitFromExpression`: a gate for each operation, an
+  input inverted twice sharing one NOT); and, on a button, the circuit of the
+  simplest form, from NAND gates only if chosen.
+- **Drawn as the logic sheet draws.** Both circuits use the sheet's own gate
+  symbols and wires, with switches for the inputs that light the wires that
+  carry 1; either opens on the logic sheet (`/lab/…?view=sheet`) to be run
+  and changed.
