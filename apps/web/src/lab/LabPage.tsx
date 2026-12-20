@@ -24,6 +24,7 @@ import { RunCheckCard, useRunCheckWatch } from '../lessons/RunCheck';
 import { TutorButton, TutorCard, useTutorWatch } from './Tutor';
 import { TimeControls } from './TimeControls';
 import { useLessonState } from '../lessons/progress';
+import { saveToAccountSoon } from '../account/autosave';
 import { track } from '../account/usage';
 import { setBuzzing } from './sound';
 import { matchingStarter } from './starters';
@@ -73,7 +74,11 @@ function useAutosave(enabled: boolean) {
         useLab.getState();
       if (!projectId) return;
       projectStore.save(projectId, { name, circuit, programs, settings, sheet, observations }).then(
-        () => setSaveState('saved'),
+        () => {
+          setSaveState('saved');
+          // Then to the account, once the circuit has been left alone (D-146).
+          saveToAccountSoon(projectId);
+        },
         () => setSaveState('error'),
       );
     };

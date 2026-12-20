@@ -14,7 +14,7 @@ export interface CloudProject {
  * logic sheet and the observation table. The compiled firmware stays behind
  * (it is large, and is built again on upload).
  */
-function documentOf(project: ProjectRecord) {
+export function documentOf(project: ProjectRecord) {
   const programs: Record<string, BoardProgram> = {};
   for (const [boardId, program] of Object.entries(project.programs)) {
     programs[boardId] = { ...program, hex: null, hexSource: null };
