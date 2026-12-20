@@ -1680,6 +1680,25 @@ export const bn = {
   'logic.nand': 'শুধু NAND গেট দিয়ে',
   'logic.openSheet': 'লজিক শিটে খুলে চালাও',
   'logic.tooBig': 'এই সার্কিট লজিক শিটে আঁটে না।',
+  // D-148: the logic lab's three tabs.
+  'logic.tab.equation': 'সমীকরণ থেকে',
+  'logic.tab.sheet': 'লজিক শিট',
+  'logic.tab.mine': 'আমার লজিক সার্কিট ও পাঠ',
+  'logic.untitled': 'নামহীন লজিক সার্কিট',
+  'logic.newSheet': 'নতুন খালি শিট',
+  'logic.sheetEmpty':
+    'এখানে ল্যাবের লজিক শিট: গেট বসাও, তার জোড়ো, সুইচ টিপে চালাও। একটা নতুন শিট খোলো, বা আগে বানানো একটা বেছে নাও।',
+  'logic.sheetName': 'সার্কিটের নাম',
+  'logic.saving': 'সেভ হচ্ছে…',
+  'logic.saved': 'সেভ হয়েছে',
+  'logic.saveError': 'সেভ হয়নি',
+  'logic.openInLab': 'সাধারণ ল্যাবে খোলো',
+  'logic.missing': 'এই সার্কিটটা এই ডিভাইসে নেই।',
+  'logic.mine': 'আমার লজিক সার্কিট',
+  'logic.mineEmpty': 'এখনো কোনো লজিক সার্কিট নেই। সমীকরণ থেকে একটা বানাও, বা নতুন খালি শিট খোলো।',
+  'logic.mineMeta': '{gates}টি উপাদান · {when}',
+  'logic.lessonStart': 'পাঠ শুরু করো',
+  'logic.lessonContinue': 'যেখানে ছিলে সেখান থেকে চালিয়ে যাও',
 } as const;
 
 export type MessageKey = keyof typeof bn;
@@ -3400,4 +3419,22 @@ export const en: Record<MessageKey, string> = {
   'logic.nand': 'NAND gates only',
   'logic.openSheet': 'Open on the logic sheet and run it',
   'logic.tooBig': 'This circuit does not fit on the logic sheet.',
+  'logic.tab.equation': 'From an equation',
+  'logic.tab.sheet': 'Logic sheet',
+  'logic.tab.mine': 'My logic circuits and lessons',
+  'logic.untitled': 'Untitled logic circuit',
+  'logic.newSheet': 'New blank sheet',
+  'logic.sheetEmpty':
+    'Here is the lab’s logic sheet: place gates, join wires, and flip switches to run it. Open a new sheet, or choose one you made.',
+  'logic.sheetName': 'Circuit name',
+  'logic.saving': 'Saving…',
+  'logic.saved': 'Saved',
+  'logic.saveError': 'Not saved',
+  'logic.openInLab': 'Open in the lab',
+  'logic.missing': 'This circuit is not on this device.',
+  'logic.mine': 'My logic circuits',
+  'logic.mineEmpty': 'No logic circuits yet. Make one from an equation, or open a new blank sheet.',
+  'logic.mineMeta': '{gates} elements · {when}',
+  'logic.lessonStart': 'Start the lesson',
+  'logic.lessonContinue': 'Carry on where you left off',
 };

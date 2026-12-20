@@ -3177,3 +3177,23 @@ Chosen by the owner on 20 December 2026, from a mock-up.
   symbols and wires, with switches for the inputs that light the wires that
   carry 1; either opens on the logic sheet (`/lab/…?view=sheet`) to be run
   and changed.
+
+## D-148 — The logic sheet inside the digital logic lab
+
+Chosen by the owner on 20 December 2026, from a mock-up, so the whole of the
+logic work is in one place.
+
+- **Three tabs** on `/logic`: from an equation (D-147), the logic sheet, and
+  my logic circuits with the logic lessons. The tab and the circuit are in the
+  address (`?tab=sheet&p=…`).
+- **The same editor.** The logic sheet tab is the lab's own `SheetView`, not a
+  copy, on a circuit of its own: every part, tool, truth table, K-map, timing
+  diagram and test vector is there, and changes to the sheet reach both
+  places. Opening and saving are the lab's (now `lab/project-hooks.ts`): to
+  the device at once and to the account by itself (D-146).
+- **From the equation** "open on the logic sheet" stays on the page and opens
+  the sheet tab; "open in the lab" opens the same circuit in the lab.
+- **Mine** lists the circuits with something on the logic sheet (not those
+  of lessons), and the digital logic lessons as the lessons page groups them;
+  a lesson opens in the lab, where its steps are shown.
+- The lab's own logic sheet view stays as it was.

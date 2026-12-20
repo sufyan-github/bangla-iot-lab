@@ -1,0 +1,90 @@
+import { useEffect, useState } from 'react';
+import { saveToAccountSoon } from '../account/autosave';
+import { track } from '../account/usage';
+import { useLessonState } from '../lessons/progress';
+import { projectStore } from '../storage/projects';
+import { useLab } from './store';
+
+/*
+ * Opening a project into the lab's store and saving it as it changes: shared
+ * by the lab page and the digital logic lab's sheet (D-147), so a circuit is
+ * opened and kept the same way wherever it is edited.
+ */
+
+const SAVE_DELAY_MS = 400;
+
+/** Opens the project in the URL, and closes it when the page is left. */
+export function useProject(id: string | undefined) {
+  const [status, setStatus] = useState<'loading' | 'ready' | 'missing'>('loading');
+  useEffect(() => {
+    let cancelled = false;
+    setStatus('loading');
+    void projectStore
+      .get(id ?? '')
+      .catch(() => undefined)
+      .then((project) => {
+        if (cancelled) return;
+        if (project) {
+          useLab.getState().open(project);
+          useLessonState.getState().open(project.id, project.lesson);
+          if (project.lesson) track('lesson-open', project.lesson.id);
+        }
+        setStatus(project ? 'ready' : 'missing');
+      });
+    return () => {
+      cancelled = true;
+      useLab.getState().close();
+      useLessonState.getState().close();
+    };
+  }, [id]);
+  return status;
+}
+
+/** Saves to this device shortly after every change, and immediately when the page is hidden. */
+export function useAutosave(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const save = () => {
+      clearTimeout(timer);
+      timer = undefined;
+      const { projectId, name, circuit, programs, settings, sheet, observations, setSaveState } =
+        useLab.getState();
+      if (!projectId) return;
+      projectStore.save(projectId, { name, circuit, programs, settings, sheet, observations }).then(
+        () => {
+          setSaveState('saved');
+          // Then to the account, once the circuit has been left alone (D-146).
+          saveToAccountSoon(projectId);
+        },
+        () => setSaveState('error'),
+      );
+    };
+    const unsubscribe = useLab.subscribe((state, previous) => {
+      if (
+        state.circuit === previous.circuit &&
+        state.name === previous.name &&
+        state.programs === previous.programs &&
+        state.settings === previous.settings &&
+        state.sheet === previous.sheet &&
+        state.observations === previous.observations
+      ) {
+        return;
+      }
+      if (state.projectId !== previous.projectId) return; // a project was just opened
+      state.setSaveState('saving');
+      clearTimeout(timer);
+      timer = setTimeout(save, SAVE_DELAY_MS);
+    });
+    const flush = () => timer !== undefined && save();
+    document.addEventListener('visibilitychange', flush);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      unsubscribe();
+      document.removeEventListener('visibilitychange', flush);
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, [enabled]);
+}

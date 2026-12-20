@@ -5,7 +5,6 @@ import { Suspense, lazy, useEffect, useRef, useState, type ReactNode, type RefOb
 import { Link, useParams } from 'react-router';
 import { useT } from '../i18n';
 import { simulation } from '../sim/client';
-import { projectStore } from '../storage/projects';
 import { Canvas } from './Canvas';
 import { Diagram } from './diagram/Diagram';
 import { CodePanel } from './CodePanel';
@@ -24,91 +23,12 @@ import { RunCheckCard, useRunCheckWatch } from '../lessons/RunCheck';
 import { TutorButton, TutorCard, useTutorWatch } from './Tutor';
 import { TimeControls } from './TimeControls';
 import { useLessonState } from '../lessons/progress';
-import { saveToAccountSoon } from '../account/autosave';
-import { track } from '../account/usage';
 import { setBuzzing } from './sound';
 import { matchingStarter } from './starters';
 import { useLab } from './store';
+import { useAutosave, useProject } from './project-hooks';
 import { useRail, useWorkspace } from './workspace';
 import { ObservationsPanel, useAutoReadingsTimer } from './Observations';
-
-const SAVE_DELAY_MS = 400;
-
-/** Opens the project in the URL, and closes it when the page is left. */
-function useProject(id: string | undefined) {
-  const [status, setStatus] = useState<'loading' | 'ready' | 'missing'>('loading');
-  useEffect(() => {
-    let cancelled = false;
-    setStatus('loading');
-    void projectStore
-      .get(id ?? '')
-      .catch(() => undefined)
-      .then((project) => {
-        if (cancelled) return;
-        if (project) {
-          useLab.getState().open(project);
-          useLessonState.getState().open(project.id, project.lesson);
-          if (project.lesson) track('lesson-open', project.lesson.id);
-        }
-        setStatus(project ? 'ready' : 'missing');
-      });
-    return () => {
-      cancelled = true;
-      useLab.getState().close();
-      useLessonState.getState().close();
-    };
-  }, [id]);
-  return status;
-}
-
-/** Saves to this device shortly after every change, and immediately when the page is hidden. */
-function useAutosave(enabled: boolean) {
-  useEffect(() => {
-    if (!enabled) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    const save = () => {
-      clearTimeout(timer);
-      timer = undefined;
-      const { projectId, name, circuit, programs, settings, sheet, observations, setSaveState } =
-        useLab.getState();
-      if (!projectId) return;
-      projectStore.save(projectId, { name, circuit, programs, settings, sheet, observations }).then(
-        () => {
-          setSaveState('saved');
-          // Then to the account, once the circuit has been left alone (D-146).
-          saveToAccountSoon(projectId);
-        },
-        () => setSaveState('error'),
-      );
-    };
-    const unsubscribe = useLab.subscribe((state, previous) => {
-      if (
-        state.circuit === previous.circuit &&
-        state.name === previous.name &&
-        state.programs === previous.programs &&
-        state.settings === previous.settings &&
-        state.sheet === previous.sheet &&
-        state.observations === previous.observations
-      ) {
-        return;
-      }
-      if (state.projectId !== previous.projectId) return; // a project was just opened
-      state.setSaveState('saving');
-      clearTimeout(timer);
-      timer = setTimeout(save, SAVE_DELAY_MS);
-    });
-    const flush = () => timer !== undefined && save();
-    document.addEventListener('visibilitychange', flush);
-    window.addEventListener('pagehide', flush);
-    return () => {
-      unsubscribe();
-      document.removeEventListener('visibilitychange', flush);
-      window.removeEventListener('pagehide', flush);
-      flush();
-    };
-  }, [enabled]);
-}
 
 /**
  * While the circuit is switched on, keeps the simulation worker in step with
