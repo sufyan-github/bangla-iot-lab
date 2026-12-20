@@ -25,3 +25,34 @@ describe('sending through Resend', () => {
     expect(seen[0]!.body).toMatchObject({ to: ['student@example.com'], subject: 'Hello' });
   });
 });
+
+describe('the designed emails (D-149)', () => {
+  it('come as HTML and plain text, with names made safe in the HTML', async () => {
+    const { accountEmails } = await import('./emails');
+    const mail = accountEmails('https://lab.example').verify(
+      'a@example.com',
+      '<script>alert(1)</script> রহিম',
+      'TOKEN123',
+    );
+    expect(mail.text).toContain('https://lab.example/account/verify#TOKEN123');
+    expect(mail.html).toContain('href="https://lab.example/account/verify#TOKEN123"');
+    expect(mail.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; রহিম');
+    expect(mail.html).not.toContain('<script>');
+    expect(mail.html).toContain('অ্যাকাউন্ট চালু করো');
+  });
+
+  it('give every kind of email a design', async () => {
+    const { accountEmails } = await import('./emails');
+    const emails = accountEmails('https://lab.example');
+    for (const mail of [
+      emails.alreadyHave('a@example.com'),
+      emails.approve('g@example.com', 'তুহিন', 'tuhin.07', 'T'),
+      emails.reset('a@example.com', 'Rahim', 'T', false),
+      emails.reset('g@example.com', 'তুহিন', 'T', true),
+      emails.close('g@example.com', 'তুহিন', 'tuhin.07', 'T'),
+    ]) {
+      expect(mail.html).toMatch(/^<!doctype html>/);
+      expect(mail.text.length).toBeGreaterThan(40);
+    }
+  });
+});

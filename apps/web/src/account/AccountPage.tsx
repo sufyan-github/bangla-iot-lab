@@ -1,11 +1,15 @@
 import { prehashPassword } from '@banglalab/shared/password';
 import { LESSONS } from '@banglalab/lessons';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useT } from '../i18n';
 import { LedRow, ledsFor } from '../shell/LedRow';
-import { bandButton, PageBand } from '../shell/PageBand';
-import { call, useAccount, type ClassSummary, type Learner } from './client';
+import { PageBand } from '../shell/PageBand';
+import { ResumeLesson } from '../lessons/ResumeLesson';
+import { projectStore } from '../storage/projects';
+import { call, useAccount, type ClassSummary, type Learner, type Me } from './client';
+import { PlanCard, ProfileBand, ProfileStats } from './Profile';
 import { LabPass } from './LabPass';
 import { SignedOut } from './SignedOut';
 import { Field, Problem, ShownOnce, input, primary, secondary, useSubmit } from './ui';
@@ -819,7 +823,7 @@ function LinkToHandOn({ link, about }: { link: string; about: string }) {
 }
 
 /** One's own password, and signing out on every device. */
-function MyAccount() {
+function MyAccount({ withClose = true }: { withClose?: boolean }) {
   const { t } = useT();
   const signOut = useAccount((s) => s.signOut);
   const signInName = useAccount((s) => s.me?.user.signInName ?? '');
@@ -903,7 +907,7 @@ function MyAccount() {
           {t('account.signOutEverywhere')}
         </button>
       </div>
-      <CloseAccount withPassword />
+      {withClose && <CloseAccount withPassword />}
     </section>
   );
 }
@@ -1004,6 +1008,7 @@ function LearnerHome() {
   const [confirmKey, setConfirmKey] = useState(false);
   const [newKey, setNewKey] = useState<string | null>(null);
   const join = useSubmit();
+  const localProjects = useQuery({ queryKey: ['projects'], queryFn: projectStore.list });
   useEffect(() => {
     void call<{ assignments: typeof assigned }>('/v1/assignments').then((answer) => {
       if (answer.ok) setAssigned(answer.value.assignments);
@@ -1016,229 +1021,269 @@ function LearnerHome() {
     LESSONS.find((l) => l.id === lessonId)?.title[locale] ?? lessonId;
 
   return (
-    <div className="space-y-8" data-testid="learner-home">
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold">
-          {t('account.welcome', { name: me.user.displayName })}
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/lessons" className={primary}>
-            {t('account.goLessons')}
-          </Link>
-          <Link to="/" className={secondary}>
-            {t('account.goProjects')}
-          </Link>
-        </div>
-      </section>
-
-      <section className="space-y-2" data-testid="my-progress">
-        <h2 className="text-lg font-semibold">{t('account.myProgress')}</h2>
-        {progress === null ? (
-          <p className="text-sm text-ink-soft">{t('account.loading')}</p>
-        ) : progress.length === 0 ? (
-          <p className="text-sm text-ink-soft">{t('account.noProgress')}</p>
-        ) : (
-          <ul className="space-y-2">
-            {progress.map((row) => {
-              const total = LESSONS.find((l) => l.id === row.lessonId)?.steps.length ?? 0;
-              const shown = row.done ? total : Math.min(row.steps, total);
-              return (
-                <li
-                  key={row.lessonId}
-                  data-testid="progress-lesson"
-                  data-lesson={row.lessonId}
-                  data-done={row.done}
-                  className="rounded-[var(--radius-card)] border border-line bg-surface p-4"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="flex-1 font-semibold">{title(row.lessonId)}</span>
-                    {row.done ? (
-                      <span className="rounded-full bg-mat-soft px-2 py-0.5 text-xs font-medium text-accent">
-                        {t('account.lessonDone')}
-                      </span>
-                    ) : (
-                      <span className="text-sm text-ink-soft">
-                        {t('account.stepsDone', { done: number(shown), total: number(total) })}
-                      </span>
-                    )}
-                    <Link
-                      to={`/lessons#${row.lessonId}`}
-                      className="font-medium text-accent underline"
-                    >
-                      {t('account.openLesson')}
-                    </Link>
-                  </div>
-                  {total > 0 && (
-                    <LedRow
-                      className="mt-2"
-                      leds={ledsFor(shown, total)}
-                      label={t('account.stepsDone', { done: number(shown), total: number(total) })}
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      {me.classes.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold">{t('account.yourClasses')}</h2>
-          <ul className="space-y-2">
-            {me.classes.map((item) => (
-              <li
-                key={item.classId}
-                className="rounded-[var(--radius-card)] border border-line bg-surface p-4"
-              >
-                <span className="font-semibold">{item.className}</span> ·{' '}
-                {t('account.grade', { grade: number(item.grade) })}
-                <p className="text-sm text-ink-soft">
-                  {t('account.youAre', { name: item.pseudonym })}
-                </p>
-              </li>
-            ))}
-          </ul>
-          <h2 className="pt-4 text-lg font-semibold">{t('account.setForYou')}</h2>
-          {assigned.length === 0 ? (
-            <p className="text-sm text-ink-soft">{t('account.noLessons')}</p>
-          ) : (
-            <ul className="space-y-2" data-testid="assigned-lessons">
-              {assigned.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-4"
-                >
-                  <span className="flex-1 font-semibold">{title(item.lessonId)}</span>
-                  {item.dueAt && (
-                    <span className="text-sm text-ink-soft">
-                      {t('account.dueBy', { date: new Date(item.dueAt).toLocaleDateString() })}
-                    </span>
-                  )}
-                  <Link
-                    to={`/lessons#${item.lessonId}`}
-                    className="font-medium text-accent underline"
-                  >
-                    {t('account.openLesson')}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-
-      {me.user.username && (
-        <section className="space-y-1" data-testid="own-sign-in">
-          <p className="font-medium">{t('account.signInName', { name: me.user.username })}</p>
-          <p className="text-sm text-ink-soft">{t('account.ownForgot')}</p>
-        </section>
-      )}
-
-      {/* Adults on their own have no classes to join: classes are for learners. */}
-      {me.user.kind === 'learner' && (
-        <form
-          data-testid="learner-join-class"
-          className="space-y-3 rounded-[var(--radius-card)] border border-line bg-paper p-4"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            const done = await join.submit<{ className: string }>('/v1/join', {
-              code,
-              pseudonym: nickname,
-            });
-            if (done) {
-              setJoinedClass(done.className);
-              setCode('');
-              await refresh();
-            }
-          }}
-        >
-          <h2 className="text-lg font-semibold">{t('account.joinAClass')}</h2>
-          <p className="text-sm text-ink-soft">{t('account.joinAClassAbout')}</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={t('account.classCode')}>
-              <input
-                data-testid="learner-class-code"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                required
-                autoCapitalize="characters"
-                className={`${input} font-mono tracking-widest`}
-              />
-            </Field>
-            <Field label={t('account.pseudonym')}>
-              <input
-                value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
-                required
-                minLength={2}
-                maxLength={24}
-                className={input}
-              />
-            </Field>
-          </div>
-          <Problem error={join.error} />
-          {joinedClass && (
-            <p role="status" className="text-sm font-medium text-accent">
-              {t('account.joinedClass', { name: joinedClass })}
-            </p>
-          )}
-          <button
-            type="submit"
-            data-testid="learner-class-submit"
-            disabled={join.busy}
-            className={secondary}
-          >
-            {t('account.join')}
-          </button>
-        </form>
-      )}
-
-      {me.user.account === 'individual' && me.user.kind === 'adult' && <MyAccount />}
-      {me.user.username && <MyAccount />}
-
-      {me.user.account === 'class' && <CloseAccount withPassword={false} />}
-
-      {/* A key is how a class learner signs in; others have a password. */}
-      {me.user.account === 'class' && (
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold">{t('account.yourKeyTitle')}</h2>
-          <p className="text-sm text-ink-soft">{t('account.newOwnKeyAbout')}</p>
-          {newKey && (
-            <div data-testid="own-new-key">
-              <LabPass
-                nickname={me.user.displayName}
-                className={me.classes[0]?.className}
-                passKey={newKey}
-              />
+    <div className="space-y-6" data-testid="learner-home">
+      <ProfileStats me={me} />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold">{t('profile.learning')}</h2>
+            <div className="flex flex-wrap gap-2">
+              <Link to="/lessons" className={primary}>
+                {t('account.goLessons')}
+              </Link>
+              <Link to="/" className={secondary}>
+                {t('account.goProjects')}
+              </Link>
             </div>
+          </div>
+          <ResumeLesson projects={localProjects.data ?? []} />
+          <section className="space-y-2" data-testid="my-progress">
+            <h2 className="text-lg font-semibold">{t('account.myProgress')}</h2>
+            {progress === null ? (
+              <p className="text-sm text-ink-soft">{t('account.loading')}</p>
+            ) : progress.length === 0 ? (
+              <p className="text-sm text-ink-soft">{t('account.noProgress')}</p>
+            ) : (
+              <ul className="space-y-2">
+                {progress.map((row) => {
+                  const total = LESSONS.find((l) => l.id === row.lessonId)?.steps.length ?? 0;
+                  const shown = row.done ? total : Math.min(row.steps, total);
+                  return (
+                    <li
+                      key={row.lessonId}
+                      data-testid="progress-lesson"
+                      data-lesson={row.lessonId}
+                      data-done={row.done}
+                      className="rounded-[var(--radius-card)] border border-line bg-surface p-4"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="flex-1 font-semibold">{title(row.lessonId)}</span>
+                        {row.done ? (
+                          <span className="rounded-full bg-mat-soft px-2 py-0.5 text-xs font-medium text-accent">
+                            {t('account.lessonDone')}
+                          </span>
+                        ) : (
+                          <span className="text-sm text-ink-soft">
+                            {t('account.stepsDone', { done: number(shown), total: number(total) })}
+                          </span>
+                        )}
+                        <Link
+                          to={`/lessons#${row.lessonId}`}
+                          className="font-medium text-accent underline"
+                        >
+                          {t('account.openLesson')}
+                        </Link>
+                      </div>
+                      {total > 0 && (
+                        <LedRow
+                          className="mt-2"
+                          leds={ledsFor(shown, total)}
+                          label={t('account.stepsDone', {
+                            done: number(shown),
+                            total: number(total),
+                          })}
+                        />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+          {me.classes.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="text-lg font-semibold">{t('account.yourClasses')}</h2>
+              <ul className="space-y-2">
+                {me.classes.map((item) => (
+                  <li
+                    key={item.classId}
+                    className="rounded-[var(--radius-card)] border border-line bg-surface p-4"
+                  >
+                    <span className="font-semibold">{item.className}</span> ·{' '}
+                    {t('account.grade', { grade: number(item.grade) })}
+                    <p className="text-sm text-ink-soft">
+                      {t('account.youAre', { name: item.pseudonym })}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <h2 className="pt-4 text-lg font-semibold">{t('account.setForYou')}</h2>
+              {assigned.length === 0 ? (
+                <p className="text-sm text-ink-soft">{t('account.noLessons')}</p>
+              ) : (
+                <ul className="space-y-2" data-testid="assigned-lessons">
+                  {assigned.map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-4"
+                    >
+                      <span className="flex-1 font-semibold">{title(item.lessonId)}</span>
+                      {item.dueAt && (
+                        <span className="text-sm text-ink-soft">
+                          {t('account.dueBy', { date: new Date(item.dueAt).toLocaleDateString() })}
+                        </span>
+                      )}
+                      <Link
+                        to={`/lessons#${item.lessonId}`}
+                        className="font-medium text-accent underline"
+                      >
+                        {t('account.openLesson')}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           )}
-          {confirmKey ? (
-            <button
-              type="button"
-              data-testid="confirm-new-key"
-              className="btn min-h-9 bg-danger px-3 text-sm text-paper"
-              onClick={async () => {
-                const answer = await call<{ key: string }>('/v1/me/key', {});
-                setConfirmKey(false);
-                if (answer.ok) setNewKey(answer.value.key);
+          {/* Adults on their own have no classes to join: classes are for learners. */}
+          {me.user.kind === 'learner' && (
+            <form
+              data-testid="learner-join-class"
+              className="space-y-3 rounded-[var(--radius-card)] border border-line bg-paper p-4"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                const done = await join.submit<{ className: string }>('/v1/join', {
+                  code,
+                  pseudonym: nickname,
+                });
+                if (done) {
+                  setJoinedClass(done.className);
+                  setCode('');
+                  await refresh();
+                }
               }}
             >
-              {t('account.confirmNewKey')}
-            </button>
-          ) : (
-            <button
-              type="button"
-              data-testid="new-own-key"
-              className={secondary}
-              onClick={() => setConfirmKey(true)}
-            >
-              {t('account.makeNewKey')}
-            </button>
+              <h2 className="text-lg font-semibold">{t('account.joinAClass')}</h2>
+              <p className="text-sm text-ink-soft">{t('account.joinAClassAbout')}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={t('account.classCode')}>
+                  <input
+                    data-testid="learner-class-code"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    required
+                    autoCapitalize="characters"
+                    className={`${input} font-mono tracking-widest`}
+                  />
+                </Field>
+                <Field label={t('account.pseudonym')}>
+                  <input
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    required
+                    minLength={2}
+                    maxLength={24}
+                    className={input}
+                  />
+                </Field>
+              </div>
+              <Problem error={join.error} />
+              {joinedClass && (
+                <p role="status" className="text-sm font-medium text-accent">
+                  {t('account.joinedClass', { name: joinedClass })}
+                </p>
+              )}
+              <button
+                type="submit"
+                data-testid="learner-class-submit"
+                disabled={join.busy}
+                className={secondary}
+              >
+                {t('account.join')}
+              </button>
+            </form>
           )}
-        </section>
-      )}
+        </div>
+        <aside className="space-y-4">
+          <PlanCard me={me} />
+          <SecuritySection me={me} />
+          {me.user.username && (
+            <section className="space-y-1" data-testid="own-sign-in">
+              <p className="font-medium">{t('account.signInName', { name: me.user.username })}</p>
+              <p className="text-sm text-ink-soft">{t('account.ownForgot')}</p>
+            </section>
+          )}
+          {/* A key is how a class learner signs in; others have a password. */}
+          {me.user.account === 'class' && (
+            <section className="space-y-2">
+              <h2 className="text-lg font-semibold">{t('account.yourKeyTitle')}</h2>
+              <p className="text-sm text-ink-soft">{t('account.newOwnKeyAbout')}</p>
+              {newKey && (
+                <div data-testid="own-new-key">
+                  <LabPass
+                    nickname={me.user.displayName}
+                    className={me.classes[0]?.className}
+                    passKey={newKey}
+                  />
+                </div>
+              )}
+              {confirmKey ? (
+                <button
+                  type="button"
+                  data-testid="confirm-new-key"
+                  className="btn min-h-9 bg-danger px-3 text-sm text-paper"
+                  onClick={async () => {
+                    const answer = await call<{ key: string }>('/v1/me/key', {});
+                    setConfirmKey(false);
+                    if (answer.ok) setNewKey(answer.value.key);
+                  }}
+                >
+                  {t('account.confirmNewKey')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="new-own-key"
+                  className={secondary}
+                  onClick={() => setConfirmKey(true)}
+                >
+                  {t('account.makeNewKey')}
+                </button>
+              )}
+            </section>
+          )}
+        </aside>
+      </div>
     </div>
+  );
+}
+
+/**
+ * Password, signing out everywhere and closing the account (D-149): each
+ * folded until it is wanted, closing apart and in red.
+ */
+function SecuritySection({ me }: { me: Me }) {
+  const { t } = useT();
+  const hasPassword =
+    (me.user.account === 'individual' && me.user.kind === 'adult') || Boolean(me.user.username);
+  return (
+    <section
+      className="space-y-2 rounded-xl border border-line bg-surface p-4"
+      data-testid="security-card"
+    >
+      <h2 className="text-lg font-semibold">{t('profile.security')}</h2>
+      {hasPassword && (
+        <details
+          className="group rounded-lg border border-line p-3"
+          data-testid="security-password"
+        >
+          <summary className="cursor-pointer font-medium">
+            {t('profile.passwordAndDevices')}
+          </summary>
+          <div className="pt-3">
+            <MyAccount withClose={false} />
+          </div>
+        </details>
+      )}
+      <details className="rounded-lg border border-danger/40 p-3" data-testid="security-close">
+        <summary className="cursor-pointer font-medium text-danger">
+          {t('account.close.title')}
+        </summary>
+        <div className="pt-3">
+          <CloseAccount withPassword={hasPassword} />
+        </div>
+      </details>
+    </section>
   );
 }
 
@@ -1268,27 +1313,14 @@ export function AccountPage() {
   useGoBackOnceSignedIn(Boolean(me));
   return (
     <main className="flex-1" data-testid="account-page">
-      <PageBand title={t('account.title')}>
-        {me && (
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm text-chalk/80" data-testid="signed-in-as">
-              {t('account.signedInAs', { name: me.user.displayName })}
-            </span>
-            <Link to="/account/pay" data-testid="to-pay" className={bandButton}>
-              {t('account.pay')}
-            </Link>
-            <button
-              type="button"
-              data-testid="sign-out"
-              onClick={() => void signOut()}
-              className={bandButton}
-            >
-              {t('account.signOut')}
-            </button>
-          </div>
-        )}
-      </PageBand>
-      <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
+      {me ? (
+        <ProfileBand me={me} onSignOut={() => void signOut()} />
+      ) : (
+        <PageBand title={t('account.title')} />
+      )}
+      <div
+        className={`mx-auto w-full space-y-6 px-4 py-6 ${me && me.user.account !== 'staff' ? 'max-w-5xl' : 'max-w-3xl'}`}
+      >
         {me === undefined ? (
           <p className="text-ink-soft">{t('account.loading')}</p>
         ) : me === null ? (

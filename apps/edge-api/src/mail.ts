@@ -12,6 +12,8 @@ export interface MailMessage {
   subject: string;
   /** Plain text, Bangla first, then English. */
   text: string;
+  /** The designed version (D-149), sent beside the plain text. */
+  html?: string;
 }
 
 export interface Mailer {
@@ -43,6 +45,7 @@ export class ResendMailer implements Mailer {
         to: [message.to],
         subject: message.subject,
         text: message.text,
+        ...(message.html ? { html: message.html } : {}),
       }),
     });
     if (!response.ok) throw new Error(`email service refused the message (${response.status})`);

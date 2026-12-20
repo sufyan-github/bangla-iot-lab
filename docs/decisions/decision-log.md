@@ -3197,3 +3197,24 @@ logic work is in one place.
   of lessons), and the digital logic lessons as the lessons page groups them;
   a lesson opens in the lab, where its steps are shown.
 - The lab's own logic sheet view stays as it was.
+
+## D-149 — A profile page and designed emails
+
+Chosen by the owner on 21 December 2026, from a mock-up.
+
+- **The profile.** Signed in, the account page opens with the person: the
+  first letter of their name, their name, email or sign-in name and kind of
+  account, their plan (free, 7 days of history; or paid until a date) and the
+  way to pay or extend. Then three figures: lessons finished, circuits kept
+  in the account, and since when they have been a member (`memberSince` on
+  `/v1/me`). Learning (where they left off, each lesson's progress, classes)
+  is on the left; the plan with the latest payment, and security, on the
+  right. Password and devices, and closing the account (apart, in red), are
+  folded until wanted. A teacher's page is unchanged under the same band.
+- **The emails.** Every email the lab sends (confirming an email, an account
+  that already exists, a guardian's approval, a new password, closing a
+  learner's account) is designed: the lab's green band, the breadboard's red
+  and blue rails, a greeting by name, one amber button, the link written out
+  below it with how long it works, the same in short in English, and why it
+  came at the foot. HTML laid out with tables and inline styles, as email
+  programs need, sent with a plain-text copy. Names are escaped in the HTML.

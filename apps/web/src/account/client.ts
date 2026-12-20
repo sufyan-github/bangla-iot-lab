@@ -24,6 +24,8 @@ export interface Me {
     /** D-146: whether the account's history is kept in full, and until when. */
     plan?: 'free' | 'paid';
     paidUntil?: string | null;
+    /** When the account was made (D-149). */
+    memberSince?: string | null;
   };
   schools: {
     schoolId: string;

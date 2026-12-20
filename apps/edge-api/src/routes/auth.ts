@@ -299,7 +299,7 @@ export function authRoutes() {
       .where(and(eq(classEnrollments.learnerId, who.userId), isNull(classEnrollments.revokedAt)));
     const ownAccount = who.kind === 'learner' && (await onOwnAccount(db, who.userId));
     const [details] = await db
-      .select({ username: users.username, email: users.email })
+      .select({ username: users.username, email: users.email, createdAt: users.createdAt })
       .from(users)
       .where(eq(users.id, who.userId));
     const paid = who.paidUntil !== null && who.paidUntil.getTime() > Date.now();
@@ -322,6 +322,8 @@ export function authRoutes() {
         username: details?.username ?? null,
         /** What the browser hashes this account's password with (D-146). */
         signInName: details?.username ?? details?.email ?? null,
+        /** When the account was made, for the profile (D-149). */
+        memberSince: details?.createdAt ? details.createdAt.toISOString() : null,
         /** D-146: whether history is kept in full, and until when. */
         plan: paid ? 'paid' : 'free',
         paidUntil: paid ? who.paidUntil!.toISOString() : null,
