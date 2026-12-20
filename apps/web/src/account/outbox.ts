@@ -49,7 +49,8 @@ export async function flushProgress(): Promise<void> {
   const waiting = read().filter((event) => event.userId === userId);
   if (waiting.length === 0) return;
   sending = true;
-  const batch = waiting.slice(0, 200).map(({ userId: _owner, ...event }) => event);
+  // 100 at a time: the server on Workers takes at most that many in one request (D-146).
+  const batch = waiting.slice(0, 100).map(({ userId: _owner, ...event }) => event);
   const answer = await call<{ kept: number }>('/v1/progress', { events: batch });
   sending = false;
   if (answer.ok) {

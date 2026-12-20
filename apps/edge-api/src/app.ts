@@ -10,6 +10,8 @@ import { authRoutes } from './routes/auth';
 import { individualRoutes } from './routes/individuals';
 import { ownerRoutes } from './routes/owner';
 import { paymentRoutes } from './routes/payments';
+import { progressRoutes } from './routes/progress';
+import { projectRoutes } from './routes/projects';
 import { usageRoutes } from './routes/usage';
 
 /** The server: every route under /v1, as in apps/api. */
@@ -59,6 +61,8 @@ export function createApp() {
   app.route('/', usageRoutes());
   app.route('/', paymentRoutes());
   app.route('/', ownerRoutes());
+  app.route('/', projectRoutes());
+  app.route('/', progressRoutes());
 
   // Development and tests only: the local mailbox, so a test can follow a link.
   app.get('/dev/mail', async (c) => {
