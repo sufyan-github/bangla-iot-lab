@@ -3349,10 +3349,19 @@ Asked for by the owner on 25 December 2026, as the lab does for the UNO
 - **Libraries.** To the core are added its own libraries (Wi-Fi, web server
   and client, I2C, SPI, Preferences, BLE and others) and those already kept in
   third_party, with the real OneWire. All are built once with the core and
-  linked in where used. Of the 50 ready-made ESP32 programs 42 build. The
-  other eight need libraries the lab has only its own version of: ESP32Servo,
-  Adafruit NeoPixel, TinyGPS++, PubSubClient and DFRobotDFPlayerMini. The lab
-  names the library missing and points to the Arduino IDE.
+  linked in where used. The first day 42 of the 50 ready-made ESP32 programs
+  built; the other eight use libraries the lab had only its own version of.
+  On 26 December 2026, at the owner's request, the real ones were added,
+  unmodified: ESP32Servo 6.0.0, PubSubClient 2.8.0, TinyGPSPlus 1.0.3,
+  DFRobotDFPlayerMini 1.0.6 and Adafruit NeoPixel 1.16.0 (the last under the
+  LGPL 3, the rest under the LGPL 2.1 or MIT). Now all 50 build, and those
+  that use the five run in the chip emulator without a fault. For any other
+  library the lab names the one missing and points to the Arduino IDE.
+- **Tried without a board.** Firmware built by the live compiler and laid out
+  by the uploader was started by the ESP32's own start-up code in the
+  emulator: the pins moved as the sketches say, also on a flash with another
+  program's remains. The emulator does not answer as the bootloader, so the
+  talk over USB is still to be checked on a real board.
 - **Two programs corrected.** "Sender" and "receiver" named their port `link`,
   which the real chip's C library already has; they would not have built in
   the Arduino IDE either. Renamed, the lab's own build of them is byte for

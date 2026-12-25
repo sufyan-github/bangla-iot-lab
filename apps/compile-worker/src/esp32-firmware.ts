@@ -49,11 +49,21 @@ const CORE_LIBRARIES = [
  */
 const BOARD_LIBRARIES = [
   // OneWire 2.3.8 (MIT) by Paul Stoffregen and others: the DS18B20's bus.
-  {
-    dir: fileURLToPath(new URL('../../../third_party/onewire/', import.meta.url)),
-    sources: ['OneWire.cpp'],
-  },
-];
+  { name: 'onewire', sources: ['OneWire.cpp'] },
+  // ESP32Servo 6.0.0 (LGPL-2.1-or-later): servo motors.
+  { name: 'esp32servo', sources: ['ESP32Servo.cpp', 'ESP32PWM.cpp'] },
+  // PubSubClient 2.8.0 (MIT) by Nicholas O'Leary: MQTT.
+  { name: 'pubsubclient', sources: ['PubSubClient.cpp'] },
+  // TinyGPSPlus 1.0.3 (LGPL-2.1-or-later) by Mikal Hart: what a GPS module says.
+  { name: 'tinygpsplus', sources: ['TinyGPS++.cpp'] },
+  // DFRobotDFPlayerMini 1.0.6 (LGPL): the MP3 player.
+  { name: 'dfplayer-mini', sources: ['DFRobotDFPlayerMini.cpp'] },
+  // Adafruit NeoPixel 1.16.0 (LGPL-3.0-or-later): the LED ring.
+  { name: 'adafruit-neopixel', sources: ['Adafruit_NeoPixel.cpp', 'esp.c'] },
+].map(({ name, sources }) => ({
+  dir: fileURLToPath(new URL(`../../../third_party/${name}/`, import.meta.url)),
+  sources,
+}));
 const OTHER_LIBRARIES = [...ESP32_EXTRA_LIBRARIES, ...BOARD_LIBRARIES];
 /** Where a sketch finds headers: the core's libraries, and those by other people (D-061). */
 const LIBRARY_INCLUDES = [...CORE_LIBRARIES, ...OTHER_LIBRARIES.map((library) => library.dir)];

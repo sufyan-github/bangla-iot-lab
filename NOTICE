@@ -95,9 +95,17 @@ under other licences. Each is kept apart from the Apache-2.0 code.
      permissive licences listed in Espressif's own copyright notice
      (https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/COPYRIGHT.html);
    - where the sketch uses them, the libraries by other people listed above,
-     and the OneWire library 2.3.8 (Copyright 2007 Jim Studt and later
-     contributors, MIT licence), unmodified, with its licence text, in
-     third_party/onewire/.
+     and these, each unmodified, with its complete source and its notices, in
+     third_party/:
+     OneWire 2.3.8 (Copyright 2007 Jim Studt and later contributors, MIT);
+     PubSubClient 2.8.0 (Copyright 2008-2020 Nicholas O'Leary, MIT);
+     ESP32Servo 6.0.0 (Copyright 2017 John K. Bennett, LGPL-2.1-or-later);
+     TinyGPSPlus 1.0.3 (Copyright 2008-2013 Mikal Hart, LGPL-2.1-or-later);
+     DFRobotDFPlayerMini 1.0.6 (Copyright 2016 DFRobot, LGPL);
+     Adafruit NeoPixel 1.16.0 (Phil Burgess and others for Adafruit
+     Industries, LGPL-3.0-or-later, with parts by Espressif, Apache-2.0).
+     The firmware can be rebuilt or relinked with changed versions of them as
+     third_party/arduino-esp32/README.md describes.
 
    No such firmware is shipped with the application yet.
 
