@@ -12,6 +12,10 @@ const app = createApp();
  */
 async function admin(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
+  // Opened at another address of the lab: on to its own, where the session is (D-159).
+  if (env.WEB_ORIGIN.startsWith('https://') && url.origin !== env.WEB_ORIGIN) {
+    return Response.redirect(env.WEB_ORIGIN + url.pathname + url.search, 302);
+  }
   if (url.pathname === '/admin') return Response.redirect(new URL('/admin/', url).toString(), 301);
   const isFile = /\.[a-z0-9]+$/i.test(url.pathname);
   const response = await env.ASSETS.fetch(

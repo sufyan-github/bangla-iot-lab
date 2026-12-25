@@ -28,6 +28,9 @@ describe('sign-up, sign-in and who is signed in, on D1', () => {
 
   it('answers its health check', async () => {
     expect((await server.call('GET', '/v1/health')).body).toEqual({ ok: true });
+    expect((await server.call('GET', '/v1/site')).body).toEqual({
+      origin: 'http://localhost:4001',
+    });
   });
 
   it('signs a teacher up, with a confirmation email and a school waiting for approval', async () => {

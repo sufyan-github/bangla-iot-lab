@@ -60,6 +60,8 @@ export function createApp() {
   app.notFound((c) => c.json({ error: 'not-found' }, 404));
 
   app.get('/health', (c) => c.json({ ok: true }));
+  // The lab's own address, for pages opened at another one (D-159).
+  app.get('/site', (c) => c.json({ origin: c.var.config.webOrigin }));
   app.route('/', authRoutes());
   app.route('/', individualRoutes());
   app.route('/', usageRoutes());

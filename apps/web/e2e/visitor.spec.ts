@@ -249,3 +249,31 @@ test('a learner’s own page offers no class to join while schools are closed (D
   await expect(page.getByTestId('security-card')).toBeVisible();
   await expect(page.getByTestId('learner-join-class')).toHaveCount(0);
 });
+
+test('someone at the old address is sent to the same page of the lab’s own (D-159)', async ({
+  browser,
+  baseURL,
+}) => {
+  const old = 'https://lab.old.workers.dev';
+  const home = 'https://lab.example.test';
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  // Both addresses serve this build; the server names the lab's own.
+  await context.route(/^https:\/\/lab\./, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/v1/site') return route.fulfill({ json: { origin: home } });
+    if (url.pathname.startsWith('/v1/')) return route.fulfill({ status: 401, json: {} });
+    const response = await route.fetch({ url: baseURL + url.pathname + url.search });
+    return route.fulfill({ response });
+  });
+  const page = await context.newPage();
+  await page.goto(`${old}/logic?eq=A%2BB`);
+  await expect(page).toHaveURL(`${home}/logic?eq=A%2BB`);
+  await expect(page.getByTestId('logic-equation')).toHaveValue('A+B');
+
+  // With no answer from the server, the lab opens where it is.
+  await context.route('**/v1/site', (route) => route.abort());
+  await page.goto(`${old}/lessons`);
+  await expect(page.getByTestId('lesson-start').first()).toBeVisible();
+  await expect(page).toHaveURL(`${old}/lessons`);
+  await context.close();
+});

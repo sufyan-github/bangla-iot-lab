@@ -3433,3 +3433,21 @@ of it.
   `SCHOOLS=open` on the server, without which a teacher's sign-up answers 404.
 - **No one is affected**: the live site had no schools, teachers or classes.
 - The older tests of classes run with schools open, against `apps/api`.
+
+## D-159 — The lab's own address
+
+Asked for by the owner on 26 December 2026: `bn-iot-lab.abusufyan.online`, a
+custom domain of the same Worker, at no cost.
+
+- **One place holds the address**: the server's `WEB_ORIGIN`, which emails and
+  the origin check already use. `GET /v1/site` tells it to the pages.
+- **The workers.dev address stays**, because emails and bookmarks carry it, and
+  sends people on to the same page, with an emailed link's token. The pages do
+  this themselves, before showing anything: a redirect by the Worker would put
+  every file through it and spend the free plan's requests. The lab office,
+  which goes through the Worker anyway, is redirected there.
+- **Plain http is sent to https** the same way, as signing in needs it. The
+  domain-wide setting is not touched: other sites share the domain.
+- **What does not move**: a browser keeps sessions and circuits by address, so
+  everyone signs in once more, and circuits never saved to an account stay at
+  the old address. With no connection the old address still opens the lab.
