@@ -1,0 +1,21 @@
+# The door of the lab's compiler (D-154): setup.sh puts in the name and the secret.
+HOST_NAME {
+	@lab {
+		method POST
+		path /compile
+		header X-Compile-Secret DOOR_SECRET
+	}
+	handle @lab {
+		request_body {
+			max_size 300KB
+		}
+		reverse_proxy 127.0.0.1:4100 {
+			header_up -X-Compile-Secret
+			header_up -X-Forwarded-For
+		}
+	}
+	# To anyone else, nothing is here.
+	handle {
+		respond 404
+	}
+}

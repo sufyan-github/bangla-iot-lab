@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1c0e96a3-c8e9-4c74-98f1-79b84774adfc",
+  "id": "7a58aee9-965a-410c-bb79-d834e365a400",
   "prevId": "1c55a5cc-2ebe-4a2c-888d-866dc6cb278b",
   "tables": {
     "audit_logs": {
@@ -299,37 +299,6 @@
           "value": "\"classes\".\"grade\" BETWEEN 6 AND 12"
         }
       }
-    },
-    "compile_months": {
-      "name": "compile_months",
-      "columns": {
-        "month": {
-          "name": "month",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "jobs": {
-          "name": "jobs",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "ms": {
-          "name": "ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
     },
     "compile_use": {
       "name": "compile_use",

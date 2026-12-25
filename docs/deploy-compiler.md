@@ -1,42 +1,50 @@
-# Putting the compiler on Google Cloud Run
+# The lab's compiler on a small server
 
 Decision D-154. The lab's server (`apps/edge-api`, on Cloudflare) passes a
-signed-in student's own program to the compiler (`apps/compile-worker`), which
-runs on Google Cloud Run and sleeps when nobody compiles.
+signed-in student's own program to the compiler (`apps/compile-worker`), on a
+server with Ubuntu 24.04 and 512 MB. Below, `SERVER` is its address and
+`compiler.example.org` a name that points at it (a DNS record of type A; on
+Cloudflare, "DNS only").
 
-## Once, by the owner
+## Once
 
-1. At <https://console.cloud.google.com>: accept the terms, add a payment
-   method (a billing account), and make a project. Note its **project ID**.
-2. Under Billing, Budgets & alerts: a budget of $1 for the project, with an
-   email at 50%, 90% and 100%. It warns; it does not stop anything.
-3. Install the [gcloud command](https://cloud.google.com/sdk/docs/install-sdk)
-   and sign in with `gcloud auth login`.
+```bash
+scp -r infra/compiler-vps root@SERVER:/root/
+```
+
+```bash
+ssh root@SERVER /root/compiler-vps/setup.sh compiler.example.org
+```
+
+The lab's server must show the secret that `setup.sh` made. It goes straight
+from the one to the other, without being shown. From `apps/edge-api`:
+
+```bash
+ssh root@SERVER cat /etc/banglalab/secret | pnpm exec wrangler secret put COMPILE_SECRET -c wrangler.deploy.jsonc
+```
+
+And in the live settings of `apps/edge-api`: `COMPILE_URL`, as
+`https://compiler.example.org`.
 
 ## Each time the compiler changes
 
 ```bash
-docker build -f apps/compile-worker/Dockerfile -t banglalab-compile:cloudrun .
-apps/compile-worker/scripts/deploy-cloud-run.sh <project-id>
+docker build -f apps/compile-worker/Dockerfile -t banglalab-compile:live .
 ```
-
-The last line it prints is the compiler's address. It goes in `COMPILE_URL`, in
-the live settings of `apps/edge-api`, with `COMPILE_MONTH_SECONDS`.
-
-## The lab server's key, once
-
-The key goes straight from Google into the Worker's secret, without being
-shown or saved in a file. From `apps/edge-api`:
 
 ```bash
-gcloud iam service-accounts keys create /dev/stdout --project <project-id> --iam-account banglalab-lab@<project-id>.iam.gserviceaccount.com | pnpm exec wrangler secret put COMPILE_KEY -c wrangler.deploy.jsonc
+docker save banglalab-compile:live | gzip -1 | ssh root@SERVER 'gunzip | docker load'
 ```
 
-If it ever leaks: delete it in the console under IAM, Service accounts, Keys,
-and run the line again. All it can do is ask the compiler to compile.
+```bash
+ssh root@SERVER banglalab-compiler
+```
 
-## Checking
+The last one starts the new compiler and prints its health.
 
-Sign in to the lab, change a line of a program and press upload. The month's
-use is in the table `compile_months`. Old images can be deleted in Artifact
-Registry; the first 0.5 GB is free.
+## Looking after it
+
+Ubuntu's security updates install themselves, and the compiler starts again
+by itself after a restart. To see how it is: `ssh root@SERVER docker logs
+--tail 50 banglalab-compiler`. To change the secret: delete
+`/etc/banglalab/secret`, run `setup.sh` again, and send it across again.

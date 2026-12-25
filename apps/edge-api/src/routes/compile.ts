@@ -2,8 +2,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { Type } from 'typebox';
 import { requireUser } from '../auth/access';
-import { addCompileTime, takeCompile } from '../compile/allowance';
-import { identityToken } from '../compile/google';
+import { takeCompile } from '../compile/allowance';
 import type { AppEnv } from '../context';
 import { body } from '../validate';
 
@@ -34,7 +33,7 @@ const CompileBody = Type.Object(
 
 /**
  * POST /v1/compile (D-154): a signed-in person's own program, passed to the
- * compiler (apps/compile-worker, on Google Cloud Run). This server compiles
+ * compiler (apps/compile-worker, on a small server of its own). This one compiles
  * nothing. The compiler is told nothing about who asks.
  */
 export function compileRoutes() {
@@ -50,38 +49,36 @@ export function compileRoutes() {
       if (input.engine === 'emulator') return c.json({ error: 'engine-unavailable' }, 501);
 
       const { db, config } = c.var;
-      const { url, key } = config.compiler;
-      // Over the internet only with a key: without one Google would refuse the call anyway.
+      const { url, secret } = config.compiler;
+      // Over the internet only encrypted and with the secret its door asks for.
       const local = /^http:\/\/(127\.0\.0\.1|localhost):/.test(url);
-      if (!url || (!local && !key)) return c.json({ error: 'compiler-unavailable' }, 503);
+      if (!local && !(url.startsWith('https://') && secret)) {
+        return c.json({ error: 'compiler-unavailable' }, 503);
+      }
 
-      const refused = await takeCompile(db, who.userId, config.compiler.monthSeconds, Date.now());
-      if (refused) return c.json({ error: refused }, refused === 'compile-month-limit' ? 503 : 429);
+      const refused = await takeCompile(db, who.userId, Date.now());
+      if (refused) return c.json({ error: refused }, 429);
 
-      const began = Date.now();
       let response: Response;
       try {
         response = await fetch(`${url}/compile`, {
           method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            ...(local ? {} : { authorization: `Bearer ${await identityToken(key, url)}` }),
-          },
+          headers: { 'content-type': 'application/json', 'x-compile-secret': secret },
           body: JSON.stringify(input),
           signal: AbortSignal.timeout(45_000),
         });
       } catch (error) {
         console.error('compiler unreachable', error instanceof Error ? error.message : 'unknown');
         return c.json({ error: 'compiler-unavailable' }, 503);
-      } finally {
-        await addCompileTime(db, Date.now() - began, began);
       }
       // A file name the compiler does not allow, say: the student's to put right.
       if (response.status === 400) return c.json({ error: 'bad-request' }, 400);
-      // All its containers are at work (Cloud Run says 429), or its queue is full.
-      if (response.status === 429 || response.status === 503) {
+      // Its queue is full.
+      if (response.status === 503) {
         return c.json({ error: 'compiler-busy' }, 503, { 'retry-after': '5' });
       }
+      // Its door answers, but nothing behind it: starting again, say.
+      if (response.status === 502) return c.json({ error: 'compiler-unavailable' }, 503);
       if (!response.ok) {
         console.error('compiler error', response.status);
         return c.json({ error: 'compiler-error' }, 502);

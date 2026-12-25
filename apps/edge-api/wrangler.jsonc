@@ -35,10 +35,8 @@
     // 50,000 took 7 to 9 ms of CPU on the free plan (measured 20 December 2026).
     "PASSWORD_ROUNDS": "50000",
     // The compiler (D-154): here the one started with `pnpm --filter @banglalab/compile-worker start`;
-    // live, its Cloud Run address, with the secret COMPILE_KEY.
+    // live, its server's address, with the secret COMPILE_SECRET.
     "COMPILE_URL": "http://127.0.0.1:4100",
-    // Half of what Cloud Run gives free in a month (180,000 vCPU-seconds, one vCPU a compile).
-    "COMPILE_MONTH_SECONDS": "90000",
   },
   // The daily retention job (the 7-day rule of D-146 among others).
   "triggers": { "crons": ["30 20 * * *"] },

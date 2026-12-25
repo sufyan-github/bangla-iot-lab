@@ -23,7 +23,6 @@ const MAX_TABS = 16;
 const COMPILE_REFUSALS: Partial<Record<string, MessageKey>> = {
   'too-many-tries': 'code.tooManyTries',
   'compile-day-limit': 'code.dayLimit',
-  'compile-month-limit': 'code.monthLimit',
   'compiler-busy': 'code.compilerBusy',
   'engine-unavailable': 'code.engineUnavailable',
   'signed-out': 'code.signedOut',

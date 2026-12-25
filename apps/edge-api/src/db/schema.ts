@@ -482,14 +482,6 @@ export const compileUse = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
 
-/** What the whole lab compiled in a month, held inside the free allowance (D-154). Names nobody. */
-export const compileMonths = sqliteTable('compile_months', {
-  /** As 2026-12. */
-  month: text('month').primaryKey(),
-  jobs: integer('jobs').notNull(),
-  ms: integer('ms').notNull(),
-});
-
 /**
  * The lab's own mailbox for development and tests (MAIL_TRANSPORT "local"):
  * emails kept here instead of sent. Never used in production.

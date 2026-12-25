@@ -1540,7 +1540,6 @@ export const bn = {
   'code.compilerDown': 'কম্পাইল সার্ভারে পৌঁছানো যাচ্ছে না। পরে আবার চেষ্টা করো।',
   'code.tooManyTries': 'এক মিনিটে ১০ বারের বেশি আপলোড করা যায় না। একটু পরে আবার চেষ্টা করো।',
   'code.dayLimit': 'আজকের আপলোডের সীমা শেষ। কাল আবার করা যাবে। তৈরি প্রোগ্রামগুলো এখনো চলবে।',
-  'code.monthLimit': 'এই মাসে পুরো ল্যাবের কম্পাইলের সীমা শেষ। তৈরি প্রোগ্রামগুলো চলবে।',
   'code.compilerBusy': 'কম্পাইল সার্ভার এখন ব্যস্ত। কয়েক সেকেন্ড পরে আবার চেষ্টা করো।',
   'code.engineUnavailable':
     'চিপ এমুলেটরের জন্য এখানে কোড কম্পাইল করা যায় না। ল্যাবের নিজের বোর্ড-মডেল বেছে নিয়ে আপলোড করো।',
@@ -3347,8 +3346,6 @@ export const en: Record<MessageKey, string> = {
   'code.tooManyTries': 'You can upload at most 10 times a minute. Try again shortly.',
   'code.dayLimit':
     'You have reached the upload limit for today. It starts again tomorrow. The ready-made programs still run.',
-  'code.monthLimit':
-    'The whole lab has reached its compiling limit for this month. The ready-made programs still run.',
   'code.compilerBusy': 'The compile server is busy. Try again in a few seconds.',
   'code.engineUnavailable':
     'Code cannot be compiled for the chip emulator here. Choose the lab’s own model of the board and upload.',
