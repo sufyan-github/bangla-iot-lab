@@ -3366,4 +3366,5 @@ Asked for by the owner on 25 December 2026, as the lab does for the UNO
   refused before a byte is written. At 115 200 baud, about 15 seconds for a
   small program and a minute for one with Wi-Fi (ESTIMATE).
 - **On the small server.** The toolchain is cut from 1.6 GB to 380 MB. With one
-  CPU and 320 MB a program took 2 to 4 seconds here.
+  CPU and 320 MB a program took 2 to 4 seconds here, and 10 to 24 on the
+  server itself, during which others wait their turn.

@@ -36,11 +36,18 @@ git archive HEAD package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.j
 ```
 
 ```bash
-ssh root@SERVER 'cd /root/lab-src && docker build -f apps/compile-worker/Dockerfile -t banglalab-compile:live . && banglalab-compiler'
+ssh root@SERVER /root/compiler-vps/build.sh
 ```
 
-It takes some minutes; the compiler in use goes on meanwhile. At the end it
-starts the new one and prints its health.
+```bash
+ssh root@SERVER banglalab-compiler next
+```
+
+The first takes some minutes, more when the ESP32 toolchain has changed; the
+compiler in use goes on meanwhile. The second puts the new one to use and
+prints its health. The one before stays as `banglalab-compile:before`; delete
+it when the new one has proved itself, as the disk is small:
+`ssh root@SERVER docker rmi banglalab-compile:before`.
 
 ## Looking after it
 

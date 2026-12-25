@@ -190,7 +190,7 @@ export const bn = {
   'realBoard.note': 'আসল বোর্ডে এটা এখনো পরীক্ষা করা হয়নি।',
   'realBoard.esp32.intro':
     'USB তার দিয়ে এই কম্পিউটারে লাগানো ESP32 বোর্ডে এই প্রোগ্রাম লেখা যায়। বোর্ডে আগে যে প্রোগ্রাম ছিল সেটা মুছে যাবে।',
-  'realBoard.esp32.building': 'আসল বোর্ডের জন্য প্রোগ্রাম তৈরি হচ্ছে। একটু সময় লাগে…',
+  'realBoard.esp32.building': 'আসল বোর্ডের জন্য প্রোগ্রাম তৈরি হচ্ছে। আধা মিনিটের মতো লাগতে পারে…',
   'realBoard.esp32.no-reply':
     'বোর্ড সাড়া দিল না। তার আর পোর্ট ঠিক আছে কি না দেখো; কিছু USB তারে শুধু চার্জ হয়। তারপর বোর্ডের BOOT বোতাম চেপে ধরে আবার চেষ্টা করো, লেখা শুরু হলে ছেড়ে দাও।',
   'realBoard.esp32.wrong-chip':
@@ -1975,7 +1975,8 @@ export const en: Record<MessageKey, string> = {
   'realBoard.note': 'Not yet checked on a real board.',
   'realBoard.esp32.intro':
     'This program can be written to an ESP32 board plugged into this computer by USB. The program now on the board is replaced.',
-  'realBoard.esp32.building': 'Building the program for a real board. This takes a moment…',
+  'realBoard.esp32.building':
+    'Building the program for a real board. This can take about half a minute…',
   'realBoard.esp32.no-reply':
     'The board did not answer. Check the cable and the port; some USB cables only charge. Then hold the board’s BOOT button, try again, and let go once writing starts.',
   'realBoard.esp32.wrong-chip':
