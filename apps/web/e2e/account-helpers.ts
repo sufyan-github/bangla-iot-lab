@@ -7,7 +7,7 @@ export async function confirmEmail(page: Page, email: string) {
   await expect(page.getByTestId('check-email')).toBeVisible();
   await page.goto(await emailedLink(page, email.toLowerCase(), 'verify'));
   await page.getByTestId('verify-submit').click();
-  await expect(page.getByTestId('nav-account')).not.toContainText(/সাইন ইন|Sign in/);
+  await expect(page.getByTestId('nav-account')).not.toContainText(/লগইন|Log in/);
 }
 
 /** From the signed-out account page to the teacher's sign-up form. */

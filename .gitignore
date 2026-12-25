@@ -1,6 +1,7 @@
 node_modules
 dist
 dist-lab-only
+dist-visitor
 dev-dist
 .cache
 .env

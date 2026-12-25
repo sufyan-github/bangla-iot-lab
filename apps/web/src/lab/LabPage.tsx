@@ -25,6 +25,8 @@ import { TimeControls } from './TimeControls';
 import { useLessonState } from '../lessons/progress';
 import { setBuzzing } from './sound';
 import { matchingStarter } from './starters';
+import { needsAccount } from '../account/visitor';
+import type { ExampleId } from '../home/examples';
 import { useLab } from './store';
 import { useAutosave, useProject } from './project-hooks';
 import { useRail, useWorkspace } from './workspace';
@@ -443,10 +445,15 @@ const TAB_LABELS = {
   network: 'network.tab',
 } as const;
 
-export function LabPage() {
+/** The lab, on the circuit in the address; or on an example, for a visitor to run as it is (D-150). */
+export function LabPage({ example }: { example?: ExampleId }) {
   const { projectId } = useParams();
-  const status = useProject(projectId);
-  useAutosave(status === 'ready');
+  const status = useProject(projectId, example);
+  useAutosave(status === 'ready' && !example);
+  // An example opens switched on: seeing it work is what the visitor came for.
+  useEffect(() => {
+    if (example && status === 'ready') useLab.getState().setRunning(true);
+  }, [example, status]);
   useLiveSimulation();
   useKeyboardShortcuts();
   useLessonChecks();
@@ -554,26 +561,29 @@ export function LabPage() {
       aria-label={t('lab.viewLabel')}
       className="flex shrink-0 gap-0.5 rounded-xl bg-paper p-1 shadow-[var(--shadow-raised)] lg:shadow-none"
     >
-      {(['board', 'diagram', 'sheet'] as const).map((id) => (
-        <button
-          key={id}
-          type="button"
-          data-testid={`view-${id}`}
-          aria-pressed={view === id}
-          onClick={() => setView(id)}
-          className={`min-h-9 rounded-lg px-3 text-sm font-semibold ${
-            view === id ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft hover:text-ink'
-          }`}
-        >
-          {t(
-            id === 'board'
-              ? 'lab.viewBoard'
-              : id === 'diagram'
-                ? 'lab.viewDiagram'
-                : 'lab.viewSheet',
-          )}
-        </button>
-      ))}
+      {/* An example has nothing on its logic sheet, and drawing there is a change. */}
+      {(example ? (['board', 'diagram'] as const) : (['board', 'diagram', 'sheet'] as const)).map(
+        (id) => (
+          <button
+            key={id}
+            type="button"
+            data-testid={`view-${id}`}
+            aria-pressed={view === id}
+            onClick={() => setView(id)}
+            className={`min-h-9 rounded-lg px-3 text-sm font-semibold ${
+              view === id ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft hover:text-ink'
+            }`}
+          >
+            {t(
+              id === 'board'
+                ? 'lab.viewBoard'
+                : id === 'diagram'
+                  ? 'lab.viewDiagram'
+                  : 'lab.viewSheet',
+            )}
+          </button>
+        ),
+      )}
     </div>
   );
 
@@ -714,6 +724,7 @@ export function LabPage() {
             data-testid="project-name"
             value={name}
             maxLength={80}
+            readOnly={example !== undefined}
             onChange={(event) => setName(event.target.value)}
             className="min-h-11 min-w-0 flex-1 truncate rounded-lg border-2 border-transparent bg-transparent px-2 text-base font-semibold hover:border-line focus:border-line lg:text-lg"
           />
@@ -749,18 +760,33 @@ export function LabPage() {
               </svg>
             </button>
           )}
-          <span
-            data-testid="save-state"
-            data-state={saveState}
-            title={t(saveText[saveState])}
-            className={`flex shrink-0 items-center gap-1.5 text-sm ${saveState === 'error' ? 'font-semibold text-danger' : 'text-ink-faint'}`}
-          >
+          {example ? (
+            <button
+              type="button"
+              data-testid="make-own"
+              onClick={() => needsAccount('change')}
+              className="btn btn-secondary shrink-0 px-3"
+            >
+              {/* On a phone there is room for the sign only, beside the run button. */}
+              <span aria-hidden className="sm:hidden">
+                ＋
+              </span>
+              <span className="max-sm:sr-only">{t('visitor.makeOwn')}</span>
+            </button>
+          ) : (
             <span
-              aria-hidden
-              className={`h-2 w-2 rounded-full ${saveState === 'error' ? 'bg-danger' : saveState === 'saving' ? 'bg-amber' : 'bg-ok'}`}
-            />
-            <span className="max-sm:sr-only">{t(saveText[saveState])}</span>
-          </span>
+              data-testid="save-state"
+              data-state={saveState}
+              title={t(saveText[saveState])}
+              className={`flex shrink-0 items-center gap-1.5 text-sm ${saveState === 'error' ? 'font-semibold text-danger' : 'text-ink-faint'}`}
+            >
+              <span
+                aria-hidden
+                className={`h-2 w-2 rounded-full ${saveState === 'error' ? 'bg-danger' : saveState === 'saving' ? 'bg-amber' : 'bg-ok'}`}
+              />
+              <span className="max-sm:sr-only">{t(saveText[saveState])}</span>
+            </span>
+          )}
           <LabClock />
           {hasBuzzer && (
             <button

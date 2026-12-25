@@ -9,6 +9,7 @@ import { matchingStarter, starterIds, starterLabel, starterProgram } from './sta
 import { programText, type SketchTab } from '../storage/projects';
 import { SerialPlot } from './SerialPlot';
 import { RealBoardUpload } from './real-board/RealBoardUpload';
+import { needsAccount } from '../account/visitor';
 import { useLab } from './store';
 
 /** The main file's name, as the Arduino IDE shows a sketch's first tab. */
@@ -30,6 +31,7 @@ export function CodePanel({ boardId }: { boardId: string }) {
   const board: ProgrammableType = boardType ?? 'uno';
   const { setSource, setFiles, uploadProgram, setEngine, clearSerial } = useLab.getState();
   const { t, number } = useT();
+  const viewOnly = useLab((s) => s.viewOnly);
   const online = useOnline();
   const source = program?.source ?? '';
   const files: SketchTab[] = program?.files ?? [];
@@ -209,6 +211,7 @@ export function CodePanel({ boardId }: { boardId: string }) {
             value={open ? open.source : source}
             label={`${t('code.editor')}: ${open ? open.name : MAIN_TAB}`}
             onChange={editTab}
+            {...(viewOnly ? { onRefused: () => void needsAccount('change') } : {})}
           />
         </Suspense>
         <div className="mt-2 flex flex-wrap items-start gap-2">

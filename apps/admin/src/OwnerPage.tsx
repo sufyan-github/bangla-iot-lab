@@ -79,6 +79,8 @@ interface Person {
   displayName: string;
   email: string | null;
   emailVerified: boolean;
+  /** An adult's mobile number, if they gave one (D-150). */
+  phone: string | null;
   username: string | null;
   platformRole: string | null;
   createdAt: string;
@@ -713,6 +715,11 @@ function People({ onChanged }: { onChanged: () => void }) {
                       <span className="font-semibold">{person.displayName}</span>
                       {person.email && (
                         <span className="block text-sm text-kumo-subtle">{person.email}</span>
+                      )}
+                      {person.phone && (
+                        <span className="block text-sm tabular-nums text-kumo-subtle">
+                          {person.phone}
+                        </span>
                       )}
                       {person.username && (
                         <span className="block font-mono text-sm text-kumo-subtle">

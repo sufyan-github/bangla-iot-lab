@@ -27,6 +27,7 @@ import {
   type WireStyle,
 } from '@banglalab/shared';
 import { track } from '../account/usage';
+import { needsAccount } from '../account/visitor';
 import type {
   BleNote,
   BoardStatus,
@@ -85,6 +86,12 @@ interface HistoryEntry {
 
 interface LabState {
   projectId: string | null;
+  /**
+   * An example open for a visitor (D-150): it runs, its switches, knobs and
+   * values turn and the instruments measure, but adding, moving, wiring,
+   * removing or programming asks for an account and changes nothing.
+   */
+  viewOnly: boolean;
   name: string;
   circuit: CircuitDocument;
   /** Program and uploaded firmware for each board, by board id. */
@@ -144,7 +151,7 @@ interface LabState {
   past: HistoryEntry[];
   future: HistoryEntry[];
 
-  open(project: ProjectContent & { id: string }): void;
+  open(project: ProjectContent & { id: string }, viewOnly?: boolean): void;
   close(): void;
   setName(name: string): void;
   /**
@@ -258,6 +265,15 @@ export const useLab = create<LabState>((set, get) => {
   /** The setting changed by the last edit and when, for merging a slider's steps. */
   let lastEdit: { key: string; time: number } | null = null;
 
+  /** For a visitor's example: asks for an account in place of the change, and says so. */
+  const refused = (): boolean => {
+    if (!get().viewOnly) return false;
+    needsAccount('change');
+    return true;
+  };
+  /** A visitor tried to drag something: asked about when they let go, not under their finger. */
+  let refusedDrag = false;
+
   /** Records the circuit as it is now, so the edit about to be made can be undone. */
   const remember = (mergeKey?: string) => {
     const now = Date.now();
@@ -273,6 +289,8 @@ export const useLab = create<LabState>((set, get) => {
 
   /** Commits a successful edit or reports why it was refused. */
   const apply = (result: EditResult, mergeKey?: string): string | null => {
+    // A merge key means a part's own values (a knob, a switch), which a visitor may try.
+    if (mergeKey === undefined && refused()) return null;
     if (!result.ok) {
       set({ notice: result.error });
       return null;
@@ -340,6 +358,7 @@ export const useLab = create<LabState>((set, get) => {
 
   return {
     projectId: null,
+    viewOnly: false,
     name: '',
     circuit: emptyCircuit(),
     programs: {},
@@ -361,9 +380,11 @@ export const useLab = create<LabState>((set, get) => {
     future: [],
     ...STOPPED,
 
-    open(project) {
+    open(project, viewOnly = false) {
       lastEdit = null;
+      refusedDrag = false;
       set({
+        viewOnly,
         meter: NO_PROBES,
         past: [],
         future: [],
@@ -389,7 +410,15 @@ export const useLab = create<LabState>((set, get) => {
       });
     },
     close() {
-      set({ projectId: null, selectedId: null, wireStart: null, past: [], future: [], ...STOPPED });
+      set({
+        projectId: null,
+        viewOnly: false,
+        selectedId: null,
+        wireStart: null,
+        past: [],
+        future: [],
+        ...STOPPED,
+      });
     },
     setName: (name) => set({ name }),
     openBlockId: null,
@@ -436,8 +465,11 @@ export const useLab = create<LabState>((set, get) => {
       if (!next) return;
       set({ sheet: next, sheetPast: [...get().sheetPast, get().sheet], sheetFuture: rest });
     },
-    setTool: (tool) =>
-      set({ tool, placing: null, wireStart: null, selectedId: null, notice: null }),
+    setTool(tool) {
+      // Picking and measuring change nothing; a wire or a part in hand is the start of a change.
+      if (tool !== 'select' && tool !== 'probe' && refused()) return;
+      set({ tool, placing: null, wireStart: null, selectedId: null, notice: null });
+    },
     select: (selectedId) => set({ selectedId }),
 
     tapEndpoint(endpoint) {
@@ -478,6 +510,7 @@ export const useLab = create<LabState>((set, get) => {
       set(toSelect ? { wireStart: null, tool: 'select' } : { wireStart: null }),
 
     pickUp(placing) {
+      if (refused()) return;
       if (samePlacing(get().placing, placing)) {
         putDown(placing, null);
         return;
@@ -510,6 +543,7 @@ export const useLab = create<LabState>((set, get) => {
       if (selectedId) apply(setWireBends(circuit, selectedId, []));
     },
     setWireStyle(wireStyle) {
+      if (refused()) return;
       set({ wireStyle });
       try {
         localStorage.setItem(WIRE_STYLE_KEY, wireStyle);
@@ -527,8 +561,16 @@ export const useLab = create<LabState>((set, get) => {
         updateProps(get().circuit, id, props),
         `${id}:${Object.keys(props).sort().join(',')}`,
       ),
-    replaceCircuit: (circuit) => set({ circuit, notice: null }),
+    replaceCircuit(circuit) {
+      if (get().viewOnly) refusedDrag = true;
+      else set({ circuit, notice: null });
+    },
     commitDrag(origin) {
+      if (refusedDrag) {
+        refusedDrag = false;
+        refused();
+        return;
+      }
       const { circuit, past, programs } = get();
       // A drag that ended where it began changed nothing worth a step.
       if (origin === circuit || JSON.stringify(origin) === JSON.stringify(circuit)) return;
@@ -548,10 +590,12 @@ export const useLab = create<LabState>((set, get) => {
       restore(entry, { past: [...past, { circuit, programs }], future: future.slice(0, -1) });
     },
     setSource(boardId, source) {
+      if (refused()) return;
       const program = get().programs[boardId] ?? { hex: null, hexSource: null };
       set({ programs: { ...get().programs, [boardId]: { ...program, source } } });
     },
     setFiles(boardId, files) {
+      if (refused()) return;
       const program = get().programs[boardId] ?? { source: '', hex: null, hexSource: null };
       const next = { ...program };
       if (files.length) next.files = files;
@@ -559,6 +603,7 @@ export const useLab = create<LabState>((set, get) => {
       set({ programs: { ...get().programs, [boardId]: next } });
     },
     uploadProgram(boardId, program) {
+      if (refused()) return;
       const { programs, uploads } = get();
       set({
         programs: { ...programs, [boardId]: program },
@@ -566,6 +611,7 @@ export const useLab = create<LabState>((set, get) => {
       });
     },
     setEngine(boardId, engine) {
+      if (refused()) return;
       const program = get().programs[boardId];
       if (!program || (program.engine ?? 'library') === engine) return;
       set({ programs: { ...get().programs, [boardId]: { ...program, engine } } });

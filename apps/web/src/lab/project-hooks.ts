@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { saveToAccountSoon } from '../account/autosave';
 import { track } from '../account/usage';
 import { useLessonState } from '../lessons/progress';
-import { projectStore } from '../storage/projects';
+import { exampleContent, type ExampleId } from '../home/examples';
+import { projectStore, type ProjectRecord } from '../storage/projects';
 import { useLab } from './store';
 
 /*
@@ -13,19 +14,32 @@ import { useLab } from './store';
 
 const SAVE_DELAY_MS = 400;
 
-/** Opens the project in the URL, and closes it when the page is left. */
-export function useProject(id: string | undefined) {
+/** What an example is called in the store; it is never kept, so no project has this id. */
+const EXAMPLE_ID = 'example';
+
+/**
+ * Opens the project in the URL, or an example for a visitor to run as it is
+ * (D-150), and closes it when the page is left.
+ */
+export function useProject(id: string | undefined, example?: ExampleId) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing'>('loading');
   useEffect(() => {
     let cancelled = false;
     setStatus('loading');
-    void projectStore
-      .get(id ?? '')
+    const found: Promise<ProjectRecord | undefined> = example
+      ? exampleContent(example).then((content) => ({
+          ...content,
+          id: EXAMPLE_ID,
+          createdAt: 0,
+          updatedAt: 0,
+        }))
+      : projectStore.get(id ?? '');
+    void found
       .catch(() => undefined)
       .then((project) => {
         if (cancelled) return;
         if (project) {
-          useLab.getState().open(project);
+          useLab.getState().open(project, example !== undefined);
           useLessonState.getState().open(project.id, project.lesson);
           if (project.lesson) track('lesson-open', project.lesson.id);
         }
@@ -36,7 +50,7 @@ export function useProject(id: string | undefined) {
       useLab.getState().close();
       useLessonState.getState().close();
     };
-  }, [id]);
+  }, [id, example]);
   return status;
 }
 

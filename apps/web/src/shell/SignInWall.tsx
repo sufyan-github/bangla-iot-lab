@@ -3,9 +3,10 @@ import { primary, secondary } from '../account/ui';
 import { useT } from '../i18n';
 
 /**
- * What every page of the lab shows to someone not signed in (D-146): the lab
- * is used with an account, so the owner knows who uses it. Each button opens
- * the account page at its step, and sign-in brings the person back here.
+ * What a page of someone's own work shows to a visitor who opens its address
+ * (D-146, D-150). Each button opens the account page at its step, and signing
+ * in brings the person back here. In the rest of the lab the same is asked in
+ * a box over the page (AccountPrompt), when they start to make something.
  */
 export function SignInWall() {
   const { t } = useT();

@@ -26,6 +26,7 @@ const KNOWN_ERRORS = [
   'wrong-key',
   'offline',
   'bad-request',
+  'bad-phone',
   'already-set',
   'no-such-invite',
   'already-in-class',

@@ -3218,3 +3218,31 @@ Chosen by the owner on 21 December 2026, from a mock-up.
   below it with how long it works, the same in short in English, and why it
   came at the foot. HTML laid out with tables and inline styles, as email
   programs need, sent with a plain-text copy. Names are escaped in the HTML.
+
+## D-150 — Look round first, an account when work starts
+
+Chosen by the owner on 25 December 2026, from a mock-up. It replaces the
+sign-in wall over the whole lab (D-146).
+
+- **Visitors** open the home page, the lessons' list, the glossary, the
+  licences and the logic lab's equations, and run the three example circuits
+  (`/try/led`, `/try/uno`, `/try/esp32`). An example is not kept anywhere: its
+  switches, knobs and values can be tried and measured, but adding, moving,
+  wiring, removing or programming changes nothing and asks for an account.
+  The refusal is in one place, the lab's store (`viewOnly`).
+- **Asking.** A box over the page, with "open a free account", "log in" and
+  "keep looking round". The work wanted is an address (`/start/new`,
+  `/start/sheet`, `/start/lesson/<id>`, `/try/<example>`), so signing in goes
+  straight on to it. While someone goes to their email it is kept on the
+  device for 48 hours; the emailed link opened on another device leads to the
+  account page. The way back is only ever a page of this site.
+- **Someone's own work** (`/lab/…`, `/start/…`) still needs an account to
+  open, and circuits on a shared device are not listed to a visitor.
+- **Signing up is two pages:** name, email and mobile number; then a password
+  typed twice, with a button to show it. The email is still confirmed.
+- **The mobile number** is asked of adults only, is not checked by SMS (that
+  costs money), and is shown only to the owner, in the lab office. The
+  database refuses a number for a learner under 18, who still signs up with a
+  guardian's email. Accounts from before have none.
+- An answer that is not the lab's (a Wi-Fi network's own sign-in page) counts
+  as no connection, not as signed in.

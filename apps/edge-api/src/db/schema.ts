@@ -90,6 +90,13 @@ export const users = sqliteTable(
     /** A learner with an account of their own signs in with a name they chose. */
     username: text('username'),
     emailVerifiedAt: at('email_verified_at'),
+    /**
+     * An adult's mobile number (D-150), as "+8801…". Only for the owner to
+     * reach them; it is not verified and signs no one in. Never a learner's:
+     * the migration that adds the column carries that CHECK, as SQLite would
+     * have to rebuild the whole table to change the table's own.
+     */
+    phone: text('phone'),
     platformRole: text('platform_role', { enum: PLATFORM_ROLES }),
     locale: text('locale').notNull().default('bn'),
     /**

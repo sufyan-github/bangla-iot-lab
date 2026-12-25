@@ -1,5 +1,7 @@
 import { prehashPassword } from '@banglalab/shared/password';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { database } from '../db/client';
+import { users } from '../db/schema';
 import { testServer } from '../test-env';
 
 const ph = (password: string, identifier: string) => prehashPassword(password, identifier, 1000);
@@ -126,5 +128,31 @@ describe('accounts of one own, on D1 (D-096)', () => {
       identifier: 'nobody-here',
     });
     expect(result).toMatchObject({ status: 202, body: { ok: true } });
+  });
+
+  it("keeps an adult mobile number in one form, refuses a wrong one, and never a learner's", async () => {
+    const db = database(server.env.DB);
+    const sign = async (email: string, phone?: string) =>
+      server.call('POST', '/v1/auth/register', {
+        email,
+        password: await ph('a long enough password', email),
+        displayName: 'Phone',
+        adult: true,
+        ...(phone === undefined ? {} : { phone }),
+      });
+    expect((await sign('phone@example.com', '০১৭১২-৩৪৫৬৭৮')).status).toBe(202);
+    expect(await sign('wrong@example.com', '01212345678')).toMatchObject({
+      status: 400,
+      body: { error: 'bad-phone' },
+    });
+    // A page kept open since before the number was asked for still works.
+    expect((await sign('older@example.com')).status).toBe(202);
+    const rows = await db.select({ email: users.email, phone: users.phone }).from(users);
+    expect(rows.find((r) => r.email === 'phone@example.com')?.phone).toBe('+8801712345678');
+    expect(rows.find((r) => r.email === 'older@example.com')?.phone).toBeNull();
+    expect(rows.some((r) => r.email === 'wrong@example.com')).toBe(false);
+    await expect(
+      db.insert(users).values({ kind: 'learner', displayName: 'L', phone: '+8801712345678' }),
+    ).rejects.toThrow();
   });
 });

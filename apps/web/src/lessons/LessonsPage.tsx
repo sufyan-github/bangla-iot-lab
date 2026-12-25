@@ -1,12 +1,14 @@
 import { LESSONS, lessonKind, type Lesson } from '@banglalab/lessons';
 import { PART_DEFINITIONS } from '@banglalab/parts';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
+import { needsAccount } from '../account/visitor';
 import { useT } from '../i18n';
 import { PartIcon } from '../lab/Palette';
 import { LedRow, ledsFor, type Led } from '../shell/LedRow';
 import { useHashScroll } from '../shell/useHashScroll';
-import { projectStore, type ProjectRecord } from '../storage/projects';
+import type { ProjectRecord } from '../storage/projects';
+import { useMyProjects } from '../storage/useMyProjects';
 import { lessonIcon, lessonInHand, ResumeLesson } from './ResumeLesson';
 import { lessonProjects, startLesson } from './start';
 
@@ -21,7 +23,7 @@ const LED_OF: Record<State, Led> = { new: 'off', started: 'now', done: 'on' };
 export function LessonsPage() {
   const { t, locale, number } = useT();
   const navigate = useNavigate();
-  const projects = useQuery({ queryKey: ['projects'], queryFn: projectStore.list });
+  const projects = useMyProjects();
   const latest = lessonProjects(projects.data ?? []);
   // A link from the glossary names a lesson: go to it once the list is drawn.
   useHashScroll(!projects.isPending);
@@ -75,7 +77,9 @@ export function LessonsPage() {
             current={lesson.id === resume?.id}
             project={latest.get(lesson.id)}
             busy={start.isPending}
-            onStart={() => start.mutate(lesson)}
+            onStart={() => {
+              if (!needsAccount('lesson', `/start/lesson/${lesson.id}`)) start.mutate(lesson);
+            }}
             onOpen={(id) => navigate(`/lab/${id}`)}
           />
         ))}

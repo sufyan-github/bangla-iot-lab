@@ -22,10 +22,12 @@ test.skip('the owner suspends and restarts a school, and makes a reset link for 
   const email = `owner-${stamp()}@example.test`;
   await page.goto('/account');
   await page.getByTestId('entry-new').click();
-  await page.getByTestId('new-adult').click();
   await page.getByTestId('adult-name').fill('মালিক');
   await page.getByTestId('adult-email').fill(email);
+  await page.getByTestId('adult-phone').fill('01712345678');
+  await page.getByTestId('adult-next').click();
   await page.getByTestId('adult-password').fill('a long pass phrase');
+  await page.getByTestId('adult-password-again').fill('a long pass phrase');
   await page.getByTestId('adult-submit').click();
   await page.goto(await emailedLink(page, email, 'verify'));
   await page.getByTestId('verify-submit').click();

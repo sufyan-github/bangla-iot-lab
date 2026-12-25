@@ -19,8 +19,10 @@ test('a learner under 18: the guardian approves by email, then the learner signs
   await page.getByTestId('new-learner').click();
   await page.getByTestId('learner-pseudonym').fill('আকাশ');
   await page.getByTestId('learner-username').fill(username);
-  await page.getByTestId('learner-password').fill(PASSWORD);
   await page.getByTestId('learner-guardian').fill(guardian);
+  await page.getByTestId('learner-next').click();
+  await page.getByTestId('learner-password').fill(PASSWORD);
+  await page.getByTestId('learner-password-again').fill(PASSWORD);
   await page.getByTestId('learner-submit').click();
   await expect(page.getByTestId('check-email')).toContainText(guardian);
 
@@ -70,10 +72,12 @@ test('an adult confirms their email, and resets a forgotten password', async ({ 
   const email = `adult-${stamp()}@example.test`;
   await page.goto('/account');
   await page.getByTestId('entry-new').click();
-  await page.getByTestId('new-adult').click();
   await page.getByTestId('adult-name').fill('রহিম');
   await page.getByTestId('adult-email').fill(email);
+  await page.getByTestId('adult-phone').fill('01712345678');
+  await page.getByTestId('adult-next').click();
   await page.getByTestId('adult-password').fill(PASSWORD);
+  await page.getByTestId('adult-password-again').fill(PASSWORD);
   await page.getByTestId('adult-submit').click();
   await expect(page.getByTestId('check-email')).toContainText(email);
 

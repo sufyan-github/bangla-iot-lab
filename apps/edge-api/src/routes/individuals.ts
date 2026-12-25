@@ -1,3 +1,4 @@
+import { normalisePhone } from '@banglalab/shared/phone';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { Type } from 'typebox';
@@ -81,7 +82,14 @@ export function individualRoutes() {
     const input = await body(
       c,
       Type.Object(
-        { email: Email, password: Password, displayName: Name, adult: Type.Literal(true) },
+        {
+          email: Email,
+          password: Password,
+          displayName: Name,
+          adult: Type.Literal(true),
+          // The page asks for it; a page kept open since before D-150 does not send it.
+          phone: Type.Optional(Type.String({ maxLength: 30 })),
+        },
         { additionalProperties: false },
       ),
     );
@@ -89,6 +97,8 @@ export function individualRoutes() {
     const mail = accountEmails(config.webOrigin);
     const email = input.email.trim().toLowerCase();
     const displayName = input.displayName.trim();
+    const phone = input.phone === undefined ? null : normalisePhone(input.phone);
+    if (input.phone !== undefined && phone === null) return c.json({ error: 'bad-phone' }, 400);
     const existing = await findAccount(db, email);
     if (existing) {
       if (existing.kind === 'adult' && existing.emailVerifiedAt === null) {
@@ -112,6 +122,7 @@ export function individualRoutes() {
         email,
         passwordHash: await hashPassword(input.password, config.passwordRounds),
         displayName,
+        phone,
       });
     } catch (error) {
       // Two sign-ups racing for one email: the second is told by email, as above.

@@ -1,6 +1,7 @@
 import { cpp } from '@codemirror/lang-cpp';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
+import { EditorState } from '@codemirror/state';
 import { EditorView, basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
 
@@ -63,6 +64,8 @@ export default function CodeEditor(props: {
   value: string;
   onChange(value: string): void;
   label: string;
+  /** The text may be read but not changed; trying to calls this (D-150). Fixed when the editor opens. */
+  onRefused?: () => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -79,6 +82,18 @@ export default function CodeEditor(props: {
         theme,
         syntaxHighlighting(highlight),
         EditorView.contentAttributes.of({ 'aria-label': props.label, 'data-testid': 'code' }),
+        props.onRefused
+          ? [
+              EditorState.readOnly.of(true),
+              EditorView.domEventHandlers({
+                beforeinput: (event) => {
+                  event.preventDefault();
+                  props.onRefused?.();
+                  return true;
+                },
+              }),
+            ]
+          : [],
         EditorView.updateListener.of((update) => {
           if (update.docChanged) onChange.current(update.state.doc.toString());
         }),

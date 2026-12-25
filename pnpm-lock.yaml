@@ -363,6 +363,9 @@ importers:
       '@codemirror/language':
         specifier: ^6.13.1
         version: 6.13.1
+      '@codemirror/state':
+        specifier: ^6.7.6
+        version: 6.7.6
       '@fontsource-variable/noto-sans':
         specifier: 5.3.0
         version: 5.3.0

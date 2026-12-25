@@ -1,9 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { NavLink, Route, Routes, useLocation } from 'react-router';
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router';
 import { LAB_ONLY } from '../api';
 import { useAccount } from '../account/client';
 import { HomePage } from '../home/HomePage';
+import { AccountPrompt } from '../account/AccountPrompt';
+import { NEEDS_ACCOUNT, useVisitor } from '../account/visitor';
 import { SignInWall } from './SignInWall';
+import { StartWork, TryExample } from './StartWork';
 import { sendUsage, startUsage, track } from '../account/usage';
 import { useLocale, useT } from '../i18n';
 import { THEME_ORDER, useTheme, type ThemeChoice } from '../theme';
@@ -85,7 +88,8 @@ function Header() {
   // The menu closes when a page is chosen.
   useEffect(() => setMenu(false), [pathname]);
   // In the lab on a phone, the lab's own bar (with its way back) takes this one's place.
-  const inLab = pathname.startsWith('/lab/');
+  const inLab = pathname.startsWith('/lab/') || pathname.startsWith('/try/');
+  const visitor = useVisitor();
   const link = ({ isActive }: { isActive: boolean }) =>
     `flex min-h-11 items-center rounded-lg px-3 text-sm font-medium ${
       isActive ? 'bg-chalk/15 text-chalk' : 'text-chalk/75 hover:bg-chalk/10 hover:text-chalk'
@@ -93,7 +97,7 @@ function Header() {
   const links = (
     <>
       <NavLink to="/" end className={link}>
-        {t('nav.projects')}
+        {t(visitor ? 'visitor.circuits' : 'nav.projects')}
       </NavLink>
       <NavLink to="/lessons" className={link} data-testid="nav-lessons">
         {t('nav.lessons')}
@@ -123,9 +127,19 @@ function Header() {
           </NavLink>
           {!menu && <nav className="hidden gap-0.5 md:flex">{links}</nav>}
           <div className="ml-auto flex items-center gap-2">
+            {/* For a visitor the way to an account stands out; on a phone it is in the menu. */}
+            {visitor && (
+              <Link
+                to="/account?start=new"
+                data-testid="nav-sign-up"
+                className="flex min-h-9 items-center rounded-full bg-amber px-3.5 text-sm font-semibold text-graphite hover:brightness-105 max-sm:hidden"
+              >
+                {t('visitor.signUp')}
+              </Link>
+            )}
             {!LAB_ONLY && (
               <NavLink
-                to="/account"
+                to={visitor ? '/account?start=sign-in' : '/account'}
                 data-testid="nav-account"
                 className={({ isActive }) =>
                   `flex min-h-9 max-w-32 items-center gap-2 truncate rounded-full sm:max-w-40 border px-3 text-sm font-medium ${
@@ -204,6 +218,15 @@ function Header() {
         {menu && (
           <nav className="flex flex-col gap-0.5 border-t border-chalk/15 px-3 py-2 md:hidden">
             {links}
+            {visitor && (
+              <Link
+                to="/account?start=new"
+                className="btn btn-primary mt-1 min-h-11 sm:hidden"
+                onClick={() => setMenu(false)}
+              >
+                {t('visitor.signUp')}
+              </Link>
+            )}
           </nav>
         )}
       </header>
@@ -228,14 +251,10 @@ function ToAdmin() {
 }
 
 /**
- * The sign-in wall (D-146) is on in every build with a server, except the one
- * the older browser tests build (VITE_SIGN_IN_WALL=0), which use the lab
- * without an account; the wall has its own tests.
+ * Pages that are someone's own work: they need an account, and say so to a
+ * visitor. Every other page is open to all (D-150).
  */
-const SIGN_IN_WALL = !LAB_ONLY && import.meta.env.VITE_SIGN_IN_WALL !== '0';
-
-/** Pages anyone may open without signing in: signing in itself, and the licences. */
-const OPEN_PAGES = /^\/(account|licences)(\/|$)/;
+const WORK_PAGES = /^\/(lab|start)\//;
 
 export function App() {
   const me = useAccount((s) => s.me);
@@ -248,16 +267,16 @@ export function App() {
     track('page-open', pathname);
     void sendUsage();
   }, [pathname, signedIn]);
-  // D-146: the lab is used signed in. Until the account is known, nothing flashes.
-  const walled = SIGN_IN_WALL && !OPEN_PAGES.test(pathname);
-  if (walled && me === undefined) {
+  const visitor = useVisitor();
+  // Someone seen signed in here before: until the server answers, nothing flashes.
+  if (NEEDS_ACCOUNT && me === undefined && !visitor && !pathname.startsWith('/account')) {
     return (
       <div className="flex h-dvh flex-col">
         <Header />
       </div>
     );
   }
-  if (walled && me === null) {
+  if (visitor && WORK_PAGES.test(pathname)) {
     return (
       <div className="flex h-dvh flex-col">
         <Header />
@@ -275,6 +294,8 @@ export function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/lab/:projectId" element={<LabPage />} />
+            <Route path="/try/:example" element={<TryExample />} />
+            <Route path="/start/:what/:id?" element={<StartWork />} />
             <Route path="/lessons" element={<LessonsPage />} />
             <Route path="/glossary" element={<GlossaryPage />} />
             <Route path="/logic" element={<LogicLabPage />} />
@@ -307,6 +328,7 @@ export function App() {
           </Routes>
         </Suspense>
       </div>
+      <AccountPrompt />
     </div>
   );
 }

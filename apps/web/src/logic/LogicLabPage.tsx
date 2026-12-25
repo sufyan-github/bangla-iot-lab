@@ -1,6 +1,5 @@
 import { emptyCircuit, emptySheet, type LogicSheet } from '@banglalab/shared';
 import { LESSONS, type Lesson } from '@banglalab/lessons';
-import { useQuery } from '@tanstack/react-query';
 import {
   circuitFromExpression,
   circuitFromTable,
@@ -13,6 +12,7 @@ import {
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { track } from '../account/usage';
+import { needsAccount, useVisitor } from '../account/visitor';
 import { useT } from '../i18n';
 import { KMap } from '../lab/KMap';
 import { useAutosave, useProject } from '../lab/project-hooks';
@@ -20,6 +20,7 @@ import { useLab } from '../lab/store';
 import { lessonProjects, startLesson } from '../lessons/start';
 import { PageBand } from '../shell/PageBand';
 import { projectStore } from '../storage/projects';
+import { useMyProjects } from '../storage/useMyProjects';
 import { SheetDiagram } from './SheetDiagram';
 
 /**
@@ -40,10 +41,18 @@ const EXAMPLES = [
 ];
 
 /** The first tab: an equation in, its table, simplest form and circuits out. */
-function EquationTab({ onOpenSheet }: { onOpenSheet: (sheet: LogicSheet, name: string) => void }) {
+function EquationTab({
+  onOpenSheet,
+}: {
+  onOpenSheet: (sheet: LogicSheet, name: string, equation: string) => void;
+}) {
   const { t, number } = useT();
-  const [text, setText] = useState(EXAMPLES[0]!);
-  const [shown, setShown] = useState(EXAMPLES[0]!);
+  // ?eq= brings an equation back, as after opening an account from here (D-150).
+  const [first] = useState(
+    () => new URLSearchParams(window.location.search).get('eq')?.slice(0, 200) || EXAMPLES[0]!,
+  );
+  const [text, setText] = useState(first);
+  const [shown, setShown] = useState(first);
   const [practice, setPractice] = useState(false);
   const [guesses, setGuesses] = useState<(boolean | null)[]>([]);
   const [checked, setChecked] = useState(false);
@@ -322,7 +331,7 @@ function EquationTab({ onOpenSheet }: { onOpenSheet: (sheet: LogicSheet, name: s
                   type="button"
                   data-testid="logic-open-original"
                   className="btn btn-secondary"
-                  onClick={() => onOpenSheet(result.original!, shown)}
+                  onClick={() => onOpenSheet(result.original!, shown, shown)}
                 >
                   {t('logic.openSheet')}
                 </button>
@@ -362,7 +371,7 @@ function EquationTab({ onOpenSheet }: { onOpenSheet: (sheet: LogicSheet, name: s
                     type="button"
                     className="btn btn-secondary"
                     data-testid="logic-open-simple"
-                    onClick={() => onOpenSheet(simple, `Y = ${result.simplest}`)}
+                    onClick={() => onOpenSheet(simple, `Y = ${result.simplest}`, shown)}
                   >
                     {t('logic.openSheet')}
                   </button>
@@ -401,9 +410,12 @@ export function LogicLabPage() {
   const { t, locale } = useT();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const tab: Tab =
+  const asked: Tab =
     (['equation', 'sheet', 'mine'] as const).find((x) => x === params.get('tab')) ?? 'equation';
   const projectId = params.get('p') ?? undefined;
+  const visitor = useVisitor();
+  // The sheet and the saved circuits are work: a visitor stays with the equations.
+  const tab: Tab = visitor ? 'equation' : asked;
   const go = (next: Tab, id = projectId) => setParams(id ? { tab: next, p: id } : { tab: next });
 
   /** A circuit of its own for the sheet: from the equation tab, or blank. */
@@ -439,7 +451,9 @@ export function LogicLabPage() {
               role="tab"
               aria-selected={tab === id}
               data-testid={`logic-tab-${id}`}
-              onClick={() => go(id)}
+              onClick={() => {
+                if (id === 'equation' || !needsAccount('sheet', `/logic?tab=${id}`)) go(id);
+              }}
               className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${
                 tab === id ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft hover:text-ink'
               }`}
@@ -449,7 +463,12 @@ export function LogicLabPage() {
           ))}
         </div>
         {tab === 'equation' && (
-          <EquationTab onOpenSheet={(sheet, name) => void newSheet(sheet, name)} />
+          <EquationTab
+            onOpenSheet={(sheet, name, equation) => {
+              if (!needsAccount('sheet', `/logic?eq=${encodeURIComponent(equation)}`))
+                void newSheet(sheet, name);
+            }}
+          />
         )}
         {tab === 'sheet' &&
           (projectId ? (
@@ -543,7 +562,7 @@ function MineTab({
   locale: 'bn' | 'en';
 }) {
   const { t, relativeTime, number } = useT();
-  const projects = useQuery({ queryKey: ['projects'], queryFn: projectStore.list });
+  const projects = useMyProjects();
   const mine = (projects.data ?? []).filter(
     (p) => !p.lesson && (p.sheet?.elements.length ?? 0) > 0,
   );

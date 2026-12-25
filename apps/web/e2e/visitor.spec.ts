@@ -1,0 +1,177 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/** Visitors (D-150): the lab is open to look round, and asks for an account when work starts. */
+
+const prompt = (page: Page) => page.getByTestId('account-prompt');
+
+test('the home page is open, and making a circuit asks for an account', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('visitor-guide')).toBeVisible();
+  await expect(page.getByTestId('project-list')).toHaveCount(0);
+
+  await page.getByTestId('new-project').click();
+  await expect(prompt(page)).toBeVisible();
+  await expect(page.getByTestId('prompt-new')).toHaveAttribute(
+    'href',
+    '/account?start=new&next=%2Fstart%2Fnew',
+  );
+  // Looking on is always possible.
+  await page.getByTestId('prompt-later').click();
+  await expect(prompt(page)).toBeHidden();
+  await expect(page).toHaveURL('/');
+});
+
+test('an example runs as it is, and changing it asks for an account', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('open-example-uno').click();
+  await expect(page).toHaveURL('/try/uno');
+  await expect(page.getByTestId('run')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByTestId('make-own').click();
+  await expect(page.getByTestId('prompt-new')).toHaveAttribute(
+    'href',
+    '/account?start=new&next=%2Ftry%2Funo',
+  );
+  await page.keyboard.press('Escape');
+  await expect(prompt(page)).toBeHidden();
+
+  // The program can be read, not typed into.
+  await page.getByTestId('tab-code').click();
+  const code = page.getByTestId('code');
+  await expect(code).toContainText('digitalWrite');
+  const before = await code.textContent();
+  await code.click();
+  await page.keyboard.type('x');
+  await expect(prompt(page)).toBeVisible();
+  await page.getByTestId('prompt-later').click();
+  expect(await code.textContent()).toBe(before);
+
+  // Nothing was kept on the device.
+  const kept = await page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open('banglalab');
+        open.onerror = () => reject(new Error('no database'));
+        open.onsuccess = () => {
+          const db = open.result;
+          if (!db.objectStoreNames.contains('projects')) return resolve(0);
+          const count = db.transaction('projects').objectStore('projects').count();
+          count.onsuccess = () => resolve(count.result);
+        };
+      }),
+  );
+  expect(kept).toBe(0);
+});
+
+test('dragging a part or pulling a wire in an example asks too, and moves nothing', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'pulled with a mouse');
+  await page.goto('/try/uno');
+  await expect(page.getByTestId('run')).toHaveAttribute('aria-pressed', 'true');
+  // Stopped, so that nothing on the board changes by itself.
+  await page.getByTestId('run').click();
+  const part = page.locator('[data-part="R1"]');
+  const wires = page.locator('[data-wire]');
+  // Its middle: the mark round a chosen part makes the box bigger, not elsewhere.
+  const middle = async () => {
+    const box = (await part.boundingBox())!;
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
+  const before = await middle();
+  const count = await wires.count();
+  const drag = async (x: number, y: number) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y + 90, { steps: 6 });
+    await page.mouse.up();
+  };
+  const grip = (await page.locator('[data-hit="R1"]').first().boundingBox())!;
+  await drag(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await expect(prompt(page)).toBeVisible();
+  await page.getByTestId('prompt-later').click();
+  const after = await middle();
+  expect(Math.hypot(after[0] - before[0], after[1] - before[1])).toBeLessThan(2);
+
+  // Out of a free hole of the breadboard, two rows under the resistor's middle (24 units a row).
+  const pitch = await page.evaluate(
+    () => 24 * document.querySelector<SVGSVGElement>('svg[role="img"]')!.getScreenCTM()!.a,
+  );
+  await drag(grip.x + grip.width / 2, grip.y + grip.height / 2 + 2 * pitch);
+  await expect(prompt(page)).toBeVisible();
+  await page.getByTestId('prompt-later').click();
+  await expect(page.getByTestId('wire-preview')).toHaveCount(0);
+
+  await page.getByTestId('tool-wire').click();
+  await expect(prompt(page)).toBeVisible();
+  await page.getByTestId('prompt-later').click();
+  await expect(prompt(page)).toBeHidden();
+  expect(await wires.count()).toBe(count);
+});
+
+test('lessons can be browsed; starting one asks for an account and names the lesson', async ({
+  page,
+}) => {
+  await page.goto('/lessons');
+  await page.getByTestId('lesson-start').first().click();
+  await expect(prompt(page)).toBeVisible();
+  await expect(page.getByTestId('prompt-new')).toHaveAttribute('href', /next=%2Fstart%2Flesson%2F/);
+});
+
+test('an equation works for all; the logic sheet asks, and the equation comes back', async ({
+  page,
+}) => {
+  await page.goto('/logic?eq=' + encodeURIComponent("Y = A'B"));
+  await expect(page.getByTestId('logic-equation')).toHaveValue("Y = A'B");
+  await expect(page.getByTestId('logic-original')).toBeVisible();
+  await page.getByTestId('logic-open-original').click();
+  await expect(prompt(page)).toBeVisible();
+  const href = (await page.getByTestId('prompt-new').getAttribute('href'))!;
+  const next = new URL(href, 'http://lab.test').searchParams.get('next')!;
+  expect(new URL(next, 'http://lab.test').searchParams.get('eq')).toBe("Y = A'B");
+});
+
+test('a page of work still asks when its address is opened', async ({ page }) => {
+  await page.goto('/lab/00000000-0000-4000-8000-000000000000');
+  await expect(page.getByTestId('sign-in-wall')).toBeVisible();
+  await page.goto('/start/new');
+  await expect(page.getByTestId('sign-in-wall')).toBeVisible();
+});
+
+test('signing up takes two pages: who you are, then a password typed twice', async ({ page }) => {
+  let sent: Record<string, unknown> | undefined;
+  await page.route('**/v1/auth/register', async (route) => {
+    sent = route.request().postDataJSON() as Record<string, unknown>;
+    await route.fulfill({ status: 202, json: { ok: true } });
+  });
+  await page.goto('/account?start=new&next=%2Fstart%2Fnew');
+  await page.getByTestId('adult-name').fill('রহিম');
+  await page.getByTestId('adult-email').fill('rahim@example.test');
+  await page.getByTestId('adult-phone').fill('01212345678');
+  await page.getByTestId('adult-next').click();
+  await expect(page.getByTestId('account-problem')).toBeVisible();
+  await page.getByTestId('adult-phone').fill('০১৭১২৩৪৫৬৭৮');
+  await page.getByTestId('adult-next').click();
+
+  await page.getByTestId('adult-password').fill('a long pass phrase');
+  await page.getByTestId('show-password').click();
+  await expect(page.getByTestId('adult-password')).toHaveAttribute('type', 'text');
+  await page.getByTestId('adult-password-again').fill('a different phrase');
+  await page.getByTestId('adult-submit').click();
+  await expect(page.getByTestId('passwords-differ')).toBeVisible();
+  expect(sent).toBeUndefined();
+
+  // Going back keeps what was typed on the first page.
+  await page.getByTestId('signup-back').click();
+  await expect(page.getByTestId('adult-name')).toHaveValue('রহিম');
+  await page.getByTestId('adult-next').click();
+  await page.getByTestId('adult-password').fill('a long pass phrase');
+  await page.getByTestId('adult-password-again').fill('a long pass phrase');
+  await page.getByTestId('adult-submit').click();
+  await expect(page.getByTestId('check-email')).toBeVisible();
+  expect(sent).toMatchObject({ email: 'rahim@example.test', displayName: 'রহিম', adult: true });
+  // The password itself never leaves the page.
+  expect(JSON.stringify(sent)).not.toContain('pass phrase');
+  expect(await page.evaluate(() => localStorage.getItem('banglalab.next'))).toContain('/start/new');
+});

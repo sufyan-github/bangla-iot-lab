@@ -11,6 +11,7 @@ import { projectStore } from '../storage/projects';
 import { call, useAccount, type ClassSummary, type Learner, type Me } from './client';
 import { PlanCard, ProfileBand, ProfileStats } from './Profile';
 import { LabPass } from './LabPass';
+import { nextInAddress } from './next';
 import { SignedOut } from './SignedOut';
 import { Field, Problem, ShownOnce, input, primary, secondary, useSubmit } from './ui';
 
@@ -1299,10 +1300,8 @@ function SecuritySection({ me }: { me: Me }) {
 function useGoBackOnceSignedIn(signedIn: boolean) {
   useEffect(() => {
     if (!signedIn) return;
-    const next = new URLSearchParams(window.location.search).get('next');
-    if (next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/account')) {
-      window.location.replace(next);
-    }
+    const next = nextInAddress();
+    if (next) window.location.replace(next);
   }, [signedIn]);
 }
 

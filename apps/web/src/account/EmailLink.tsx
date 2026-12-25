@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { useT } from '../i18n';
 import { SlimBand } from '../shell/PageBand';
 import { call, useAccount } from './client';
+import { takeNext } from './next';
 import { Field, Problem, input, primary, useSubmit } from './ui';
 
 /**
@@ -90,7 +91,8 @@ function Verify({ token, info }: { token: string; info: LinkInfo }) {
         event.preventDefault();
         if (await verify.submit('/v1/auth/verify-email', { token, keep })) {
           await refresh();
-          void navigate('/account');
+          // Back to what they were about to do when they signed up, if it was on this device.
+          void navigate(takeNext() ?? '/account');
         }
       }}
     >

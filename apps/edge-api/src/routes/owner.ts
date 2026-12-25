@@ -209,7 +209,7 @@ export function ownerRoutes() {
     if (q) {
       const like = `%${q}%`;
       where.push(
-        sql`(${users.displayName} like ${like} or ${users.email} like ${like} or ${users.username} like ${like})`,
+        sql`(${users.displayName} like ${like} or ${users.email} like ${like} or ${users.username} like ${like} or ${users.phone} like ${like})`,
       );
     }
     if (kind === 'staff') where.push(sql`${users.kind} = 'adult' and ${users.id} in ${staffIds}`);
@@ -231,6 +231,7 @@ export function ownerRoutes() {
         email: users.email,
         emailVerified: sql<number>`${users.emailVerifiedAt} is not null`,
         username: users.username,
+        phone: users.phone,
         platformRole: users.platformRole,
         createdAt: users.createdAt,
         suspendedAt: users.suspendedAt,

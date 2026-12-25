@@ -11,7 +11,7 @@ const WEB_PORT = 4174;
 export default defineConfig({
   testDir: './e2e',
   // The build with no server has its own run: playwright.lab-only.config.ts.
-  testIgnore: 'lab-only.spec.ts',
+  testIgnore: ['lab-only.spec.ts', 'visitor.spec.ts'],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: [['list']],

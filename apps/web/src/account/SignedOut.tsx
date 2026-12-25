@@ -1,9 +1,15 @@
-import { prehashPassword } from '@banglalab/shared/password';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import {
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  prehashPassword,
+} from '@banglalab/shared/password';
+import { normalisePhone } from '@banglalab/shared/phone';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useT } from '../i18n';
 import { useAccount } from './client';
 import { LabPass } from './LabPass';
+import { nextInAddress, rememberNext } from './next';
 import { Field, Problem, input, primary, secondary, useSubmit } from './ui';
 
 /**
@@ -12,7 +18,8 @@ import { Field, Problem, input, primary, secondary, useSubmit } from './ui';
  *
  * - I have an account: an email (adults, teachers) or a sign-in name (learners
  *   with their own account), and a password;
- * - a new account: 18 or older with an email; under 18 with a guardian's email
+ * - a new account, in two pages (D-150): who they are, then a password. 18 or
+ *   older with an email and a mobile number; under 18 with a guardian's email
  *   to approve; or a teacher, for a school;
  * - a class code or a lab pass: a class learner, who has no email.
  *
@@ -23,7 +30,6 @@ type Step =
   | { name: 'entry' }
   | { name: 'sign-in' }
   | { name: 'forgot' }
-  | { name: 'new' }
   | { name: 'new-adult' }
   | { name: 'new-learner' }
   | { name: 'new-teacher' }
@@ -33,12 +39,11 @@ type Step =
 
 export function SignedOut() {
   const { t } = useT();
-  // The sign-in wall's buttons open the page at a step: ?start=sign-in, new or class.
+  // Links from the rest of the lab open the page at a step: ?start=sign-in, new or class.
   const [step, setStep] = useState<Step>(() => {
     const start = new URLSearchParams(window.location.search).get('start');
-    return start === 'sign-in' || start === 'new' || start === 'class'
-      ? { name: start }
-      : { name: 'entry' };
+    if (start === 'new') return { name: 'new-adult' };
+    return start === 'sign-in' || start === 'class' ? { name: start } : { name: 'entry' };
   });
   const go = (next: Step['name']) => setStep({ name: next } as Step);
 
@@ -60,7 +65,7 @@ export function SignedOut() {
             icon="new"
             title={t('account.entry.new')}
             about={t('account.entry.newAbout')}
-            onClick={() => go('new')}
+            onClick={() => go('new-adult')}
           />
           <Choice
             testId="entry-class"
@@ -94,42 +99,14 @@ export function SignedOut() {
 
   return (
     <div className="space-y-4">
-      {step.name === 'new-adult' || step.name === 'new-learner' || step.name === 'new-teacher'
-        ? back('new')
-        : back()}
+      {step.name === 'new-learner' || step.name === 'new-teacher' ? back('new-adult') : back()}
       <Sheet>
-        {step.name === 'sign-in' && <SignInForm onForgot={() => go('forgot')} />}
-        {step.name === 'forgot' && <ForgotForm />}
-        {step.name === 'new' && (
-          <div className="space-y-4">
-            <h2 className="text-xl font-semibold">{t('account.newTitle')}</h2>
-            <p className="font-medium">{t('account.ageQuestion')}</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Choice
-                testId="new-adult"
-                icon="adult"
-                title={t('account.adult')}
-                onClick={() => go('new-adult')}
-              />
-              <Choice
-                testId="new-learner"
-                icon="learner"
-                title={t('account.under18')}
-                onClick={() => go('new-learner')}
-              />
-            </div>
-            <button
-              type="button"
-              data-testid="new-teacher"
-              className="btn btn-quiet -ml-2.5 text-sm"
-              onClick={() => go('new-teacher')}
-            >
-              {t('account.teacherChoice')}
-            </button>
-          </div>
+        {step.name === 'sign-in' && (
+          <SignInForm onForgot={() => go('forgot')} onClass={() => go('class')} />
         )}
+        {step.name === 'forgot' && <ForgotForm />}
         {step.name === 'new-adult' && (
-          <AdultForm onSent={(email) => setStep({ name: 'check-email', email })} />
+          <AdultForm onSent={(email) => setStep({ name: 'check-email', email })} onOther={go} />
         )}
         {step.name === 'new-learner' && (
           <LearnerForm
@@ -172,8 +149,6 @@ const CHOICE_ICONS = {
   key: 'M14.5 9.5a4 4 0 1 1-1.2-2.9M14.5 9.5L20 15m-3-3l2 2m-4 0l2 2',
   new: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c.8-3.4 3.2-5 6-5s5.2 1.6 6 5M18 8v6M15 11h6',
   class: 'M4 5h16v10H4zM8 19l4-4 4 4M7.5 9h4M7.5 12h7',
-  adult: 'M12 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 21c.9-4 3.6-6.5 7-6.5s6.1 2.5 7 6.5',
-  learner: 'M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM7 20c.7-3 2.6-5 5-5s4.3 2 5 5M8.5 5.5L12 3l3.5 2.5',
 } as const;
 
 /** One way in: a whole row to press, with its drawing and a line saying what it is for. */
@@ -259,7 +234,7 @@ function KeepSignedIn({
   );
 }
 
-function SignInForm({ onForgot }: { onForgot: () => void }) {
+function SignInForm({ onForgot, onClass }: { onForgot: () => void; onClass: () => void }) {
   const { t } = useT();
   const refresh = useAccount((s) => s.refresh);
   const [identifier, setIdentifier] = useState('');
@@ -347,6 +322,14 @@ function SignInForm({ onForgot }: { onForgot: () => void }) {
         >
           {t('account.forgot')}
         </button>
+        <button
+          type="button"
+          data-testid="signin-class"
+          className="btn btn-quiet min-h-9 text-sm"
+          onClick={onClass}
+        >
+          {t('account.entry.class')}
+        </button>
       </div>
     </form>
   );
@@ -393,38 +376,207 @@ function ForgotForm() {
   );
 }
 
-function AdultForm({ onSent }: { onSent: (email: string) => void }) {
+/** "Step 1 of 2", with a bar for each page of a sign-up (D-150). */
+function SignUpHead({ page, title }: { page: 1 | 2; title: string }) {
+  const { t, number } = useT();
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-ink-soft" data-testid="signup-page" data-page={page}>
+        {t('signup.page', { page: number(page), pages: number(2) })}
+      </p>
+      <div aria-hidden className="flex gap-1.5">
+        <span className="h-1.5 flex-1 rounded-full bg-amber" />
+        <span className={`h-1.5 flex-1 rounded-full ${page === 2 ? 'bg-amber' : 'bg-line'}`} />
+      </div>
+      <h2 className="text-xl font-semibold">{title}</h2>
+    </div>
+  );
+}
+
+/** A rule for the password and whether what is typed keeps to it yet. */
+function Rule({ kept, children }: { kept: boolean; children: ReactNode }) {
+  return (
+    <p className={`text-sm ${kept ? 'font-medium text-ok' : 'text-ink-soft'}`}>
+      <span aria-hidden>{kept ? '✓' : '○'}</span> {children}
+    </p>
+  );
+}
+
+/** The second page of a sign-up: a password, typed twice. */
+function PasswordPage({
+  identifier,
+  testId,
+  busy,
+  error,
+  onBack,
+  onChosen,
+}: {
+  /** The email or sign-in name, for the browser's password manager to keep it with. */
+  identifier: string;
+  testId: 'adult' | 'learner';
+  busy: boolean;
+  error: string | null;
+  onBack: () => void;
+  onChosen: (password: string) => void;
+}) {
+  const { t, number } = useT();
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const [shown, setShown] = useState(false);
+  const [tried, setTried] = useState(false);
+  const longEnough = password.length >= MIN_PASSWORD_LENGTH;
+  const same = password !== '' && password === again;
+  const type = shown ? 'text' : 'password';
+  return (
+    <form
+      className="space-y-3"
+      data-testid="password-page"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setTried(true);
+        if (longEnough && same) onChosen(password);
+      }}
+    >
+      <SignUpHead page={2} title={t('signup.passwordTitle')} />
+      <input type="text" autoComplete="username" value={identifier} readOnly hidden />
+      <div className="relative">
+        <Field label={t('account.password')}>
+          <input
+            data-testid={`${testId}-password`}
+            type={type}
+            autoComplete="new-password"
+            minLength={MIN_PASSWORD_LENGTH}
+            maxLength={MAX_PASSWORD_LENGTH}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            autoFocus
+            className={`${input} pr-12`}
+          />
+        </Field>
+        <button
+          type="button"
+          data-testid="show-password"
+          aria-label={t('signup.show')}
+          title={t('signup.show')}
+          aria-pressed={shown}
+          onClick={() => setShown(!shown)}
+          className="absolute right-0 bottom-0 grid h-11 w-11 place-items-center text-ink-soft hover:text-ink"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+            <circle cx="12" cy="12" r="3" />
+            {shown && <path d="M4 4l16 16" />}
+          </svg>
+        </button>
+      </div>
+      <Rule kept={longEnough}>
+        {t('signup.longEnough', { count: number(MIN_PASSWORD_LENGTH) })}
+      </Rule>
+      <Field label={t('signup.again')}>
+        <input
+          data-testid={`${testId}-password-again`}
+          type={type}
+          autoComplete="new-password"
+          value={again}
+          onChange={(e) => setAgain(e.target.value)}
+          required
+          className={input}
+        />
+      </Field>
+      <Rule kept={same}>{t('signup.same')}</Rule>
+      {tried && !same && again !== '' && (
+        <p role="alert" data-testid="passwords-differ" className="text-sm font-medium text-danger">
+          {t('signup.differ')}
+        </p>
+      )}
+      <Problem error={error} />
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" data-testid={`${testId}-submit`} disabled={busy} className={primary}>
+          {t('account.create')}
+        </button>
+        <button
+          type="button"
+          data-testid="signup-back"
+          className="btn btn-quiet min-h-9 text-sm"
+          onClick={onBack}
+        >
+          ‹ {t('signup.back')}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** An adult: who they are, then a password (D-150). */
+function AdultForm({
+  onSent,
+  onOther,
+}: {
+  onSent: (email: string) => void;
+  /** Under 18, or a teacher for a school: other forms. */
+  onOther: (step: 'new-learner' | 'new-teacher') => void;
+}) {
   const { t } = useT();
-  const [form, setForm] = useState({ displayName: '', email: '', password: '' });
+  const [page, setPage] = useState<1 | 2>(1);
+  const [form, setForm] = useState({ displayName: '', email: '', phone: '' });
+  const [wrongPhone, setWrongPhone] = useState(false);
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) =>
     setForm({ ...form, [key]: event.target.value });
   const made = useSubmit();
+  if (page === 2) {
+    return (
+      <PasswordPage
+        identifier={form.email}
+        testId="adult"
+        busy={made.busy}
+        error={made.error}
+        onBack={() => setPage(1)}
+        onChosen={async (password) => {
+          const done = await made.submit('/v1/auth/register', async () => ({
+            ...form,
+            password: await prehashPassword(password, form.email),
+            adult: true,
+          }));
+          if (!done) return;
+          // The emailed link brings them back to what they were about to do.
+          rememberNext(nextInAddress());
+          onSent(form.email);
+        }}
+      />
+    );
+  }
   return (
     <form
       className="space-y-3"
       data-testid="adult-form"
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
-        if (
-          await made.submit('/v1/auth/register', async () => ({
-            ...form,
-            password: await prehashPassword(form.password, form.email),
-            adult: true,
-          }))
-        )
-          onSent(form.email);
+        const phone = normalisePhone(form.phone);
+        setWrongPhone(phone === null);
+        if (phone !== null) setPage(2);
       }}
     >
-      <h2 className="text-xl font-semibold">{t('account.newTitle')}</h2>
-      <p className="text-sm text-ink-soft">{t('account.adultAbout')}</p>
-      <Field label={t('account.yourName')}>
+      <SignUpHead page={1} title={t('signup.whoTitle')} />
+      <Field label={t('signup.name')}>
         <input
           data-testid="adult-name"
           value={form.displayName}
           onChange={set('displayName')}
           required
+          pattern=".*\S.*"
           maxLength={80}
-          autoComplete="nickname"
+          autoComplete="name"
           className={input}
         />
       </Field>
@@ -439,55 +591,91 @@ function AdultForm({ onSent }: { onSent: (email: string) => void }) {
           className={input}
         />
       </Field>
-      <Field label={t('account.password')}>
+      <Field label={t('signup.phone')}>
         <input
-          data-testid="adult-password"
-          type="password"
-          autoComplete="new-password"
-          minLength={10}
-          value={form.password}
-          onChange={set('password')}
+          data-testid="adult-phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          placeholder="01XXXXXXXXX"
+          value={form.phone}
+          onChange={set('phone')}
           required
+          maxLength={30}
           className={input}
         />
       </Field>
-      <p className="text-sm text-ink-soft">{t('account.passwordRule')}</p>
-      <Problem error={made.error} />
-      <button type="submit" data-testid="adult-submit" disabled={made.busy} className={primary}>
-        {t('account.create')}
+      {wrongPhone && <Problem error="bad-phone" />}
+      <p className="text-sm text-ink-soft">{t('signup.whoAbout')}</p>
+      <button type="submit" data-testid="adult-next" className={primary}>
+        {t('signup.next')}
       </button>
+      <div className="space-y-1 border-t border-line pt-3 text-sm">
+        <p className="text-ink-soft">{t('signup.adultOnly')}</p>
+        <button
+          type="button"
+          data-testid="new-learner"
+          className="btn btn-quiet -ml-2.5 min-h-9 text-sm"
+          onClick={() => onOther('new-learner')}
+        >
+          {t('signup.under18')}
+        </button>
+        <button
+          type="button"
+          data-testid="new-teacher"
+          className="btn btn-quiet min-h-9 text-sm"
+          onClick={() => onOther('new-teacher')}
+        >
+          {t('account.teacherChoice')}
+        </button>
+      </div>
     </form>
   );
 }
 
+/** A learner under 18: a nickname, a sign-in name and a guardian's email; then a password. */
 function LearnerForm({ onSent }: { onSent: (email: string, username: string) => void }) {
   const { t } = useT();
-  const [form, setForm] = useState({
-    username: '',
-    pseudonym: '',
-    password: '',
-    guardianEmail: '',
-  });
+  const [page, setPage] = useState<1 | 2>(1);
+  const [form, setForm] = useState({ username: '', pseudonym: '', guardianEmail: '' });
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) =>
     setForm({ ...form, [key]: event.target.value });
   const made = useSubmit();
+  // A sign-in name someone else has is put right on the first page, where it was typed.
+  const nameTaken = made.error === 'username-taken';
+  useEffect(() => {
+    if (nameTaken) setPage(1);
+  }, [nameTaken]);
+  if (page === 2) {
+    return (
+      <PasswordPage
+        identifier={form.username}
+        testId="learner"
+        busy={made.busy}
+        error={made.error}
+        onBack={() => setPage(1)}
+        onChosen={async (password) => {
+          if (
+            await made.submit('/v1/auth/register-learner', async () => ({
+              ...form,
+              password: await prehashPassword(password, form.username),
+            }))
+          )
+            onSent(form.guardianEmail, form.username.toLowerCase());
+        }}
+      />
+    );
+  }
   return (
     <form
       className="space-y-3"
       data-testid="learner-form"
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
-        if (
-          await made.submit('/v1/auth/register-learner', async () => ({
-            ...form,
-            password: await prehashPassword(form.password, form.username),
-          }))
-        ) {
-          onSent(form.guardianEmail, form.username.toLowerCase());
-        }
+        setPage(2);
       }}
     >
-      <h2 className="text-xl font-semibold">{t('account.newTitle')}</h2>
+      <SignUpHead page={1} title={t('signup.whoTitle')} />
       <p className="text-sm text-ink-soft">{t('account.learnerAbout')}</p>
       <Field label={t('account.pseudonym')}>
         <input
@@ -514,20 +702,8 @@ function LearnerForm({ onSent }: { onSent: (email: string, username: string) => 
           className={`${input} font-mono`}
         />
       </Field>
+      {nameTaken && <Problem error="username-taken" />}
       <p className="text-sm text-ink-soft">{t('account.usernameRule')}</p>
-      <Field label={t('account.password')}>
-        <input
-          data-testid="learner-password"
-          type="password"
-          autoComplete="new-password"
-          minLength={10}
-          value={form.password}
-          onChange={set('password')}
-          required
-          className={input}
-        />
-      </Field>
-      <p className="text-sm text-ink-soft">{t('account.passwordRule')}</p>
       <Field label={t('account.guardianEmail')}>
         <input
           data-testid="learner-guardian"
@@ -538,9 +714,8 @@ function LearnerForm({ onSent }: { onSent: (email: string, username: string) => 
           className={input}
         />
       </Field>
-      <Problem error={made.error} />
-      <button type="submit" data-testid="learner-submit" disabled={made.busy} className={primary}>
-        {t('account.create')}
+      <button type="submit" data-testid="learner-next" className={primary}>
+        {t('signup.next')}
       </button>
     </form>
   );

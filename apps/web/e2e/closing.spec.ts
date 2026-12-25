@@ -8,10 +8,12 @@ test('an adult closes their own account, and cannot sign in again', async ({ pag
   const email = `closing-${stamp()}@example.test`;
   await page.goto('/account');
   await page.getByTestId('entry-new').click();
-  await page.getByTestId('new-adult').click();
   await page.getByTestId('adult-name').fill('রহিম');
   await page.getByTestId('adult-email').fill(email);
+  await page.getByTestId('adult-phone').fill('01712345678');
+  await page.getByTestId('adult-next').click();
   await page.getByTestId('adult-password').fill(PASSWORD);
+  await page.getByTestId('adult-password-again').fill(PASSWORD);
   await page.getByTestId('adult-submit').click();
   await page.goto(await emailedLink(page, email, 'verify'));
   await page.getByTestId('verify-submit').click();
@@ -43,8 +45,10 @@ test('a guardian closes a learner’s own account from the link in their email',
   await page.getByTestId('new-learner').click();
   await page.getByTestId('learner-pseudonym').fill('মেঘ');
   await page.getByTestId('learner-username').fill(username);
-  await page.getByTestId('learner-password').fill(PASSWORD);
   await page.getByTestId('learner-guardian').fill(guardian);
+  await page.getByTestId('learner-next').click();
+  await page.getByTestId('learner-password').fill(PASSWORD);
+  await page.getByTestId('learner-password-again').fill(PASSWORD);
   await page.getByTestId('learner-submit').click();
   await expect(page.getByTestId('check-email')).toBeVisible();
 

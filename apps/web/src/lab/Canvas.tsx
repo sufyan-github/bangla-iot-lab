@@ -465,6 +465,14 @@ export function Canvas() {
     if (held?.candidate && !held.pulling && distance(point, held.canvas) > PULL_DISTANCE) {
       // Dragging away from a free hole with the select tool pulls a wire out of it.
       setTool('wire');
+      if (useLab.getState().tool !== 'wire') {
+        // A visitor's example: they are being asked to open an account, and this press is over.
+        press.current = null;
+        if (svgRef.current?.hasPointerCapture(event.pointerId)) {
+          svgRef.current.releasePointerCapture(event.pointerId);
+        }
+        return;
+      }
       tapEndpoint(held.endpoint!);
       held.pulling = true;
       held.fromSelect = true;

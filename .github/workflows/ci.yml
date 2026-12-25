@@ -48,3 +48,5 @@ jobs:
       - run: pnpm test:e2e
       # The build with no server, for a free static host: no account pages, no compiling.
       - run: pnpm --filter @banglalab/web e2e:lab-only
+      # Visitors: what is open without an account, and when one is asked for.
+      - run: pnpm --filter @banglalab/web e2e:visitor

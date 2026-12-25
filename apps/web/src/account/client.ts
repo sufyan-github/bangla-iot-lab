@@ -66,8 +66,11 @@ export async function call<T>(path: string, body?: unknown): Promise<Answer<T>> 
       headers: body === undefined ? {} : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const json = (await response.json().catch(() => ({}))) as { error?: string };
-    if (!response.ok) return { ok: false, error: json.error ?? `status-${response.status}` };
+    const json = (await response.json().catch(() => null)) as { error?: string } | null;
+    if (!response.ok) return { ok: false, error: json?.error ?? `status-${response.status}` };
+    // A page in place of an answer: not the lab's server, but a network's own sign-in page
+    // (a school's or a café's Wi-Fi), or a host with no server behind it.
+    if (json === null) return { ok: false, error: 'offline' };
     return { ok: true, value: json as T };
   } catch {
     return { ok: false, error: 'offline' };
@@ -88,6 +91,8 @@ function remembered(): Me | null {
     return null;
   }
 }
+/** Whether someone was signed in here before, as far as this device knows (D-150). */
+export const accountRemembered = () => remembered() !== null;
 function remember(me: Me | null): void {
   try {
     if (me) localStorage.setItem(REMEMBERED, JSON.stringify(me));
