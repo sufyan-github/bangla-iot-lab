@@ -2,6 +2,7 @@ import { prehashPassword } from '@banglalab/shared/password';
 import { LESSONS } from '@banglalab/lessons';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { SCHOOLS_OPEN } from '../api';
 import { useT } from '../i18n';
 import { LedRow, ledsFor } from '../shell/LedRow';
 import { PageBand } from '../shell/PageBand';
@@ -1143,7 +1144,7 @@ function LearnerHome() {
             </section>
           )}
           {/* Adults on their own have no classes to join: classes are for learners. */}
-          {me.user.kind === 'learner' && (
+          {SCHOOLS_OPEN && me.user.kind === 'learner' && (
             <form
               data-testid="learner-join-class"
               className="space-y-3 rounded-[var(--radius-card)] border border-line bg-paper p-4"
@@ -1331,7 +1332,12 @@ export function AccountPage() {
         ) : me === null ? (
           <SignedOut />
         ) : me.user.account === 'staff' ? (
-          <TeacherDashboard />
+          // With schools closed (D-158) a teacher has only the account itself.
+          SCHOOLS_OPEN ? (
+            <TeacherDashboard />
+          ) : (
+            <MyAccount />
+          )
         ) : (
           <LearnerHome />
         )}

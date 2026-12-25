@@ -303,7 +303,7 @@ export const bn = {
   'network.tab': 'নেটওয়ার্ক',
   'network.label': 'বোর্ডের নেটওয়ার্ক',
   'nav.account': 'লগইন',
-  'account.title': 'ক্লাস আর অ্যাকাউন্ট',
+  'account.title': 'অ্যাকাউন্ট',
   'account.close.title': 'অ্যাকাউন্ট বন্ধ করো',
   'account.close.about':
     'বন্ধ করলে আর কেউ এই অ্যাকাউন্টে লগইন করতে পারবে না। এই ডিভাইসের সার্কিট সাথে সাথে মুছে যাবে; তোমার নাম, ইমেইল, নম্বর, অগ্রগতি আর অ্যাকাউন্টের সার্কিট ৩০ দিন পরে মুছে যাবে। এটা ফেরানো যায় না।',
@@ -355,9 +355,9 @@ export const bn = {
   'owner.confirm.school.approve': '“{name}” চালু হবে: এর শিক্ষকরা ক্লাস খুলতে ও আমন্ত্রণ পাঠাতে পারবেন।',
   'account.entryTitle': 'কীভাবে ঢুকবে?',
   'account.entry.signIn': 'আমার অ্যাকাউন্ট আছে',
-  'account.entry.signInAbout': 'ইমেইল বা সাইন-ইন নাম আর পাসওয়ার্ড দিয়ে। শিক্ষকরাও এখানে।',
+  'account.entry.signInAbout': 'ইমেইল বা সাইন-ইন নাম আর পাসওয়ার্ড দিয়ে।',
   'account.entry.new': 'নতুন অ্যাকাউন্ট খুলব',
-  'account.entry.newAbout': 'নিজে নিজে শিখতে, বা শিক্ষক হিসেবে বিদ্যালয়ের জন্য।',
+  'account.entry.newAbout': 'নিজে নিজে শিখতে।',
   'account.entry.class': 'ক্লাস কোড বা ল্যাব পাস আছে',
   'account.entry.classAbout':
     'শিক্ষকের দেওয়া কোড দিয়ে ক্লাসে যোগ দাও, বা ল্যাব পাসের কী দিয়ে ফিরে এসো।',
@@ -386,7 +386,8 @@ export const bn = {
     '{email}-এ একটা ইমেইল গেছে। মা-বাবা বা অভিভাবককে বলো সেটা খুলে অনুমোদন দিতে। তারপর “{username}” নাম আর তোমার পাসওয়ার্ড দিয়ে সাইন ইন করো।',
   'account.forgotTitle': 'নতুন পাসওয়ার্ড',
   'account.forgotAbout':
-    'তোমার ইমেইল বা সাইন-ইন নাম লেখো। লিংক যাবে তোমার ইমেইলে, আর নিজের অ্যাকাউন্টের শিক্ষার্থী হলে অভিভাবকের ইমেইলে। ক্লাসে আছ? শিক্ষকের কাছে নতুন কী চাও।',
+    'তোমার ইমেইল বা সাইন-ইন নাম লেখো। লিংক যাবে তোমার ইমেইলে, আর নিজের অ্যাকাউন্টের শিক্ষার্থী হলে অভিভাবকের ইমেইলে।',
+  'account.forgotInClass': 'ক্লাসে আছ? শিক্ষকের কাছে নতুন কী চাও।',
   'account.sendLink': 'লিংক পাঠাও',
   'account.linkSent': 'অ্যাকাউন্ট থাকলে একটা লিংক পাঠানো হয়েছে। ইমেইল দেখো।',
   'account.signInName': 'তোমার সাইন-ইন নাম: {name}',
@@ -2148,7 +2149,7 @@ export const en: Record<MessageKey, string> = {
   'network.tab': 'Network',
   'network.label': 'The board’s network',
   'nav.account': 'Log in',
-  'account.title': 'Classes and accounts',
+  'account.title': 'Account',
   'account.close.title': 'Close my account',
   'account.close.about':
     'Once closed, no one can log in to this account. Its circuits on this device go at once; your name, email, number, progress and the circuits in the account go 30 days later. This cannot be undone.',
@@ -2202,9 +2203,9 @@ export const en: Record<MessageKey, string> = {
     '“{name}” will start working: its teachers can make classes and send invitations.',
   'account.entryTitle': 'How will you come in?',
   'account.entry.signIn': 'I have an account',
-  'account.entry.signInAbout': 'With your email or sign-in name and a password. Teachers too.',
+  'account.entry.signInAbout': 'With your email or sign-in name and a password.',
   'account.entry.new': 'Open a new account',
-  'account.entry.newAbout': 'To learn on your own, or as a teacher for a school.',
+  'account.entry.newAbout': 'To learn on your own.',
   'account.entry.class': 'I have a class code or a lab pass',
   'account.entry.classAbout':
     'Join your teacher’s class with its code, or come back with the key on your lab pass.',
@@ -2233,7 +2234,8 @@ export const en: Record<MessageKey, string> = {
     'An email has gone to {email}. Ask your parent or guardian to open it and approve. Then sign in with the name “{username}” and your password.',
   'account.forgotTitle': 'A new password',
   'account.forgotAbout':
-    'Write your email or sign-in name. The link goes to your email, or, for a learner with their own account, to their guardian’s. In a class? Ask your teacher for a new key.',
+    'Write your email or sign-in name. The link goes to your email, or, for a learner with their own account, to their guardian’s.',
+  'account.forgotInClass': 'In a class? Ask your teacher for a new key.',
   'account.sendLink': 'Send the link',
   'account.linkSent': 'If there is an account, a link is on its way. Check the email.',
   'account.signInName': 'Your sign-in name: {name}',

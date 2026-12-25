@@ -3416,3 +3416,20 @@ Asked for by the owner on 26 December 2026, from a list of what it should say.
 - **The contact** is an address of the lab's own, not the owner's private one.
 - **The menu** folds into its button on tablets too, as it had grown wider
   than their screens.
+
+## D-158 — Schools are closed until their server part is built
+
+The live server (`apps/edge-api`) has no classes, class codes, lab passes or
+invitations yet, but the pages still offered them, and a teacher could open an
+account that then did nothing. The owner chose on 26 December 2026 to hide all
+of it.
+
+- **Hidden**: "I have a class code or a lab pass" (on the account page and
+  under the sign-in form), the teacher's sign-up, "Join a class" on a
+  learner's page, the teacher's Classes and School tabs, and the guardian
+  page's line about classes. The wording no longer mentions teachers.
+- **Nothing is removed.** Two switches bring it back once the server part
+  exists: `VITE_SCHOOLS=1` when the pages are built, and the variable
+  `SCHOOLS=open` on the server, without which a teacher's sign-up answers 404.
+- **No one is affected**: the live site had no schools, teachers or classes.
+- The older tests of classes run with schools open, against `apps/api`.

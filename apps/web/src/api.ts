@@ -18,6 +18,13 @@ export async function hasChipEmulator(): Promise<boolean> {
  */
 export const LAB_ONLY: boolean = import.meta.env.VITE_LAB_ONLY === '1';
 
+/**
+ * True when schools are open (`VITE_SCHOOLS=1`): teachers' accounts, classes,
+ * class codes and lab passes. Off until the server has them (D-158); its own
+ * switch is the variable SCHOOLS.
+ */
+export const SCHOOLS_OPEN: boolean = import.meta.env.VITE_SCHOOLS === '1';
+
 /** Base URL of the API. Only compiling needs it; everything else works offline. */
 export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
 

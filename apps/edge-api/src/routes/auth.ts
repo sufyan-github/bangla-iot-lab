@@ -52,8 +52,10 @@ export function authRoutes() {
   /**
    * A teacher signs up with an email and a password, and either names their
    * school (becoming its admin) or gives the code a school's admin made.
+   * Only while schools are open (D-158).
    */
   app.post('/auth/sign-up', async (c) => {
+    if (!c.var.config.schoolsOpen) return c.json({ error: 'not-found' }, 404);
     const input = await body(
       c,
       Type.Object(

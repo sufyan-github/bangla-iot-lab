@@ -1,6 +1,7 @@
 import { prehashPassword } from '@banglalab/shared/password';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { SCHOOLS_OPEN } from '../api';
 import { useT } from '../i18n';
 import { SlimBand } from '../shell/PageBand';
 import { call, useAccount } from './client';
@@ -322,7 +323,7 @@ export function GuardianPage() {
               </button>
             )}
           </form>
-          <p className="text-sm text-ink-soft">{t('guardian.classNote')}</p>
+          {SCHOOLS_OPEN && <p className="text-sm text-ink-soft">{t('guardian.classNote')}</p>}
         </section>
       </div>
     </main>

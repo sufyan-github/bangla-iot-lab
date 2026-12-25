@@ -9,6 +9,8 @@ export interface Config {
   /** Development and tests only: GET /v1/dev/mail shows the local mailbox. */
   devMailbox: boolean;
   passwordRounds: number;
+  /** Whether teachers may sign up (D-158). Closed until classes are on this server. */
+  schoolsOpen: boolean;
   /** Whether a new school waits for the owner ("required") or works at once. */
   schoolApproval: 'required' | 'automatic';
   /** Where programs are compiled (D-154). An empty address: nowhere, and the lab says so. */
@@ -30,6 +32,7 @@ export function loadConfig(env: Env): Config {
     mailFrom: env.MAIL_FROM,
     devMailbox: env.DEV_MAILBOX === 'true',
     passwordRounds: Number(env.PASSWORD_ROUNDS ?? 50_000),
+    schoolsOpen: (env as { SCHOOLS?: string }).SCHOOLS === 'open',
     schoolApproval:
       (env as { SCHOOL_APPROVAL?: string }).SCHOOL_APPROVAL === 'automatic'
         ? 'automatic'

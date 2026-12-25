@@ -194,3 +194,58 @@ test('what the lab keeps of people can be read before signing up (D-157)', async
   await expect(page.getByTestId('privacy').locator('h2')).toHaveCount(7);
   await expect(page.getByTestId('privacy-contact')).toHaveAttribute('href', /^mailto:/);
 });
+
+test('nothing for teachers or classes is offered while schools are closed (D-158)', async ({
+  page,
+}) => {
+  const schools = page.locator(
+    '[data-testid="entry-class"], [data-testid="signin-class"], [data-testid="new-teacher"], [data-testid="join-code"]',
+  );
+  await page.goto('/account');
+  await expect(page.getByTestId('entry')).toBeVisible();
+  await expect(page.locator('main')).not.toContainText(/ক্লাস|শিক্ষক|বিদ্যালয়/);
+  await page.getByTestId('entry-sign-in').click();
+  await expect(page.getByTestId('sign-in-form')).toBeVisible();
+  await expect(schools).toHaveCount(0);
+  await page.getByTestId('signin-forgot').click();
+  await expect(page.locator('main')).not.toContainText(/ক্লাস|শিক্ষক/);
+
+  // An old link to the class form opens the page's start.
+  await page.goto('/account?start=class');
+  await expect(page.getByTestId('entry')).toBeVisible();
+  await page.goto('/account?start=new');
+  await expect(page.getByTestId('new-learner')).toBeVisible();
+  await expect(schools).toHaveCount(0);
+  await page.goto('/account/guardian');
+  await expect(page.getByTestId('guardian-submit')).toBeVisible();
+  await expect(page.locator('main')).not.toContainText(/ক্লাস|শিক্ষক/);
+});
+
+test('a learner’s own page offers no class to join while schools are closed (D-158)', async ({
+  page,
+}) => {
+  await page.route('**/v1/**', (route) => route.fulfill({ status: 404, json: { error: 'x' } }));
+  await page.route('**/v1/me', (route) =>
+    route.fulfill({
+      json: {
+        user: {
+          id: '00000000-0000-4000-8000-000000000001',
+          kind: 'learner',
+          displayName: 'তারা',
+          locale: 'bn',
+          ownAccount: true,
+          account: 'individual',
+          username: 'tara',
+          platformRole: null,
+          plan: 'free',
+        },
+        schools: [],
+        classes: [],
+      },
+    }),
+  );
+  await page.goto('/account');
+  await expect(page.getByTestId('learner-home')).toBeVisible();
+  await expect(page.getByTestId('security-card')).toBeVisible();
+  await expect(page.getByTestId('learner-join-class')).toHaveCount(0);
+});

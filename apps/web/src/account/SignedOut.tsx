@@ -6,6 +6,7 @@ import {
 import { normalisePhone } from '@banglalab/shared/phone';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { SCHOOLS_OPEN } from '../api';
 import { useT } from '../i18n';
 import { useAccount } from './client';
 import { LabPass } from './LabPass';
@@ -22,6 +23,8 @@ import { Field, Problem, input, primary, secondary, useSubmit } from './ui';
  *   older with an email and a mobile number; under 18 with a guardian's email
  *   to approve; or a teacher, for a school;
  * - a class code or a lab pass: a class learner, who has no email.
+ *
+ * The ways in for teachers and classes show only while schools are open (D-158).
  *
  * Every sign-in asks whether to stay signed in on this device; unticked, the
  * session ends when the browser closes, which is right on a shared computer.
@@ -43,7 +46,8 @@ export function SignedOut() {
   const [step, setStep] = useState<Step>(() => {
     const start = new URLSearchParams(window.location.search).get('start');
     if (start === 'new') return { name: 'new-adult' };
-    return start === 'sign-in' || start === 'class' ? { name: start } : { name: 'entry' };
+    if (start === 'sign-in' || (start === 'class' && SCHOOLS_OPEN)) return { name: start };
+    return { name: 'entry' };
   });
   const go = (next: Step['name']) => setStep({ name: next } as Step);
 
@@ -67,13 +71,15 @@ export function SignedOut() {
             about={t('account.entry.newAbout')}
             onClick={() => go('new-adult')}
           />
-          <Choice
-            testId="entry-class"
-            icon="class"
-            title={t('account.entry.class')}
-            about={t('account.entry.classAbout')}
-            onClick={() => go('class')}
-          />
+          {SCHOOLS_OPEN && (
+            <Choice
+              testId="entry-class"
+              icon="class"
+              title={t('account.entry.class')}
+              about={t('account.entry.classAbout')}
+              onClick={() => go('class')}
+            />
+          )}
         </div>
         <Link
           to="/account/guardian"
@@ -322,14 +328,16 @@ function SignInForm({ onForgot, onClass }: { onForgot: () => void; onClass: () =
         >
           {t('account.forgot')}
         </button>
-        <button
-          type="button"
-          data-testid="signin-class"
-          className="btn btn-quiet min-h-9 text-sm"
-          onClick={onClass}
-        >
-          {t('account.entry.class')}
-        </button>
+        {SCHOOLS_OPEN && (
+          <button
+            type="button"
+            data-testid="signin-class"
+            className="btn btn-quiet min-h-9 text-sm"
+            onClick={onClass}
+          >
+            {t('account.entry.class')}
+          </button>
+        )}
       </div>
     </form>
   );
@@ -349,7 +357,10 @@ function ForgotForm() {
       }}
     >
       <h2 className="text-xl font-semibold">{t('account.forgotTitle')}</h2>
-      <p className="text-sm text-ink-soft">{t('account.forgotAbout')}</p>
+      <p className="text-sm text-ink-soft">
+        {t('account.forgotAbout')}
+        {SCHOOLS_OPEN && ` ${t('account.forgotInClass')}`}
+      </p>
       <Field label={t('account.identifier')}>
         <input
           data-testid="forgot-identifier"
@@ -639,14 +650,16 @@ function AdultForm({
         >
           {t('signup.under18')}
         </button>
-        <button
-          type="button"
-          data-testid="new-teacher"
-          className="btn btn-quiet min-h-9 text-sm"
-          onClick={() => onOther('new-teacher')}
-        >
-          {t('account.teacherChoice')}
-        </button>
+        {SCHOOLS_OPEN && (
+          <button
+            type="button"
+            data-testid="new-teacher"
+            className="btn btn-quiet min-h-9 text-sm"
+            onClick={() => onOther('new-teacher')}
+          >
+            {t('account.teacherChoice')}
+          </button>
+        )}
       </div>
     </form>
   );

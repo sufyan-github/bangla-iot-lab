@@ -12,7 +12,7 @@ const ph = (password: string, identifier: string) => prehashPassword(password, i
 describe('sign-up, sign-in and who is signed in, on D1', () => {
   let server: Awaited<ReturnType<typeof testServer>>;
   beforeAll(async () => {
-    server = await testServer({ PASSWORD_ROUNDS: '10000' });
+    server = await testServer({ PASSWORD_ROUNDS: '10000', SCHOOLS: 'open' });
   });
   afterAll(() => server.dispose());
 
@@ -152,5 +152,25 @@ describe('sign-up, sign-in and who is signed in, on D1', () => {
       inviteCode: 'WXYZ-2345-6789',
     });
     expect(again.body).toEqual({ error: 'no-such-invite' });
+  });
+});
+
+describe('with schools closed, as on the live site (D-158)', () => {
+  it('opens no teacher account, and answers as if there were no such address', async () => {
+    const server = await testServer({ PASSWORD_ROUNDS: '10000' });
+    try {
+      const result = await server.call('POST', '/v1/auth/sign-up', {
+        email: 'teacher@example.com',
+        password: await ph('a long enough password', 'teacher@example.com'),
+        displayName: 'Teacher',
+        schoolName: 'Test School',
+      });
+      expect([result.status, result.body]).toEqual([404, { error: 'not-found' }]);
+      const db = database(server.env.DB);
+      expect(await db.select().from(users)).toEqual([]);
+      expect(await db.select().from(schools)).toEqual([]);
+    } finally {
+      await server.dispose();
+    }
   });
 });

@@ -10,7 +10,7 @@ const ph = (password: string, identifier: string) => prehashPassword(password, i
 describe('the lab office on D1', () => {
   let server: Awaited<ReturnType<typeof testServer>>;
   beforeAll(async () => {
-    server = await testServer({ PASSWORD_ROUNDS: '10000' });
+    server = await testServer({ PASSWORD_ROUNDS: '10000', SCHOOLS: 'open' });
     const db = database(server.env.DB);
     await server.call('POST', '/v1/auth/sign-up', {
       email: 'teacher@example.com',
