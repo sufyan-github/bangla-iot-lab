@@ -518,6 +518,24 @@ function PasswordPage({
   );
 }
 
+/** What becomes of what they are about to type (D-157); beside the form, so that it is not lost. */
+function PrivacyLink() {
+  const { t } = useT();
+  return (
+    <p className="text-sm">
+      <a
+        href="/privacy"
+        target="_blank"
+        rel="noopener"
+        data-testid="signup-privacy"
+        className="font-medium text-accent underline"
+      >
+        {t('signup.privacy')}
+      </a>
+    </p>
+  );
+}
+
 /** An adult: who they are, then a password (D-150). */
 function AdultForm({
   onSent,
@@ -607,6 +625,7 @@ function AdultForm({
       </Field>
       {wrongPhone && <Problem error="bad-phone" />}
       <p className="text-sm text-ink-soft">{t('signup.whoAbout')}</p>
+      <PrivacyLink />
       <button type="submit" data-testid="adult-next" className={primary}>
         {t('signup.next')}
       </button>
@@ -714,6 +733,7 @@ function LearnerForm({ onSent }: { onSent: (email: string, username: string) => 
           className={input}
         />
       </Field>
+      <PrivacyLink />
       <button type="submit" data-testid="learner-next" className={primary}>
         {t('signup.next')}
       </button>

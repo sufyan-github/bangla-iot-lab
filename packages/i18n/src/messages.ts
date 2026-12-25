@@ -1778,6 +1778,63 @@ export const bn = {
   'signup.show': 'পাসওয়ার্ড দেখাও',
   'account.error.bad-phone':
     'মোবাইল নম্বরটা ঠিক নেই। যেমন: 01712345678। অন্য দেশের হলে + দিয়ে শুরু করো।',
+  // D-157: the privacy page.
+  'nav.privacy': 'গোপনীয়তা',
+  'signup.privacy': 'তোমার তথ্য দিয়ে কী করা হয়, পড়ে নাও',
+  'privacy.title': 'গোপনীয়তা',
+  'privacy.intro': 'ল্যাব তোমার কী তথ্য রাখে, কেন রাখে, আর কতদিন রাখে।',
+  'privacy.what': 'কী নেওয়া হয়',
+  'privacy.what.visitor': 'অ্যাকাউন্ট ছাড়া ঘুরে দেখলে আমরা তোমার কোনো তথ্য সেভ করি না।',
+  'privacy.what.adult': 'বয়স ১৮ বা বেশি হলে: নাম, ইমেইল আর মোবাইল নম্বর।',
+  'privacy.what.learner':
+    'বয়স ১৮-এর কম হলে: একটা ডাকনাম, সাইন-ইন নাম আর অভিভাবকের ইমেইল। তোমার ফোন নম্বর বা ইমেইল চাওয়া হয় না, আর অভিভাবক অনুমতি না দিলে অ্যাকাউন্ট চালু হয় না।',
+  'privacy.what.work': 'তোমার কাজ: সেভ করা সার্কিট, কোড আর পাঠের অগ্রগতি।',
+  'privacy.what.usage':
+    'অ্যাকাউন্টে থাকার সময়: কখন লগইন করলে, কোন পাতা বা পাঠ খুললে, কতবার সার্কিট বানালে ও চালালে, আর কতক্ষণ ল্যাবে ছিলে।',
+  'privacy.what.payment':
+    'bKash-এ টাকা দিলে: TrxID, টাকার অঙ্ক আর কত মাসের জন্য। তোমার bKash নম্বর বা পিন কখনো চাওয়া হয় না।',
+  'privacy.what.password': 'পাসওয়ার্ড এমনভাবে বদলে রাখা হয় যে আমরাও সেটা পড়তে পারি না।',
+  'privacy.why': 'কেন নেওয়া হয়',
+  'privacy.why.work': 'তোমার কাজ সেভ রাখতে, যাতে অন্য ডিভাইস থেকেও খুলতে পারো।',
+  'privacy.why.contact': 'দরকারে যোগাযোগ করতে: ইমেইল নিশ্চিত করা, নতুন পাসওয়ার্ড, পেমেন্টের খবর।',
+  'privacy.why.usage': 'ল্যাবটা কতজন কীভাবে ব্যবহার করছে বুঝে সেটা আরও ভালো করতে।',
+  'privacy.why.safety':
+    'অ্যাকাউন্ট নিরাপদ রাখতে: অ্যাকাউন্ট খোলা, পাসওয়ার্ড বদল বা বন্ধ করার মতো কাজের সময় লিখে রাখা হয়।',
+  'privacy.howLong': 'কতদিন থাকে',
+  'privacy.howLong.free':
+    'ফ্রি অ্যাকাউন্ট: ব্যবহারের হিসাব আর পাঠের অগ্রগতি ৭ দিন। কোনো সার্কিট ৭ দিন সেভ না হলে সেটা অ্যাকাউন্ট থেকে মুছে যায়।',
+  'privacy.howLong.paid': 'পেইড অ্যাকাউন্ট: মেয়াদ থাকা পর্যন্ত সব থাকে, তারপর ফ্রি অ্যাকাউন্টের নিয়ম চলে।',
+  'privacy.howLong.closed':
+    'অ্যাকাউন্ট বন্ধ করলে ৩০ দিন পর নাম, ইমেইল, নম্বর, অভিভাবকের ইমেইল, সার্কিট আর অগ্রগতি চিরতরে মুছে যায়।',
+  'privacy.howLong.unfinished':
+    'ইমেইল নিশ্চিত না করলে বা অভিভাবক অনুমতি না দিলে ৩০ দিন পর অ্যাকাউন্ট বন্ধ হয়, আর তার ৩০ দিন পর তথ্য মুছে যায়।',
+  'privacy.howLong.stays':
+    'পেমেন্টের হিসাব, অভিভাবকের অনুমতির রেকর্ড আর নিরাপত্তার তালিকা থেকে যায়, তবে তথ্য মোছার পর সেগুলোতে কারও নাম বা ঠিকানা থাকে না।',
+  'privacy.where': 'কোথায় থাকে',
+  'privacy.where.main': 'অ্যাকাউন্ট আর তোমার কাজ থাকে Cloudflare-এর সার্ভারে।',
+  'privacy.where.email':
+    'ল্যাবের ইমেইলগুলো Resend নামের একটা সেবা দিয়ে পাঠানো হয়, তাই ইমেইলের ঠিকানা আর লেখা তাদের কাছ দিয়ে যায়।',
+  'privacy.where.code':
+    '“বোর্ডে আপলোড” চাপলে তোমার কোড আমাদের আরেকটা সার্ভারে (DigitalOcean, সিঙ্গাপুর) তৈরি হয়। কোডটা কার, সেটা ওখানে জানানো হয় না। তৈরি প্রোগ্রাম সেখানে প্রায় এক সপ্তাহ থাকে।',
+  'privacy.where.device':
+    'তোমার সার্কিট এই ব্রাউজারেও থাকে, যাতে নেট ছাড়াও কাজ করা যায়। অ্যাকাউন্ট থেকে মুছে গেলেও এখানে থেকে যায়, যতক্ষণ না তুমি মোছো বা এখান থেকে অ্যাকাউন্ট বন্ধ করো।',
+  'privacy.who': 'কে দেখতে পায়',
+  'privacy.who.owner':
+    'ল্যাবের মালিক: নাম, ইমেইল, মোবাইল নম্বর, পেমেন্ট, আর সবাই মিলে কতটা ব্যবহার করছে তার হিসাব। অভিভাবকের ইমেইল শুধু আংশিক দেখায়।',
+  'privacy.who.others': 'অন্য কোনো ব্যবহারকারী তোমার তথ্য বা সার্কিট দেখতে পায় না।',
+  'privacy.never': 'যা করা হয় না',
+  'privacy.never.sell': 'তোমার তথ্য বিক্রি করা হয় না, বিজ্ঞাপনেও ব্যবহার করা হয় না।',
+  'privacy.never.track':
+    'বাইরের কোনো ট্র্যাকার বা বিজ্ঞাপনের কুকি নেই। একটাই কুকি আছে, তোমাকে লগইন রাখার জন্য।',
+  'privacy.never.place':
+    'আমরা তোমার অবস্থান, IP ঠিকানা বা ডিভাইসের তথ্য সেভ করি না। সাইট চালাতে গিয়ে Cloudflare IP ঠিকানা দেখতে পায়।',
+  'privacy.rights': 'তুমি যা করতে পারো',
+  'privacy.rights.close': 'যেকোনো সময় নিজের অ্যাকাউন্ট বন্ধ করতে পারো।',
+  'privacy.rights.closeLink': 'আমার অ্যাকাউন্ট',
+  'privacy.rights.guardian': 'অভিভাবক সন্তানের অ্যাকাউন্ট বন্ধ করতে পারেন।',
+  'privacy.rights.guardianLink': 'অভিভাবকের পাতা',
+  'privacy.rights.ask': 'তোমার কী তথ্য আছে জানতে, ভুল ঠিক করাতে বা অন্য কোনো প্রশ্নে লেখো:',
+  'privacy.changed': 'শেষ বদল: ২৬ ডিসেম্বর ২০২৬। নিয়ম বদলালে এই পাতাও বদলাবে।',
 } as const;
 
 export type MessageKey = keyof typeof bn;
@@ -3595,4 +3652,64 @@ export const en: Record<MessageKey, string> = {
   'signup.show': 'Show the password',
   'account.error.bad-phone':
     'That mobile number is not right. For example: 01712345678. For another country, start with +.',
+  'nav.privacy': 'Privacy',
+  'signup.privacy': 'Read what is done with your information',
+  'privacy.title': 'Privacy',
+  'privacy.intro': 'What the lab keeps about you, why, and for how long.',
+  'privacy.what': 'What is collected',
+  'privacy.what.visitor': 'If you look round without an account, we save nothing about you.',
+  'privacy.what.adult': 'If you are 18 or older: your name, email and mobile number.',
+  'privacy.what.learner':
+    'If you are under 18: a nickname, a sign-in name and a guardian’s email. You are not asked for a phone number or an email of your own, and the account does not start without the guardian’s permission.',
+  'privacy.what.work': 'Your work: the circuits and code you save, and your progress in lessons.',
+  'privacy.what.usage':
+    'While you are logged in: when you logged in, which pages and lessons you opened, how often you made and ran circuits, and how long you spent in the lab.',
+  'privacy.what.payment':
+    'If you pay by bKash: the TrxID, the amount and for how many months. Your bKash number or PIN is never asked for.',
+  'privacy.what.password':
+    'Your password is scrambled before it is kept, so that even we cannot read it.',
+  'privacy.why': 'Why',
+  'privacy.why.work': 'To keep your work, so that you can open it on another device.',
+  'privacy.why.contact':
+    'To reach you when needed: to confirm your email, for a new password, or about a payment.',
+  'privacy.why.usage': 'To see how many people use the lab and how, and make it better.',
+  'privacy.why.safety':
+    'To keep accounts safe: the times of things such as opening an account, changing a password or closing are noted.',
+  'privacy.howLong': 'For how long',
+  'privacy.howLong.free':
+    'Free account: use and lesson progress for 7 days. A circuit not saved for 7 days is removed from the account.',
+  'privacy.howLong.paid':
+    'Paid account: everything while the paid time lasts, then as for a free account.',
+  'privacy.howLong.closed':
+    'When an account is closed, the name, email, number, guardian’s email, circuits and progress are removed for good after 30 days.',
+  'privacy.howLong.unfinished':
+    'If the email is never confirmed, or the guardian never gives permission, the account is closed after 30 days and its information removed 30 days later.',
+  'privacy.howLong.stays':
+    'Records of payments, of a guardian’s permission and of safety stay, but once the information is removed they hold no one’s name or address.',
+  'privacy.where': 'Where it is kept',
+  'privacy.where.main': 'Accounts and your work are kept on Cloudflare’s servers.',
+  'privacy.where.email':
+    'The lab’s emails are sent by a service named Resend, so the address and the text of an email pass through it.',
+  'privacy.where.code':
+    'When you press upload, your code is built on another server of ours (DigitalOcean, Singapore). It is not told whose code it is. The built program stays there for about a week.',
+  'privacy.where.device':
+    'Your circuits are also kept in this browser, so that you can work without a connection. They stay here even when removed from the account, until you delete them or close the account from here.',
+  'privacy.who': 'Who can see it',
+  'privacy.who.owner':
+    'The owner of the lab: names, emails, mobile numbers, payments, and how much the lab is used by everyone together. A guardian’s email is shown only in part.',
+  'privacy.who.others': 'No other user can see your information or your circuits.',
+  'privacy.never': 'What is not done',
+  'privacy.never.sell': 'Your information is not sold, nor used for advertising.',
+  'privacy.never.track':
+    'There are no outside trackers and no advertising cookies. The one cookie keeps you logged in.',
+  'privacy.never.place':
+    'We do not save your location, IP address or device. Cloudflare sees IP addresses as it runs the site.',
+  'privacy.rights': 'What you can do',
+  'privacy.rights.close': 'Close your account at any time.',
+  'privacy.rights.closeLink': 'My account',
+  'privacy.rights.guardian': 'A guardian can close their child’s account.',
+  'privacy.rights.guardianLink': 'The guardian’s page',
+  'privacy.rights.ask':
+    'To learn what is kept about you, have a mistake put right, or ask anything else, write to:',
+  'privacy.changed': 'Last changed: 26 December 2026. When the rules change, so does this page.',
 };

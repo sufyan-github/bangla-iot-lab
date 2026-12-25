@@ -175,3 +175,22 @@ test('signing up takes two pages: who you are, then a password typed twice', asy
   expect(JSON.stringify(sent)).not.toContain('pass phrase');
   expect(await page.evaluate(() => localStorage.getItem('banglalab.next'))).toContain('/start/new');
 });
+
+test('what the lab keeps of people can be read before signing up (D-157)', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/account?start=new');
+  const link = page.getByTestId('signup-privacy');
+  await expect(link).toHaveAttribute('target', '_blank'); // the form is not lost
+  await expect(link).toHaveAttribute('href', '/privacy');
+  await page.getByTestId('new-learner').click();
+  await expect(page.getByTestId('signup-privacy')).toBeVisible();
+
+  await page.goto('/');
+  if (isMobile) await page.getByTestId('menu').click();
+  await page.getByTestId('nav-privacy').first().click();
+  await expect(page).toHaveURL('/privacy');
+  await expect(page.getByTestId('privacy').locator('h2')).toHaveCount(7);
+  await expect(page.getByTestId('privacy-contact')).toHaveAttribute('href', /^mailto:/);
+});

@@ -5,6 +5,7 @@ import { useAccount } from '../account/client';
 import { HomePage } from '../home/HomePage';
 import { AccountPrompt } from '../account/AccountPrompt';
 import { NEEDS_ACCOUNT, useVisitor } from '../account/visitor';
+import { PrivacyPage } from './PrivacyPage';
 import { SignInWall } from './SignInWall';
 import { StartWork, TryExample } from './StartWork';
 import { sendUsage, startUsage, track } from '../account/usage';
@@ -108,6 +109,12 @@ function Header() {
       <NavLink to="/licences" className={link} data-testid="nav-licences">
         {t('nav.licences')}
       </NavLink>
+      {/* A build with no accounts collects nothing to tell of. */}
+      {!LAB_ONLY && (
+        <NavLink to="/privacy" className={link} data-testid="nav-privacy">
+          {t('nav.privacy')}
+        </NavLink>
+      )}
       {/* The lab office is its own app at /admin (D-146): a full page load, not a route. */}
       {me?.user.platformRole === 'platform_admin' && (
         <a href="/admin/" className={link({ isActive: false })} data-testid="nav-owner">
@@ -125,7 +132,7 @@ function Header() {
             <img src="/favicon.svg" alt="" width={26} height={26} />
             <span className="text-lg max-[420px]:sr-only">{t('app.name')}</span>
           </NavLink>
-          {!menu && <nav className="hidden gap-0.5 md:flex">{links}</nav>}
+          {!menu && <nav className="hidden gap-0.5 lg:flex">{links}</nav>}
           <div className="ml-auto flex items-center gap-2">
             {/* For a visitor the way to an account stands out; on a phone it is in the menu. */}
             {visitor && (
@@ -198,7 +205,7 @@ function Header() {
               aria-expanded={menu}
               aria-label={t('nav.menu')}
               onClick={() => setMenu(!menu)}
-              className="grid h-11 w-11 place-items-center rounded-lg hover:bg-chalk/10 md:hidden"
+              className="grid h-11 w-11 place-items-center rounded-lg hover:bg-chalk/10 lg:hidden"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -216,7 +223,7 @@ function Header() {
           </div>
         </div>
         {menu && (
-          <nav className="flex flex-col gap-0.5 border-t border-chalk/15 px-3 py-2 md:hidden">
+          <nav className="flex flex-col gap-0.5 border-t border-chalk/15 px-3 py-2 lg:hidden">
             {links}
             {visitor && (
               <Link
@@ -308,6 +315,7 @@ export function App() {
               </>
             ) : (
               <>
+                <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="/account" element={<AccountPage />} />
                 <Route path="/account/pay" element={<PayPage />} />
                 <Route path="/owner" element={<ToAdmin />} />

@@ -3399,3 +3399,20 @@ can be done at any time.
   confirmed 30 days on 26 December 2026.
 - **Not carried over**, as the live site has no schools yet: the rules for
   class learners, old consents and the audit log.
+
+## D-157 — A privacy page
+
+Asked for by the owner on 26 December 2026, from a list of what it should say.
+
+- **One page, in plain words** (`/privacy`, Bangla and English): what is
+  collected, why, for how long, where it is kept, who can see it, what is not
+  done, and what a person or a guardian can do. It describes the lab; it is
+  not a legal document, and a lawyer should see it before schools join.
+- **Every line says what the code does** (checked when written): so a change
+  to what is collected, how long it stays or where it goes changes the page
+  and its date too.
+- **Reached** from the menu, and from both sign-up forms, where it opens beside
+  the form so that nothing typed is lost. A build with no accounts has none.
+- **The contact** is an address of the lab's own, not the owner's private one.
+- **The menu** folds into its button on tablets too, as it had grown wider
+  than their screens.
