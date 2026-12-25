@@ -1,6 +1,14 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from './db/client';
-import { auditLogs, progressEvents, projects, projectVersions, usageEvents } from './db/schema';
+import { dayOf } from './compile/allowance';
+import {
+  auditLogs,
+  compileUse,
+  progressEvents,
+  projects,
+  projectVersions,
+  usageEvents,
+} from './db/schema';
 
 /**
  * The 7-day rule of D-146, run once a day by the Worker's cron trigger.
@@ -42,6 +50,8 @@ export async function runRetention(db: Db, now: Date = new Date()): Promise<Rete
       created_at < ${cutoff}
       AND project_id IN (SELECT id FROM projects WHERE owner_id IN ${free})
       AND version < (SELECT max(v.version) FROM project_versions v WHERE v.project_id = project_versions.project_id)`),
+    // Counts kept only for the limits, whoever's they are.
+    db.delete(compileUse).where(sql`day < ${dayOf(cutoff)}`),
   ]);
   const changes = (i: number) => (results[i] as { meta?: { changes?: number } }).meta?.changes ?? 0;
   const counts: RetentionCounts = {

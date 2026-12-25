@@ -44,6 +44,8 @@ export async function compileSketch(
   if (LAB_ONLY) throw new Error('this build of the lab has no compile server');
   const response = await fetch(`${API_URL}/v1/compile`, {
     method: 'POST',
+    // Compiling is for people signed in (D-154).
+    credentials: 'include',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       board,
@@ -55,6 +57,9 @@ export async function compileSketch(
         : {}),
     }),
   });
-  if (!response.ok) throw new Error(`compile request failed: ${response.status}`);
+  if (!response.ok) {
+    const answer = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(answer?.error ?? `compile request failed: ${response.status}`);
+  }
   return response.json();
 }

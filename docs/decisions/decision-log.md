@@ -3305,3 +3305,32 @@ be counted for the second in the lab office.
 - The next person's time starts from nothing.
 - What was waiting without a name when this came is dropped: at most a few
   minutes' use on each device. Counts already in the lab office stay as they are.
+
+## D-154 — Students' own programs compiled on Google Cloud Run
+
+Chosen by the owner on 25 December 2026, from a comparison of five ways. The
+live site had nowhere to compile, so only the ready-made programs ran. It
+takes the place of Cloudflare Containers (D-124), which need a paid plan;
+`apps/compile-gateway` stays in the repository, unused.
+
+- **Why there** (checked on 25 December 2026): the compiler we have runs as it
+  is, for both boards; 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million
+  requests a month are free; nothing is charged while nobody compiles, nor for
+  calls Google refuses. A payment method is needed, and use beyond the free
+  allowance is charged. Measured here with one CPU: a UNO sketch under 0.2
+  seconds, an ESP32 sketch under one.
+- **Only the lab's server may call it.** Google checks the caller before a
+  container starts. The server signs in with a service account that may do
+  nothing else, whose key is a Worker secret. The compiler itself holds no
+  secret: a sketch can `#include` any file the compiler can read, and a secret
+  in its environment could be read that way.
+- **One sketch at a time in a container**, so two students' code never meets,
+  and at most ten containers.
+- **Limits.** Compiling needs an account. Ten a minute and 200 a day for each;
+  and for the whole lab 90,000 seconds a month, half of what is free, after
+  which the lab says so and the ready-made programs still run. Counts are kept
+  in `compile_use` (a week, for the limits) and `compile_months` (names
+  nobody).
+- **Not there:** firmware for the chip emulator, which needs a toolchain of
+  1.3 GB (D-124). The lab says so.
+- The steps are in [deploy-compiler.md](../deploy-compiler.md).

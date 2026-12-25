@@ -11,6 +11,14 @@ export interface Config {
   passwordRounds: number;
   /** Whether a new school waits for the owner ("required") or works at once. */
   schoolApproval: 'required' | 'automatic';
+  /** Where programs are compiled (D-154). An empty address: nowhere, and the lab says so. */
+  compiler: {
+    url: string;
+    /** The JSON key of the service account that may call it (the Worker secret COMPILE_KEY). */
+    key: string;
+    /** The most seconds of compiling in a month, for the whole lab. */
+    monthSeconds: number;
+  };
 }
 
 export function loadConfig(env: Env): Config {
@@ -28,5 +36,10 @@ export function loadConfig(env: Env): Config {
       (env as { SCHOOL_APPROVAL?: string }).SCHOOL_APPROVAL === 'automatic'
         ? 'automatic'
         : 'required',
+    compiler: {
+      url: (env.COMPILE_URL ?? '').replace(/\/+$/, ''),
+      key: (env as { COMPILE_KEY?: string }).COMPILE_KEY ?? '',
+      monthSeconds: Number(env.COMPILE_MONTH_SECONDS ?? 0),
+    },
   };
 }

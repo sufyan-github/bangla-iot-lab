@@ -17,6 +17,7 @@ import {
   check,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   unique,
@@ -462,6 +463,31 @@ export const settings = sqliteTable('settings', {
   updatedAt: at('updated_at')
     .notNull()
     .$defaultFn(() => new Date()),
+});
+
+/** How often each account compiled on a day, for its limits (D-154). Kept a week. */
+export const compileUse = sqliteTable(
+  'compile_use',
+  {
+    userId: ref('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The day in Bangladesh, as 2026-12-25. */
+    day: text('day').notNull(),
+    jobs: integer('jobs').notNull(),
+    /** The last minute it compiled in, counted from 1970, and how often in that minute. */
+    minute: integer('minute').notNull(),
+    minuteJobs: integer('minute_jobs').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);
+
+/** What the whole lab compiled in a month, held inside the free allowance (D-154). Names nobody. */
+export const compileMonths = sqliteTable('compile_months', {
+  /** As 2026-12. */
+  month: text('month').primaryKey(),
+  jobs: integer('jobs').notNull(),
+  ms: integer('ms').notNull(),
 });
 
 /**

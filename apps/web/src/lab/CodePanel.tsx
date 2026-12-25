@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { isProgrammable, type ProgrammableType } from '@banglalab/shared';
 import { compileSketch, hasChipEmulator, LAB_ONLY } from '../api';
+import type { MessageKey } from '@banglalab/i18n';
 import { useT } from '../i18n';
 import { useOnline } from '../shell/useOnline';
 import { matchingStarter, starterIds, starterLabel, starterProgram } from './starters';
@@ -17,6 +18,16 @@ const MAIN_TAB = 'sketch.ino';
 /** Names a new tab may have: a plain name and .ino, .h, .c or .cpp, as the compile server accepts. */
 const TAB_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,39}\.(ino|h|hpp|c|cpp)$/;
 const MAX_TABS = 16;
+
+/** Why the server did not compile, when it is not simply out of reach (D-154). */
+const COMPILE_REFUSALS: Partial<Record<string, MessageKey>> = {
+  'too-many-tries': 'code.tooManyTries',
+  'compile-day-limit': 'code.dayLimit',
+  'compile-month-limit': 'code.monthLimit',
+  'compiler-busy': 'code.compilerBusy',
+  'engine-unavailable': 'code.engineUnavailable',
+  'signed-out': 'code.signedOut',
+};
 
 // The editor is the heaviest part of the app, so it loads only when a board is used.
 const CodeEditor = lazy(() => import('./CodeEditor'));
@@ -266,7 +277,7 @@ export function CodePanel({ boardId }: { boardId: string }) {
         <div className="mt-2 text-sm" aria-live="polite" data-testid="upload-status">
           {build.isError ? (
             <p className="rounded-lg border-l-4 border-danger bg-danger-soft px-3 py-2">
-              {t('code.compilerDown')}
+              {t(COMPILE_REFUSALS[build.error.message] ?? 'code.compilerDown')}
             </p>
           ) : result && !result.ok && !upToDate ? (
             <div className="rounded-lg border-l-4 border-danger bg-danger-soft px-3 py-2">
