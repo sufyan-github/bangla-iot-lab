@@ -5,8 +5,9 @@ const at = (url: string) => new URL(url) as unknown as Location;
 const home = 'https://lab.example.org';
 
 describe('the lab’s own address (D-159)', () => {
-  it('asks only at a workers.dev address or over plain http, never on a computer’s own', () => {
+  it('asks only at one of Cloudflare’s addresses or over plain http, never on a computer’s own', () => {
     expect(mayBeElsewhere(at('https://lab.someone.workers.dev/'))).toBe(true);
+    expect(mayBeElsewhere(at('https://lab.pages.dev/'))).toBe(true);
     expect(mayBeElsewhere(at('http://lab.example.org/'))).toBe(true);
     expect(mayBeElsewhere(at('https://lab.example.org/'))).toBe(false);
     expect(mayBeElsewhere(at('http://localhost:4177/'))).toBe(false);

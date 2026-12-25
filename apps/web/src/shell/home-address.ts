@@ -2,7 +2,7 @@ import { API_URL, LAB_ONLY } from '../api';
 
 /**
  * The lab's own address (D-159). The site also answers at Cloudflare's
- * workers.dev address, and over plain http, where signing in cannot work: there
+ * workers.dev and pages.dev addresses, and over plain http, where signing in cannot work: there
  * the server is asked for the lab's address, and the person is sent to the same
  * page of it. The server is the one place the address is written
  * (WEB_ORIGIN), so a copy of the lab with no address of its own stays put.
@@ -11,7 +11,7 @@ import { API_URL, LAB_ONLY } from '../api';
 /** Whether a page opened here may be at the wrong address. A computer's own is always right. */
 export function mayBeElsewhere(here: Pick<Location, 'hostname' | 'protocol'>): boolean {
   if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(here.hostname)) return false;
-  return here.hostname.endsWith('.workers.dev') || here.protocol === 'http:';
+  return /\.(workers|pages)\.dev$/.test(here.hostname) || here.protocol === 'http:';
 }
 
 /** The same page at the lab's own address, or null when this is it (or it has none). */

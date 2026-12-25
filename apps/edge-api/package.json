@@ -8,7 +8,9 @@
     "types": "wrangler types",
     "typecheck": "wrangler types >/dev/null && tsc --noEmit -p tsconfig.json",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local"
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "front:build": "rm -rf front/dist && cp -r ../web/dist front/dist && cp front/_worker.js front/_routes.json front/dist/",
+    "front:deploy": "pnpm front:build && cd front && wrangler pages deploy --branch main --force"
   },
   "license": "Apache-2.0",
   "dependencies": {

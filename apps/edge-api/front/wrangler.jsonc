@@ -1,0 +1,9 @@
+// The Pages site in front of the lab's Worker (see _worker.js). Its files are
+// put together by `pnpm front:build`, from apps/web/dist.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "bangla-iot-lab",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-11-20",
+  "services": [{ "binding": "LAB", "service": "bangla-iot-lab-web" }],
+}

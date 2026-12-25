@@ -3436,8 +3436,15 @@ of it.
 
 ## D-159 — The lab's own address
 
-Asked for by the owner on 26 December 2026: `bn-iot-lab.abusufyan.online`, a
-custom domain of the same Worker, at no cost.
+Asked for by the owner on 26 December 2026: `bn-iot-lab.abusufyan.online`, at
+no cost.
+
+- **A Pages site in front** (`apps/edge-api/front`). The domain is in another
+  Cloudflare account than the lab; a Worker takes an address only from its own
+  account, a Pages site from any, by a CNAME record. It serves the same built
+  pages, free, and passes `/v1` and `/admin` to the lab's Worker over a service
+  binding, so the database, the secrets and the daily job stay where they are.
+  **Every deploy is now two**: the Worker, then `pnpm front:deploy`.
 
 - **One place holds the address**: the server's `WEB_ORIGIN`, which emails and
   the origin check already use. `GET /v1/site` tells it to the pages.
