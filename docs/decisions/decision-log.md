@@ -3288,3 +3288,20 @@ after it was drawn, by dragging the dots on it, eight times at most (D-038).
   broken file. The saved format is otherwise the same, so its version stays;
   a copy of the lab from before this cannot open a circuit with a wire of
   more than eight.
+
+## D-153 — Each person's use counted as their own
+
+Asked for by the owner on 25 December 2026. Use of the lab waits on the
+device for up to a minute before it is sent, with no name on it, so when one
+person signed out and another signed in, the last of the first one's could
+be counted for the second in the lab office.
+
+- Every usage event names its account on the device, and only those of the
+  account signed in are sent. The name itself is not sent: the server knows
+  who is signed in.
+- Signing out first sends what is waiting, with the time so far. What cannot
+  be sent, with no connection, waits for that person to sign in again; the
+  server takes nothing older than seven days (D-146).
+- The next person's time starts from nothing.
+- What was waiting without a name when this came is dropped: at most a few
+  minutes' use on each device. Counts already in the lab office stay as they are.

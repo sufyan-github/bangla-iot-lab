@@ -260,13 +260,13 @@ export function App() {
   const me = useAccount((s) => s.me);
   const { pathname } = useLocation();
   // D-146: usage for the owner, while someone is signed in.
-  const signedIn = Boolean(me);
-  useEffect(() => (signedIn ? startUsage() : undefined), [signedIn]);
+  const userId = me?.user.id;
+  useEffect(() => (userId ? startUsage(userId) : undefined), [userId]);
   useEffect(() => {
-    if (!signedIn) return;
+    if (!userId) return;
     track('page-open', pathname);
     void sendUsage();
-  }, [pathname, signedIn]);
+  }, [pathname, userId]);
   const visitor = useVisitor();
   // Someone seen signed in here before: until the server answers, nothing flashes.
   if (NEEDS_ACCOUNT && me === undefined && !visitor && !pathname.startsWith('/account')) {

@@ -140,12 +140,13 @@ export const useAccount = create<{
     }
   },
   async signOut() {
-    // This account's waiting progress leaves the device with it, and its circuits
-    // reach the account: the next person here is not shown them, nor sends them.
+    // This account's waiting progress leaves the device with it, and its circuits and
+    // use reach the account: the next person here is not shown them, nor sends them.
     const me = useAccount.getState().me;
     if (me) {
       const { saveWaiting } = await import('./autosave');
-      await saveWaiting();
+      const { settleUsage } = await import('./usage');
+      await Promise.all([saveWaiting(), settleUsage()]);
       const { forgetProgress } = await import('./outbox');
       await forgetProgress(me.user.id);
     }

@@ -7,6 +7,7 @@ import { LedRow, ledsFor } from '../shell/LedRow';
 import { PageBand } from '../shell/PageBand';
 import { ResumeLesson } from '../lessons/ResumeLesson';
 import { saveWaiting } from './autosave';
+import { settleUsage } from './usage';
 import { useMyProjects } from '../storage/useMyProjects';
 import { call, useAccount, type ClassSummary, type Learner, type Me } from './client';
 import { PlanCard, ProfileBand, ProfileStats } from './Profile';
@@ -902,8 +903,8 @@ function MyAccount({ withClose = true }: { withClose?: boolean }) {
           disabled={everywhere.busy}
           className={secondary}
           onClick={async () => {
-            // While the session still works: changes not yet sent reach the account.
-            await saveWaiting();
+            // While the session still works: changes and use not yet sent reach the account.
+            await Promise.all([saveWaiting(), settleUsage()]);
             if (await everywhere.submit('/v1/auth/sign-out-everywhere', {})) await signOut();
           }}
         >

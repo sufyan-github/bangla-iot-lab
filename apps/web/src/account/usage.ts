@@ -5,13 +5,17 @@ import { call, useAccount } from './client';
  * What a signed-in student does, for the owner's usage view (D-146): pages and
  * lessons opened, circuits made, the simulation run, and minutes spent with
  * the lab in view. Kept on the device and sent in small groups, also after
- * being offline; each event has its own id, so one sent twice counts once.
+ * being offline; each event has its own id, so one sent twice counts once, and
+ * names whose it is, so on a shared device one person's use is never sent as
+ * the next one's (D-153). What cannot be sent waits for them to sign in again.
  * Details are paths and lesson ids only, never anything typed.
  */
 export type UsageKind = 'page-open' | 'lesson-open' | 'circuit-made' | 'program-run' | 'time-spent';
 
 interface UsageEvent {
   id: string;
+  /** The account that did it. Older entries without one are dropped: nobody can say whose they are. */
+  userId?: string;
   kind: UsageKind;
   detail?: string;
   seconds?: number;
@@ -50,11 +54,18 @@ export function pageName(path: string): string {
     .slice(0, 120);
 }
 
+const signedInAs = () => useAccount.getState().me?.user.id;
+
 /** Notes that something happened, while someone is signed in. */
-export function track(kind: UsageKind, detail?: string, seconds?: number): void {
-  if (LAB_ONLY || !useAccount.getState().me) return;
+export function track(kind: UsageKind, detail?: string): void {
+  const userId = signedInAs();
+  if (!LAB_ONLY && userId) note(userId, kind, detail);
+}
+
+function note(userId: string, kind: UsageKind, detail?: string, seconds?: number): void {
   const event: UsageEvent = {
     id: crypto.randomUUID(),
+    userId,
     kind,
     at: new Date().toISOString(),
     ...(detail ? { detail: pageName(detail) } : {}),
@@ -65,15 +76,22 @@ export function track(kind: UsageKind, detail?: string, seconds?: number): void 
 
 let sending = false;
 
-/** Sends what is waiting, fifty at a time; what fails stays for the next try. */
+/** Sends what is waiting for the account signed in, fifty at a time; what fails stays for the next try. */
 export async function sendUsage(): Promise<void> {
-  if (LAB_ONLY || sending || !useAccount.getState().me) return;
+  const userId = signedInAs();
+  if (LAB_ONLY || sending || !userId) return;
   sending = true;
   try {
-    for (;;) {
-      const batch = waiting().slice(0, 50);
+    keep(waiting().filter((e) => e.userId));
+    // Only while the same person is signed in: the server counts it for whoever is.
+    while (signedInAs() === userId) {
+      const batch = waiting()
+        .filter((e) => e.userId === userId)
+        .slice(0, 50);
       if (batch.length === 0) return;
-      const answer = await call('/v1/usage', { events: batch });
+      const answer = await call('/v1/usage', {
+        events: batch.map(({ userId: _owner, ...event }) => event),
+      });
       // Signed out or offline: keep them. A refused batch is dropped, or it would block the rest.
       if (!answer.ok && (answer.error === 'offline' || answer.error === 'signed-out')) return;
       const sent = new Set(batch.map((e) => e.id));
@@ -84,8 +102,20 @@ export async function sendUsage(): Promise<void> {
   }
 }
 
-/** Counts time with the lab in view, and sends usage every minute and when the page is hidden. */
-export function startUsage(): () => void {
+/** Notes the time counted so far, while someone's time is being counted. */
+let reportTime = () => {};
+
+/** Before signing out, while the session still works: this person's use so far goes to their account. */
+export async function settleUsage(): Promise<void> {
+  reportTime();
+  await sendUsage();
+}
+
+/**
+ * Counts this account's time with the lab in view, and sends usage every
+ * minute and when the page is hidden. Stopping notes the rest as theirs.
+ */
+export function startUsage(userId: string): () => void {
   if (LAB_ONLY) return () => {};
   let seconds = 0;
   let last = Date.now();
@@ -97,7 +127,7 @@ export function startUsage(): () => void {
   };
   const report = () => {
     tick();
-    if (seconds >= 1) track('time-spent', undefined, Math.round(seconds));
+    if (seconds >= 1) note(userId, 'time-spent', undefined, Math.round(seconds));
     seconds = 0;
   };
   const timer = setInterval(() => {
@@ -114,7 +144,10 @@ export function startUsage(): () => void {
     }
   };
   document.addEventListener('visibilitychange', onVisibility);
+  reportTime = report;
   return () => {
+    report();
+    reportTime = () => {};
     clearInterval(timer);
     document.removeEventListener('visibilitychange', onVisibility);
   };
