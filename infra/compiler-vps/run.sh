@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the compiler from the image last brought over, in place of the one
+# Starts the compiler from the image last built, in place of the one
 # running (D-154). It starts again by itself after a restart of the server.
 #
 # One sketch is compiled at a time, so two students' code never meets; the

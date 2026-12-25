@@ -5,8 +5,8 @@
 #   setup.sh <host name>
 #
 # The host name, such as compiler.example.org, must already point at the
-# server, or Caddy cannot get its certificate. The image is brought over
-# separately (docs/deploy-compiler.md).
+# server, or Caddy cannot get its certificate. The image is built
+# afterwards (docs/deploy-compiler.md).
 set -euo pipefail
 host="${1:?usage: setup.sh <host name>}"
 here="$(cd "$(dirname "$0")" && pwd)"

@@ -28,19 +28,19 @@ And in the live settings of `apps/edge-api`: `COMPILE_URL`, as
 
 ## Each time the compiler changes
 
+The image is built on the server, which has the faster connection. From the
+repository's root, with the change committed:
+
 ```bash
-docker build -f apps/compile-worker/Dockerfile -t banglalab-compile:live .
+git archive HEAD package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json apps/compile-worker packages/board-emulators spikes/esp32-api third_party | gzip | ssh root@SERVER 'rm -rf /root/lab-src && mkdir /root/lab-src && tar -xz -C /root/lab-src'
 ```
 
 ```bash
-docker save banglalab-compile:live | gzip -1 | ssh root@SERVER 'gunzip | docker load'
+ssh root@SERVER 'cd /root/lab-src && docker build -f apps/compile-worker/Dockerfile -t banglalab-compile:live . && banglalab-compiler'
 ```
 
-```bash
-ssh root@SERVER banglalab-compiler
-```
-
-The last one starts the new compiler and prints its health.
+It takes some minutes; the compiler in use goes on meanwhile. At the end it
+starts the new one and prints its health.
 
 ## Looking after it
 

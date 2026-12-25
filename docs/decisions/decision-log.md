@@ -3318,7 +3318,7 @@ stays in the repository, unused.
   them, for a US$30 prepayment. A server of $4 a month (one shared CPU, 512 MB)
   is enough: measured here with one CPU and 300 MB, a UNO sketch took about
   0.1 seconds and an ESP32 sketch 0.8, ten ESP32 sketches at once were all
-  done in 11 seconds, and memory never passed 200 MB. It is a server apart
+  done in 11 seconds, and memory never passed 200 MB. On the server itself: UNO 0.2 to 0.7 seconds, ESP32 about 1.8, and ten ESP32 sketches at once in 14. It is a server apart
   from the owner's other projects, as it compiles code from strangers.
 - **Only the lab's server may call it.** Caddy stands at its door, over HTTPS,
   and passes on only a compile that shows the lab's secret; to anyone else
