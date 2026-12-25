@@ -43,8 +43,10 @@ ssh root@SERVER /root/compiler-vps/build.sh
 ssh root@SERVER banglalab-compiler next
 ```
 
-The first takes some minutes, more when the ESP32 toolchain has changed; the
-compiler in use goes on meanwhile. The second puts the new one to use and
+The first takes some minutes; the compiler in use goes on meanwhile. A change
+to sources alone is put on top of the image in use; a change to the
+Dockerfile, the packages or the ESP32 toolchain builds the whole image again,
+which may need `banglalab-compile:before` deleted first for room. The second puts the new one to use and
 prints its health. The one before stays as `banglalab-compile:before`; delete
 it when the new one has proved itself, as the disk is small:
 `ssh root@SERVER docker rmi banglalab-compile:before`.

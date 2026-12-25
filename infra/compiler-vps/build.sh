@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Builds the compiler's image on its server from the source sent to
-# /root/lab-src (docs/deploy-compiler.md), beside the one in use, whose parts
-# it builds on. The server's disk is small: it stops itself rather than fill
-# it (D-155).
+# /root/lab-src (docs/deploy-compiler.md), beside the one in use. The server's
+# disk is small: it stops itself rather than fill it (D-155).
 #
 #   build.sh   makes banglalab-compile:next; `banglalab-compiler next` then puts it to use
+#
+# When only sources changed, they are put on top of the image in use, in some
+# minutes. When its Dockerfile, the packages or the ESP32 toolchain's scripts
+# changed, the whole image is built again.
 set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
 cd /root/lab-src
-dockerfile=apps/compile-worker/Dockerfile
-known=()
-for image in banglalab-esp32-toolchain:live banglalab-compile:live; do
-  docker image inspect "$image" >/dev/null 2>&1 && known+=(--cache-from "$image")
-done
+live=banglalab-compile:live
+
 guarded() {
   "$@" &
   local job=$! free
@@ -25,6 +26,20 @@ guarded() {
   done
   wait "$job"
 }
-# The toolchain's stage is kept under a name, or its 1.6 GB would be fetched each time.
-guarded docker build "${known[@]}" --target esp32-toolchain -f "$dockerfile" -t banglalab-esp32-toolchain:live . &&
-  guarded docker build "${known[@]}" --cache-from banglalab-esp32-toolchain:live -f "$dockerfile" -t banglalab-compile:next .
+
+# The image carries the files it was made by, all but the workspace's own from /app.
+same() { docker run --rm --entrypoint cat "$live" "/app/$1" 2>/dev/null | cmp -s - "$1"; }
+sources_only=yes
+for file in apps/compile-worker/Dockerfile apps/compile-worker/package.json pnpm-lock.yaml \
+  apps/compile-worker/scripts/fetch-esp32-toolchain.sh \
+  apps/compile-worker/scripts/trim-esp32-toolchain.sh; do
+  same "$file" || { echo "changed: $file"; sources_only=no; }
+done
+
+if [ "$sources_only" = yes ]; then
+  echo "only sources changed: building on the image in use"
+  guarded docker build -f "$here/update.Dockerfile" -t banglalab-compile:next .
+else
+  echo "building the whole image"
+  guarded docker build -f apps/compile-worker/Dockerfile -t banglalab-compile:next .
+fi
