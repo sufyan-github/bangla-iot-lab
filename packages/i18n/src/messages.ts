@@ -306,7 +306,7 @@ export const bn = {
   'account.title': 'ক্লাস আর অ্যাকাউন্ট',
   'account.close.title': 'অ্যাকাউন্ট বন্ধ করো',
   'account.close.about':
-    'বন্ধ করলে আর কেউ এই অ্যাকাউন্টে সাইন ইন করতে পারবে না; তোমার অগ্রগতি আর ক্লাউডের সার্কিট ল্যাবের নিয়মিত পরিষ্কারের সময় মুছে যাবে। এটা ফেরানো যায় না।',
+    'বন্ধ করলে আর কেউ এই অ্যাকাউন্টে লগইন করতে পারবে না। এই ডিভাইসের সার্কিট সাথে সাথে মুছে যাবে; তোমার নাম, ইমেইল, নম্বর, অগ্রগতি আর অ্যাকাউন্টের সার্কিট ৩০ দিন পরে মুছে যাবে। এটা ফেরানো যায় না।',
   'account.close.teacherNote': 'তোমার ক্লাসগুলো বিদ্যালয়ের অ্যাডমিনের কাছে যাবে।',
   'account.close.ask': 'অ্যাকাউন্ট বন্ধ করো…',
   'account.close.confirm': 'হ্যাঁ, চিরতরে বন্ধ করো',
@@ -2094,7 +2094,7 @@ export const en: Record<MessageKey, string> = {
   'account.title': 'Classes and accounts',
   'account.close.title': 'Close my account',
   'account.close.about':
-    'Once closed, no one can sign in to this account; your progress and cloud circuits are removed at the lab’s regular clean-up. This cannot be undone.',
+    'Once closed, no one can log in to this account. Its circuits on this device go at once; your name, email, number, progress and the circuits in the account go 30 days later. This cannot be undone.',
   'account.close.teacherNote': 'Your classes pass to your school’s admin.',
   'account.close.ask': 'Close my account…',
   'account.close.confirm': 'Yes, close it for good',

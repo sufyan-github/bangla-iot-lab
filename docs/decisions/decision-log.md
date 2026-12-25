@@ -3377,3 +3377,25 @@ Asked for by the owner on 25 December 2026, as the lab does for the UNO
 - **On the small server.** The toolchain is cut from 1.6 GB to 380 MB. With one
   CPU and 320 MB a program took 2 to 4 seconds here, and 10 to 24 on the
   server itself, during which others wait their turn.
+
+## D-156 — Closing accounts, on the live server
+
+26 December 2026. The live server (D-146) had no way to close an account,
+though the profile page offers it and every guardian's approval email says it
+can be done at any time.
+
+- **Closing** works as D-100 decided, by the holder or by the guardian who
+  approved. The lab office's "close" now goes by the same rules, so it too
+  asks a school's admin to hand the school on first.
+- **What is left on the device.** The person's circuits in this browser go at
+  once.
+- **Emptied after 30 days**, once a day with the 7-day rule: name, email,
+  mobile number, password, circuits, progress, usage, sessions and guardian's
+  email go; the row stays with nothing personal in it. Payments stay, as the
+  owner's accounts: they hold a transaction number and an amount, no name or
+  phone. Sign-ups never confirmed, or never approved by a guardian, are closed
+  after 30 days and emptied 30 days later. Emailed links and sessions go 30
+  days after they end. These are the periods proposed in D-101, still to be
+  confirmed by the owner.
+- **Not carried over**, as the live site has no schools yet: the rules for
+  class learners, old consents and the audit log.

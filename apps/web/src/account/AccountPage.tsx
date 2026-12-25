@@ -8,6 +8,7 @@ import { PageBand } from '../shell/PageBand';
 import { ResumeLesson } from '../lessons/ResumeLesson';
 import { saveWaiting } from './autosave';
 import { settleUsage } from './usage';
+import { projectStore } from '../storage/projects';
 import { useMyProjects } from '../storage/useMyProjects';
 import { call, useAccount, type ClassSummary, type Learner, type Me } from './client';
 import { PlanCard, ProfileBand, ProfileStats } from './Profile';
@@ -954,6 +955,8 @@ function CloseAccount({ withPassword }: { withPassword: boolean }) {
                   : {},
               )
             ) {
+              // On a shared computer nothing of theirs is left behind.
+              await projectStore.removeAll().catch(() => undefined);
               await refresh();
             }
           }}

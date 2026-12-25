@@ -49,6 +49,17 @@ describe('circuits of two people on one device', () => {
     expect((await projectStore.get(his.id))!.name).toBe('রহিমের');
   });
 
+  it('takes one person’s circuits off the device when their account is closed', async () => {
+    signIn('rahim');
+    await projectStore.create(content('রহিমের'));
+    signIn('karim');
+    await projectStore.create(content('করিমের'));
+    await projectStore.removeAll();
+    expect(await names()).toEqual([]);
+    signIn('rahim');
+    expect(await names()).toEqual(['রহিমের']);
+  });
+
   it('still keeps the last change to an open circuit when its owner is signed out', async () => {
     signIn('rahim');
     const his = await projectStore.create(content('আগে'));

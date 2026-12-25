@@ -1,6 +1,6 @@
 import { createApp } from './app';
 import { database } from './db/client';
-import { runRetention } from './retention';
+import { cleanAccounts, runRetention } from './retention';
 
 const app = createApp();
 
@@ -32,10 +32,10 @@ export default {
     if (pathname === '/admin' || pathname.startsWith('/admin/')) return admin(request, env);
     return app.fetch(request, env, ctx);
   },
-  /** Once a day (wrangler.jsonc): the 7-day rule for free accounts (D-146). */
+  /** Once a day (wrangler.jsonc): the 7-day rule (D-146), then closed accounts (D-156). */
   async scheduled(_controller, env, ctx) {
-    ctx.waitUntil(
-      runRetention(database(env.DB)).then((counts) => console.log('retention', counts)),
-    );
+    const db = database(env.DB);
+    ctx.waitUntil(runRetention(db).then((counts) => console.log('retention', counts)));
+    ctx.waitUntil(cleanAccounts(db).then((counts) => console.log('accounts', counts)));
   },
 } satisfies ExportedHandler<Env>;

@@ -1,6 +1,7 @@
 import { and, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { requireOwner } from '../auth/access';
+import { closeAccount, mustHandOn } from '../auth/closing';
 import { issueEmailToken } from '../auth/email-tokens';
 import { audit, endAllSessions } from '../auth/session';
 import type { AppEnv } from '../context';
@@ -356,12 +357,12 @@ export function ownerRoutes() {
     } else if (action === 'restore') {
       await db.update(users).set({ suspendedAt: null }).where(eq(users.id, id));
     } else {
-      await db
-        .update(users)
-        .set({ deactivatedAt: now, signInKeyHash: null })
-        .where(eq(users.id, id));
+      // The one in charge of a school hands it on first, as when closing one's own (D-100).
+      const blocked = await mustHandOn(db, id);
+      if (blocked) return c.json({ error: blocked }, 409);
+      await closeAccount(db, id);
     }
-    if (action !== 'restore') await endAllSessions(db, id);
+    if (action === 'suspend') await endAllSessions(db, id);
     await audit(db, {
       actorId: owner.userId,
       action: `owner.${action}`,

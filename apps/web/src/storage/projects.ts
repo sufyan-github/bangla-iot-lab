@@ -225,6 +225,12 @@ export const projectStore = {
     await database.projects.update(id, { lesson });
   },
 
+  /** Takes every circuit of the account signed in off this device, as when it is closed (D-156). */
+  async removeAll(): Promise<void> {
+    const owner = accountId();
+    if (owner) await database.projects.filter((record) => record.ownerId === owner).delete();
+  },
+
   async remove(id: string): Promise<void> {
     if (await projectStore.get(id)) await database.projects.delete(id);
   },
