@@ -49,6 +49,8 @@ export function createApp() {
   // Validation errors are safe to show; anything else is logged and hidden.
   app.onError((error, c) => {
     if (error instanceof HTTPException && error.status < 500) {
+      // A refusal with its own answer, such as "signed-out", keeps it: the lab goes by it.
+      if (error.res) return error.getResponse();
       return c.json({ error: 'bad-request', message: error.message }, error.status);
     }
     console.error('request failed', error);

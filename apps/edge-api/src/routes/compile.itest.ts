@@ -106,7 +106,10 @@ describe('compiling a student’s own program', () => {
     ).toBe('engine-unavailable');
     expect((await server.call('POST', '/v1/compile', { ...sketch, admin: true })).status).toBe(400);
     await server.call('POST', '/v1/auth/sign-out');
-    expect((await server.call('POST', '/v1/compile', sketch)).status).toBe(401);
+    expect(await server.call('POST', '/v1/compile', sketch)).toMatchObject({
+      status: 401,
+      body: { error: 'signed-out' },
+    });
     expect(compiled).toEqual([]);
   });
 });
