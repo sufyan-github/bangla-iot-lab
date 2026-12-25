@@ -3395,7 +3395,7 @@ can be done at any time.
   owner's accounts: they hold a transaction number and an amount, no name or
   phone. Sign-ups never confirmed, or never approved by a guardian, are closed
   after 30 days and emptied 30 days later. Emailed links and sessions go 30
-  days after they end. These are the periods proposed in D-101, still to be
-  confirmed by the owner.
+  days after they end. These are the periods proposed in D-101; the owner
+  confirmed 30 days on 26 December 2026.
 - **Not carried over**, as the live site has no schools yet: the rules for
   class learners, old consents and the audit log.
