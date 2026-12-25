@@ -63,13 +63,13 @@ export async function saveToAccountNow(projectId: string): Promise<void> {
   }
 }
 
-/** Tries everything still waiting, as when the connection comes back. */
-function saveWaiting(): void {
-  for (const projectId of [...timers.keys()]) void saveToAccountNow(projectId);
+/** Tries everything still waiting, as when the connection comes back or its owner signs out. */
+export async function saveWaiting(): Promise<void> {
+  await Promise.all([...timers.keys()].map(saveToAccountNow));
 }
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('online', saveWaiting);
+  window.addEventListener('online', () => void saveWaiting());
   // Leaving the lab: send what is waiting rather than wait out the quiet time.
-  window.addEventListener('pagehide', saveWaiting);
+  window.addEventListener('pagehide', () => void saveWaiting());
 }

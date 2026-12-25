@@ -1,13 +1,13 @@
 import { prehashPassword } from '@banglalab/shared/password';
 import { LESSONS } from '@banglalab/lessons';
-import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useT } from '../i18n';
 import { LedRow, ledsFor } from '../shell/LedRow';
 import { PageBand } from '../shell/PageBand';
 import { ResumeLesson } from '../lessons/ResumeLesson';
-import { projectStore } from '../storage/projects';
+import { saveWaiting } from './autosave';
+import { useMyProjects } from '../storage/useMyProjects';
 import { call, useAccount, type ClassSummary, type Learner, type Me } from './client';
 import { PlanCard, ProfileBand, ProfileStats } from './Profile';
 import { LabPass } from './LabPass';
@@ -902,6 +902,8 @@ function MyAccount({ withClose = true }: { withClose?: boolean }) {
           disabled={everywhere.busy}
           className={secondary}
           onClick={async () => {
+            // While the session still works: changes not yet sent reach the account.
+            await saveWaiting();
             if (await everywhere.submit('/v1/auth/sign-out-everywhere', {})) await signOut();
           }}
         >
@@ -1009,7 +1011,7 @@ function LearnerHome() {
   const [confirmKey, setConfirmKey] = useState(false);
   const [newKey, setNewKey] = useState<string | null>(null);
   const join = useSubmit();
-  const localProjects = useQuery({ queryKey: ['projects'], queryFn: projectStore.list });
+  const localProjects = useMyProjects();
   useEffect(() => {
     void call<{ assignments: typeof assigned }>('/v1/assignments').then((answer) => {
       if (answer.ok) setAssigned(answer.value.assignments);

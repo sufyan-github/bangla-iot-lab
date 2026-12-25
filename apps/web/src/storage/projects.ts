@@ -8,6 +8,7 @@ import {
   type ObservationTable,
 } from '@banglalab/shared';
 import Dexie, { type Table } from 'dexie';
+import { accountId, call } from '../account/client';
 
 /** The program written for one board, and the firmware last uploaded to it. */
 export interface BoardProgram {
@@ -65,6 +66,11 @@ export interface LessonProgress {
 /** A circuit saved on this device. */
 export interface ProjectRecord {
   id: string;
+  /**
+   * The account whose circuit this is (D-151). Missing where there are no
+   * accounts, and in circuits saved before this was noted.
+   */
+  ownerId?: string;
   name: string;
   createdAt: number;
   updatedAt: number;
@@ -113,25 +119,79 @@ function restore(record: ProjectRecord | undefined): ProjectRecord | undefined {
   return circuit ? { ...record, circuit, programs: record.programs ?? {} } : undefined;
 }
 
+const hasNoOwner = (record: ProjectRecord) => record.ownerId === undefined;
+
 /**
- * Local project storage (IndexedDB). This is the source of truth while offline;
- * server sync arrives with accounts in Phase 2.
+ * Gives an account the circuits saved before circuits had owners (D-151).
+ * One already kept in an account goes only to the account that has it, which
+ * the server tells; until it answers, or if it is someone else's, it stays
+ * out of sight. One kept in no account goes to the first account to look.
+ */
+async function claim(owner: string): Promise<void> {
+  const loose = (await database.projects.toArray()).filter(hasNoOwner);
+  if (loose.length === 0) return;
+  const give = (ids: string[]) =>
+    database.projects.where('id').anyOf(ids).filter(hasNoOwner).modify({ ownerId: owner });
+  await give(loose.filter((record) => !record.cloudId).map((record) => record.id));
+  const inAnAccount = loose.filter((record) => record.cloudId);
+  if (inAnAccount.length === 0) return;
+  const answer = await call<{ projects: { id: string }[] }>('/v1/projects');
+  // The answer is about whoever is signed in by now: only of use if that is still the same person.
+  if (!answer.ok || accountId() !== owner) return;
+  const kept = new Set(answer.value.projects.map((project) => project.id));
+  await give(inAnAccount.filter((record) => kept.has(record.cloudId!)).map((record) => record.id));
+}
+
+let claiming: { owner: string; done: Promise<void> } | null = null;
+/** One claim at a time, shared by everything that reads circuits meanwhile. */
+function claimOnce(owner: string): Promise<void> {
+  if (claiming?.owner !== owner) {
+    const mine = {
+      owner,
+      done: claim(owner).finally(() => {
+        if (claiming === mine) claiming = null;
+      }),
+    };
+    claiming = mine;
+  }
+  return claiming!.done;
+}
+
+/**
+ * Local project storage (IndexedDB), the source of truth while offline. On a
+ * shared device it holds several people's circuits: listing, opening and
+ * removing reach only those of the account signed in (D-151). Saving does not
+ * ask again, so that the last change to a circuit already open is never lost
+ * when its owner is signed out meanwhile.
  */
 export const projectStore = {
   /** Newest first. Records that cannot be opened are left out rather than crashing the list. */
   async list(): Promise<ProjectRecord[]> {
+    const owner = accountId();
+    if (owner) await claimOnce(owner);
     const records = await database.projects.orderBy('updatedAt').reverse().toArray();
-    return records.map(restore).filter((record) => record !== undefined);
+    return records
+      .filter((record) => (record.ownerId ?? null) === owner)
+      .map(restore)
+      .filter((record) => record !== undefined);
   },
 
   async get(id: string): Promise<ProjectRecord | undefined> {
-    return restore(await database.projects.get(id));
+    const owner = accountId();
+    let record = await database.projects.get(id);
+    if (owner && record && hasNoOwner(record)) {
+      await claimOnce(owner);
+      record = await database.projects.get(id);
+    }
+    return (record?.ownerId ?? null) === owner ? restore(record) : undefined;
   },
 
   async create(content: ProjectContent): Promise<ProjectRecord> {
     const now = Date.now();
+    const owner = accountId();
     const record: ProjectRecord = {
       id: crypto.randomUUID(),
+      ...(owner ? { ownerId: owner } : {}),
       createdAt: now,
       updatedAt: now,
       ...content,
@@ -166,7 +226,7 @@ export const projectStore = {
   },
 
   async remove(id: string): Promise<void> {
-    await database.projects.delete(id);
+    if (await projectStore.get(id)) await database.projects.delete(id);
   },
 
   /** Test hook: writes a record exactly as given, as an older app version would have. */

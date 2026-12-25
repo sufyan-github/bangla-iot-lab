@@ -3246,3 +3246,24 @@ sign-in wall over the whole lab (D-146).
   guardian's email. Accounts from before have none.
 - An answer that is not the lab's (a Wi-Fi network's own sign-in page) counts
   as no connection, not as signed in.
+
+## D-151 — Each account's circuits apart on a shared device
+
+Asked for by the owner on 25 December 2026. Circuits were kept on the device
+with no name on them, so whoever signed in next saw them, and opening one
+saved it to their account.
+
+- **Every circuit has an owner** (`ownerId`), noted when it is made. The
+  device's store itself lists, opens and removes only the circuits of the
+  account signed in, so no page can forget to. Offline, that is the account
+  remembered on the device.
+- **Signing out** first sends changes that were waiting to go to the account.
+  The circuits stay on the device, out of the next person's sight, and are
+  there when their owner signs in again. They are not encrypted.
+- **Another tab.** When someone else signs in, or the person signs out, in
+  another tab, this one starts again, so that it saves nothing to the wrong
+  account.
+- **Circuits from before** are never deleted. One already kept in an account
+  goes to the account that has it, as the server tells; one kept in no
+  account goes to the first account that signs in on the device.
+- A build with no accounts works as before.

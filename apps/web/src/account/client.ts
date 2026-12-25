@@ -102,6 +102,15 @@ function remember(me: Me | null): void {
   }
 }
 
+/**
+ * Whose work this page shows and keeps (D-151): the account signed in, or,
+ * until the server has answered, the one remembered here. Null for nobody.
+ */
+export function accountId(me: Me | null | undefined = useAccount.getState().me): string | null {
+  if (LAB_ONLY) return null;
+  return (me === undefined ? remembered() : me)?.user.id ?? null;
+}
+
 /** The account, as far as this page knows: undefined while asking, null when signed out. */
 export const useAccount = create<{
   me: Me | null | undefined;
@@ -131,9 +140,12 @@ export const useAccount = create<{
     }
   },
   async signOut() {
-    // This account's waiting progress leaves the device with it.
+    // This account's waiting progress leaves the device with it, and its circuits
+    // reach the account: the next person here is not shown them, nor sends them.
     const me = useAccount.getState().me;
     if (me) {
+      const { saveWaiting } = await import('./autosave');
+      await saveWaiting();
       const { forgetProgress } = await import('./outbox');
       await forgetProgress(me.user.id);
     }
@@ -142,3 +154,18 @@ export const useAccount = create<{
     set({ me: null });
   },
 }));
+
+/**
+ * Someone else signed in, or this person signed out, in another tab. The
+ * session is the browser's, so what this tab went on to save would reach the
+ * wrong account: it forgets who it was and starts again (D-151).
+ */
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== REMEMBERED) return;
+    const { me } = useAccount.getState();
+    if (!me || remembered()?.user.id === me.user.id) return;
+    useAccount.setState({ me: undefined });
+    window.location.reload();
+  });
+}
