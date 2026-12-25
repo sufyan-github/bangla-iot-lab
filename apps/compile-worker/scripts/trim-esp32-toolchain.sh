@@ -37,7 +37,8 @@ for tool in cc1 cc1plus collect2 lto-wrapper liblto_plugin.so; do
   cp -a "$from/$gcc/libexec/gcc/$target/$version/$tool" "$to/$gcc/libexec/gcc/$target/$version/"
 done
 
-cp -a "$from/framework-arduinoespressif32-esp32-libs" "$to/"
+mkdir -p "$to/framework-arduinoespressif32-esp32-libs"
+cp -a "$from/framework-arduinoespressif32-esp32-libs/." "$to/framework-arduinoespressif32-esp32-libs/"
 mkdir -p "$to/framework-arduinoespressif32/tools" "$to/tool-esptool"
 cp -a "$from/framework-arduinoespressif32/tools/gen_esp32part.py" "$to/framework-arduinoespressif32/tools/"
 cp -a "$from/tool-esptool/esptool" "$to/tool-esptool/"
