@@ -14,6 +14,8 @@ import {
   placePart,
   removeItem,
   setWireBends,
+  MAX_WIRE_BENDS,
+  type Position,
   setWireStyle,
   updateProps,
   type BoardPartType,
@@ -40,7 +42,7 @@ import type {
 } from '@banglalab/simulation';
 import { create } from 'zustand';
 import type { BoardProgram, ProjectContent, SketchTab } from '../storage/projects';
-import type { Point } from './geometry';
+import { cornersTo, endpointPoint, fromPosition, toPosition, type Point } from './geometry';
 import { samePlacing, withPart, withPartAt, type Placing } from './placing';
 import { simulation } from '../sim/client';
 import { signals } from './signals';
@@ -54,6 +56,8 @@ export interface MeterProbes {
   black: string | null;
   last: 'red' | 'black';
 }
+/** No wire being drawn. */
+const NO_WIRE = { wireStart: null, corners: [] } as const;
 const NO_PROBES: MeterProbes = { red: null, black: null, last: 'black' };
 export type SaveState = 'saved' | 'saving' | 'error';
 
@@ -111,6 +115,8 @@ interface LabState {
   wireStyle: WireStyle;
   /** First end of the wire being drawn. */
   wireStart: string | null;
+  /** The corners put into the wire being drawn, in order from its start (D-152). */
+  corners: readonly Position[];
   running: boolean;
   /** Push buttons being held down right now. */
   pressed: string[];
@@ -174,6 +180,10 @@ interface LabState {
   select(id: string | null): void;
   /** A tap on a hole, battery terminal or board socket; what it does depends on the tool. */
   tapEndpoint(endpoint: string): void;
+  /** Turns the wire being drawn at this place, on its way to its other end. */
+  addCorner(corner: Position): void;
+  /** Takes back the last corner of the wire being drawn; with none left, the wire itself. */
+  takeBackCorner(): void;
   /** Drops the wire being drawn; `toSelect` also puts the wire tool away. */
   endWire(toSelect: boolean): void;
   /** Takes both multimeter probes off the circuit. */
@@ -308,7 +318,7 @@ export const useLab = create<LabState>((set, get) => {
     const { circuit } = get();
     const id = apply(point ? withPartAt(circuit, placing, point) : withPart(circuit, placing));
     if (!id) return false;
-    set({ tool: 'select', placing: null, selectedId: id, wireStart: null });
+    set({ tool: 'select', placing: null, selectedId: id, ...NO_WIRE });
     if (placing.type === 'uno' || placing.type === 'esp32') {
       // A new board arrives with Blink already on it, as a real one does.
       const starter =
@@ -350,7 +360,7 @@ export const useLab = create<LabState>((set, get) => {
       programs: nextPrograms,
       uploads: nextUploads,
       selectedId: stillThere ? selectedId : null,
-      wireStart: null,
+      ...NO_WIRE,
       notice: null,
       ...stacks,
     });
@@ -372,7 +382,7 @@ export const useLab = create<LabState>((set, get) => {
     tool: 'select',
     placing: null,
     wireStyle: readWireStyle(),
-    wireStart: null,
+    ...NO_WIRE,
     notice: null,
     meter: NO_PROBES,
     saveState: 'saved',
@@ -403,7 +413,7 @@ export const useLab = create<LabState>((set, get) => {
         selectedId: null,
         tool: 'select',
         placing: null,
-        wireStart: null,
+        ...NO_WIRE,
         notice: null,
         saveState: 'saved',
         ...STOPPED,
@@ -414,7 +424,7 @@ export const useLab = create<LabState>((set, get) => {
         projectId: null,
         viewOnly: false,
         selectedId: null,
-        wireStart: null,
+        ...NO_WIRE,
         past: [],
         future: [],
         ...STOPPED,
@@ -468,7 +478,7 @@ export const useLab = create<LabState>((set, get) => {
     setTool(tool) {
       // Picking and measuring change nothing; a wire or a part in hand is the start of a change.
       if (tool !== 'select' && tool !== 'probe' && refused()) return;
-      set({ tool, placing: null, wireStart: null, selectedId: null, notice: null });
+      set({ tool, placing: null, ...NO_WIRE, selectedId: null, notice: null });
     },
     select: (selectedId) => set({ selectedId }),
 
@@ -493,11 +503,20 @@ export const useLab = create<LabState>((set, get) => {
       } else if (tool === 'wire') {
         if (wireStart === null) {
           const error = attachError(circuit, endpoint);
-          set(error ? { notice: error } : { wireStart: endpoint, notice: null });
+          set(error ? { notice: error } : { wireStart: endpoint, corners: [], notice: null });
         } else if (wireStart === endpoint) {
-          set({ wireStart: null });
-        } else if (apply(addWire(circuit, wireStart, endpoint, undefined, get().wireStyle))) {
-          set({ wireStart: null });
+          set(NO_WIRE);
+        } else {
+          const { wireStyle, corners } = get();
+          const drawn = addWire(circuit, wireStart, endpoint, undefined, wireStyle);
+          const from = endpointPoint(circuit, wireStart);
+          const to = endpointPoint(circuit, endpoint);
+          const route = from && to ? cornersTo(from, corners.map(fromPosition), to, wireStyle) : [];
+          const routed =
+            drawn.ok && route.length > 0
+              ? setWireBends(drawn.circuit, drawn.id, route.map(toPosition))
+              : drawn;
+          if (apply(routed)) set(NO_WIRE);
         }
       } else if (isHole(endpoint)) {
         const id = apply(placePart(circuit, tool, endpoint));
@@ -506,8 +525,17 @@ export const useLab = create<LabState>((set, get) => {
     },
 
     clearMeter: () => set({ meter: NO_PROBES }),
-    endWire: (toSelect) =>
-      set(toSelect ? { wireStart: null, tool: 'select' } : { wireStart: null }),
+    addCorner(corner) {
+      const { wireStart, corners } = get();
+      if (wireStart === null) return;
+      if (corners.length >= MAX_WIRE_BENDS) set({ notice: 'corner-limit' });
+      else set({ corners: [...corners, corner], notice: null });
+    },
+    takeBackCorner() {
+      const { corners } = get();
+      set(corners.length > 0 ? { corners: corners.slice(0, -1), notice: null } : NO_WIRE);
+    },
+    endWire: (toSelect) => set(toSelect ? { ...NO_WIRE, tool: 'select' } : NO_WIRE),
 
     pickUp(placing) {
       if (refused()) return;
@@ -515,7 +543,7 @@ export const useLab = create<LabState>((set, get) => {
         putDown(placing, null);
         return;
       }
-      set({ placing, tool: 'select', wireStart: null, selectedId: null, notice: null });
+      set({ placing, tool: 'select', ...NO_WIRE, selectedId: null, notice: null });
     },
     placeAt(point) {
       const { placing } = get();
@@ -578,6 +606,11 @@ export const useLab = create<LabState>((set, get) => {
       set({ past: [...past, { circuit: origin, programs }].slice(-HISTORY_LIMIT), future: [] });
     },
     undo() {
+      // While a wire is being drawn its corners are the latest thing done.
+      if (get().corners.length > 0) {
+        get().takeBackCorner();
+        return;
+      }
       const { past, future, circuit, programs } = get();
       const entry = past.at(-1);
       if (!entry) return;

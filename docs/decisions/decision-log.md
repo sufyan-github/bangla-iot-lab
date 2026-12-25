@@ -3267,3 +3267,24 @@ saved it to their account.
   goes to the account that has it, as the server tells; one kept in no
   account goes to the first account that signs in on the device.
 - A build with no accounts works as before.
+
+## D-152 — Corners in a wire, by clicking
+
+Asked for by the owner on 25 December 2026. Until now a wire was bent only
+after it was drawn, by dragging the dots on it, eight times at most (D-038).
+
+- **While a wire is being drawn, a click on an empty place turns it there**,
+  as many times as wanted; a click on a hole or terminal ends it. This holds
+  for both kinds of wire and for taps on a phone. The corners show as dots
+  and the wire is previewed through them.
+- **Over the breadboard's holes** every place belongs to a hole, so there a
+  corner takes Shift and a click.
+- **A right-angle wire lines up** with the place before it when a click
+  nearly does, so no tiny steps are left in it. Its last corner lines up
+  with the end in the same way, and it never runs back over itself.
+- **Taking back.** Backspace, or undo, takes back the last corner; Esc drops
+  the wire. The finished wire is one undo step.
+- **The limit is 100 corners** in place of eight, only as a guard against a
+  broken file. The saved format is otherwise the same, so its version stays;
+  a copy of the lab from before this cannot open a circuit with a wire of
+  more than eight.

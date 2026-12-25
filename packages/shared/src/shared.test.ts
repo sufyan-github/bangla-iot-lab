@@ -593,7 +593,10 @@ describe('editing rules', () => {
     expect(straight).toEqual(ledCircuitExample());
     expect('bends' in straight.wires.find((w) => w.id === 'W3')!).toBe(false);
 
-    const tooMany = Array.from({ length: 9 }, (_, i) => ({ x: i, y: 1 }));
+    // As many as the student wants (D-152), short of what only a broken file would have.
+    const route = (length: number) => Array.from({ length }, (_, i) => ({ x: i, y: 1 }));
+    expect(isCircuitDocument(ok(setWireBends(bent, 'W3', route(100))))).toBe(true);
+    const tooMany = route(101);
     expect(setWireBends(bent, 'W3', tooMany)).toEqual({ ok: false, error: 'invalid-value' });
     expect(setWireBends(bent, 'nope', []).ok).toBe(false);
   });

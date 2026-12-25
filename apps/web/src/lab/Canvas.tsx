@@ -38,7 +38,10 @@ import {
   BREADBOARD_TAB,
   PITCH,
   BOARD_SOCKETS,
+  cornerAt,
+  cornersTo,
   distanceToSegment,
+  fromPosition,
   endpointNear,
   endpointPoint,
   holeNear,
@@ -51,7 +54,7 @@ import {
   type Box,
   type Point,
 } from './geometry';
-import { slackMiddle, squareRoute, wirePath } from './parts';
+import { slackMiddle, squareTurns, wirePath } from './parts';
 import { useRunCheckPlaces } from '../lessons/RunCheck';
 import { useTutorPlaces } from './Tutor';
 import { PartIcon, WireStyleIcon } from './Palette';
@@ -176,6 +179,7 @@ export function Canvas() {
   const wireStyle = useLab((s) => s.wireStyle);
   const selectedId = useLab((s) => s.selectedId);
   const wireStart = useLab((s) => s.wireStart);
+  const corners = useLab((s) => s.corners);
   const running = useLab((s) => s.running);
   const pressed = useLab((s) => s.pressed);
   const boards = useLab((s) => s.boards);
@@ -189,6 +193,7 @@ export function Canvas() {
     setTool,
     replaceCircuit,
     commitDrag,
+    addCorner,
     undo,
     redo,
     setNotice,
@@ -594,7 +599,19 @@ export function Canvas() {
         endWire(held.fromSelect);
       }
     } else if (lab.tool !== 'select') {
-      if (tapped && end) tapEndpoint(end);
+      const start = lab.wireStart;
+      const point = toCanvas(event);
+      // With a wire under way, a tap on the bare mat turns it there. Everywhere on the breadboard
+      // is some hole, where a tap ends the wire, so over holes a corner takes the Shift key.
+      if (tapped && start && (!end || event.shiftKey)) {
+        const last = lab.corners.length
+          ? fromPosition(lab.corners.at(-1)!)
+          : endpointPoint(lab.circuit, start);
+        const corner = last && cornerAt(point, last, lab.wireStyle);
+        // The second click of a double click, on the same place, is no corner.
+        if (corner && distance(corner, last) > PITCH * 0.4) addCorner(toPosition(corner));
+        setPointer(point);
+      } else if (tapped && end) tapEndpoint(end);
     } else if (held.candidate && tapped) {
       // A plain tap on a terminal or socket selects the part it belongs to.
       const owner = parseTerminal(held.endpoint ?? '')?.componentId;
@@ -645,6 +662,7 @@ export function Canvas() {
     if (!from || !to) return null;
     const bends = wireBends(wire);
     const route = [from, ...bends, to];
+    const turns = wire.style === 'square' ? squareTurns(route) : [];
     const grab = (event: ReactPointerEvent, index: number, inserted: boolean, anchor: Point) =>
       startDrag(event, { ...dragOf(wire.id, event), kind: 'bend', index, inserted, anchor });
     return (
@@ -653,13 +671,12 @@ export function Canvas() {
           route.slice(0, -1).map((start, index) => {
             const end = route[index + 1]!;
             // On a square wire a leg's handle is its corner, where a bend most often goes.
-            const corner = wire.style === 'square' ? squareRoute([start, end])[1] : undefined;
-            const middle =
-              corner && corner !== end
-                ? corner
-                : bends.length === 0 && wire.style !== 'square'
-                  ? slackMiddle(from, to)
-                  : { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+            const corner = turns[index];
+            const middle = corner
+              ? corner
+              : bends.length === 0 && wire.style !== 'square'
+                ? slackMiddle(from, to)
+                : { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
             if (distance(start, end) < PITCH * 1.5) return null; // no room for another bend
             return (
               <g
@@ -737,8 +754,15 @@ export function Canvas() {
     const info = endpoint ? describeEndpoint(circuit, endpoint) : null;
     return info ? [info.lead, info.name].filter(Boolean).join(' ') : 'GND';
   };
+  /** Where the wire being drawn has turned so far, and where it has got to. */
+  const cornerPoints = corners.map(fromPosition);
+  const wireAt = cornerPoints.at(-1) ?? startPoint;
   const previewEnd =
-    hover && hoverPoint && hover !== wireStart && !hoverRefused ? hoverPoint : pointer;
+    hover && hoverPoint && hover !== wireStart && !hoverRefused
+      ? hoverPoint
+      : pointer && wireAt
+        ? cornerAt(pointer, wireAt, wireStyle)
+        : (cornerPoints.at(-1) ?? null);
 
   return (
     <div className="relative min-h-0 flex-1">
@@ -1130,7 +1154,14 @@ export function Canvas() {
               <>
                 {previewEnd && (
                   <path
-                    d={wirePath(startPoint, previewEnd, [], wireStyle)}
+                    d={wirePath(
+                      startPoint,
+                      previewEnd,
+                      previewEnd === hoverPoint
+                        ? cornersTo(startPoint, cornerPoints, previewEnd, wireStyle)
+                        : cornerPoints,
+                      wireStyle,
+                    )}
                     fill="none"
                     stroke={suggestWireColor(circuit, wireStart!, hover ?? wireStart!)}
                     strokeWidth={5.4}
@@ -1139,6 +1170,18 @@ export function Canvas() {
                     data-testid="wire-preview"
                   />
                 )}
+                {cornerPoints.map((corner, index) => (
+                  <circle
+                    key={index}
+                    data-testid="wire-corner"
+                    cx={corner.x}
+                    cy={corner.y}
+                    r={5}
+                    fill={AMBER}
+                    stroke="#fff"
+                    strokeWidth={2}
+                  />
+                ))}
                 <circle
                   cx={startPoint.x}
                   cy={startPoint.y}
@@ -1312,7 +1355,12 @@ export function Canvas() {
       </div>
 
       <div className="absolute top-3 right-3 flex overflow-hidden rounded-xl border border-line bg-surface shadow-md">
-        <HistoryButton testId="undo" label={t('lab.undo')} enabled={canUndo} onClick={undo}>
+        <HistoryButton
+          testId="undo"
+          label={t('lab.undo')}
+          enabled={canUndo || corners.length > 0}
+          onClick={undo}
+        >
           <path d="M9 7L4 12l5 5M4.5 12H14a5.5 5.5 0 0 1 0 11h-2" />
         </HistoryButton>
         <HistoryButton testId="redo" label={t('lab.redo')} enabled={canRedo} onClick={redo}>

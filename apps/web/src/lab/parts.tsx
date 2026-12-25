@@ -434,15 +434,36 @@ export function BatteryView(props: {
  * first and then up or down, as a wire laid flat on a board is bent.
  */
 export function squareRoute(points: readonly Point[]): Point[] {
-  const route: Point[] = [points[0]!];
-  for (const next of points.slice(1)) {
-    const last = route[route.length - 1]!;
-    if (Math.abs(next.x - last.x) > 0.5 && Math.abs(next.y - last.y) > 0.5) {
-      route.push({ x: next.x, y: last.y });
+  const turns = squareTurns(points);
+  return points.flatMap((point, i) => {
+    const turn = turns[i - 1];
+    return turn ? [turn, point] : [point];
+  });
+}
+
+/**
+ * Where each leg between two points turns: across first, then up or down. A
+ * leg that would so run back over the one before it goes up or down first
+ * instead (D-152). Undefined for a leg that is already straight.
+ */
+export function squareTurns(points: readonly Point[]): (Point | undefined)[] {
+  /** Which way the wire was going, across, as it came to the point; 0 for up or down. */
+  let across = 0;
+  return points.slice(1).map((next, i) => {
+    const last = points[i]!;
+    const dx = Math.abs(next.x - last.x) > 0.5 ? Math.sign(next.x - last.x) : 0;
+    const dy = Math.abs(next.y - last.y) > 0.5;
+    if (!dx || !dy) {
+      across = dx;
+      return undefined;
     }
-    route.push(next);
-  }
-  return route;
+    if (across === -dx) {
+      across = dx;
+      return { x: last.x, y: next.y };
+    }
+    across = 0;
+    return { x: next.x, y: last.y };
+  });
 }
 
 /**

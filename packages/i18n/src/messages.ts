@@ -762,7 +762,10 @@ export const bn = {
   'hint.placing':
     'মাদুরের যেখানে বসাতে চাও সেখানে চাপো। তালিকায় আবার চাপলে সাধারণ জায়গায় বসবে; Esc চাপলে ফিরে যাবে।',
   'hint.wire.start': 'তার কোথা থেকে শুরু হবে? সেখানে ট্যাপ করো, অথবা সেখান থেকে টেনে নিয়ে যাও।',
-  'hint.wire.end': 'এবার দ্বিতীয় মাথার জায়গায় ট্যাপ করো বা সেখানে ছেড়ে দাও।',
+  'hint.wire.end':
+    'এবার দ্বিতীয় মাথার জায়গায় ট্যাপ করো বা সেখানে ছেড়ে দাও। মাঝে কোণ চাইলে ফাঁকা জায়গায় ট্যাপ করো, যতবার খুশি। ছিদ্রের ওপর কোণ দিতে Shift চেপে ক্লিক করো।',
+  'hint.wire.corner':
+    'আরও কোণ দাও, অথবা দ্বিতীয় মাথার ছিদ্রে ট্যাপ করে শেষ করো। Backspace চাপলে শেষ কোণটা উঠে যায়, Esc চাপলে পুরো তার।',
   'hint.resistor': 'রেজিস্টর বসাতে বোর্ডের একটা ছিদ্রে ট্যাপ করো।',
   'hint.led': 'LED বসাতে একটা ছিদ্রে ট্যাপ করো। যেখানে ট্যাপ করবে সেখানে লম্বা পা (+) বসবে।',
 
@@ -1359,6 +1362,7 @@ export const bn = {
   'edit.same-point': 'দুই মাথা আলাদা জায়গায় বসাও।',
   'edit.battery-limit': 'সর্বোচ্চ দুটো ব্যাটারি রাখা যায়।',
   'edit.board-limit': 'একটা সার্কিটে দুটোর বেশি প্রোগ্রাম করার বোর্ড রাখা যায় না।',
+  'edit.corner-limit': 'এক তারে ১০০টার বেশি কোণ দেওয়া যায় না।',
   'edit.other': 'এটা করা গেল না।',
 
   'code.tabCircuit': 'সার্কিট',
@@ -2547,7 +2551,10 @@ export const en: Record<MessageKey, string> = {
   'hint.placing':
     'Press on the mat where it should go. Press it in the list again for its usual place; Esc puts it back.',
   'hint.wire.start': 'Where does the wire start? Tap there, or drag from there to the other end.',
-  'hint.wire.end': 'Now tap where the other end goes, or let go there.',
+  'hint.wire.end':
+    'Now tap where the other end goes, or let go there. For corners on the way, tap empty places, as many as you like. For a corner over holes, hold Shift and click.',
+  'hint.wire.corner':
+    'Add more corners, or tap the hole for the other end. Backspace takes back the last corner, Esc the whole wire.',
   'hint.resistor': 'Tap a hole on the board to place the resistor.',
   'hint.led': 'Tap a hole to place the LED. The long leg (+) goes where you tap.',
 
@@ -3146,6 +3153,7 @@ export const en: Record<MessageKey, string> = {
   'edit.same-point': 'Put the two ends in different places.',
   'edit.battery-limit': 'You can have at most two batteries.',
   'edit.board-limit': 'A circuit can hold at most two boards to program.',
+  'edit.corner-limit': 'A wire can turn at most 100 times.',
   'edit.other': 'That could not be done.',
 
   'code.tabCircuit': 'Circuit',

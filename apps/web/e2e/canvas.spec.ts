@@ -666,3 +666,69 @@ test('a wire can be drawn square, and any wire changed from one kind to the othe
     await expect(page.getByTestId('wire-style-square')).toHaveAttribute('aria-pressed', 'true');
   }
 });
+
+test('a wire turns at every empty place tapped on its way (D-152)', async ({ page, isMobile }) => {
+  await openExample(page, 'open-example');
+  const at = await places(page, ['BB1.a14', 'BB1.a24', 'BB1.tp14']);
+  if (isMobile) {
+    await pick(page, 'wire');
+    await page.getByTestId('wire-style-toggle').click();
+  } else {
+    await page.getByTestId('wire-style-square').click();
+  }
+  const count = await wires(page).count();
+  // Twelve places in steps on the bare mat above the breadboard, one pitch (24) apart.
+  const top = at['BB1.tp14']!.y;
+  const onMat = Array.from({ length: 12 }, (_, i) => ({
+    x: at['BB1.a14']!.x + i * 24,
+    y: top - 72 - (i % 2) * 48,
+  }));
+  const spots = await onScreen(page, [at['BB1.a14']!, at['BB1.a24']!, at['BB1.tp14']!, ...onMat]);
+  const [from, to, , ...mat] = spots;
+  const tap = (spot: Spot) =>
+    isMobile ? page.touchscreen.tap(spot.x, spot.y) : page.mouse.click(spot.x, spot.y);
+  const corners = page.getByTestId('wire-corner');
+
+  await tap(from!);
+  for (const spot of mat) await tap(spot);
+  await expect(corners).toHaveCount(12);
+  expect(await wires(page).count()).toBe(count); // still being drawn
+
+  // The last one is taken back, with the key or with the undo button.
+  await page.keyboard.press('Backspace');
+  await expect(corners).toHaveCount(11);
+  await page.getByTestId('undo').click();
+  await expect(corners).toHaveCount(10);
+
+  await tap(to!);
+  await expect(wires(page)).toHaveCount(count + 1);
+  await expect(corners).toHaveCount(0);
+  // Drawn through them all: up and down again at each step.
+  const drawn = (await wires(page).last().locator('path').first().getAttribute('d'))!;
+  expect(drawn.match(/Q/g)!.length).toBeGreaterThanOrEqual(10);
+
+  // One undo takes the whole wire.
+  await page.getByTestId('undo').click();
+  await expect(wires(page)).toHaveCount(count);
+
+  // Escape drops a wire that is not finished.
+  await pick(page, 'wire');
+  await tap(from!);
+  await tap(mat[0]!);
+  await expect(corners).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(corners).toHaveCount(0);
+  await expect(page.getByTestId('wire-preview')).toHaveCount(0);
+  await expect(wires(page)).toHaveCount(count);
+
+  if (isMobile) return;
+  // Over the holes a click ends the wire, and Shift with a click turns it.
+  await pick(page, 'wire');
+  await tap(from!);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(to!.x, from!.y + 24 * 2);
+  await page.keyboard.up('Shift');
+  await expect(corners).toHaveCount(1);
+  await tap(to!);
+  await expect(wires(page)).toHaveCount(count + 1);
+});

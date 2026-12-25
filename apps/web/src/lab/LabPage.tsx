@@ -161,7 +161,10 @@ function useKeyboardShortcuts() {
         }
         return;
       }
-      if (event.key === 'Delete' || event.key === 'Backspace') lab.removeSelected();
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        if (lab.wireStart) lab.takeBackCorner();
+        else lab.removeSelected();
+      }
       if (event.key === 'Escape') lab.setTool('select');
     };
     window.addEventListener('keydown', onKey);
@@ -177,6 +180,7 @@ const EDIT_MESSAGES: Partial<Record<string, MessageKey>> = {
   'battery-limit': 'edit.battery-limit',
   'board-limit': 'edit.board-limit',
   'driver-limit': 'edit.driver-limit',
+  'corner-limit': 'edit.corner-limit',
 };
 
 function Notice() {

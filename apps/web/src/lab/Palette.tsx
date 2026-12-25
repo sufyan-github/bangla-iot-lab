@@ -987,6 +987,7 @@ function SearchIcon({ className = '' }: { className?: string }) {
 export function CanvasHint() {
   const tool = useLab((s) => s.tool);
   const wireStart = useLab((s) => s.wireStart);
+  const turned = useLab((s) => s.corners.length > 0);
   const running = useLab((s) => s.running);
   const wireSelected = useLab((s) => s.circuit.wires.some((wire) => wire.id === s.selectedId));
   const { t } = useT();
@@ -994,7 +995,9 @@ export function CanvasHint() {
   const hint: MessageKey = placing
     ? 'hint.placing'
     : tool === 'wire' && wireStart
-      ? 'hint.wire.end'
+      ? turned
+        ? 'hint.wire.corner'
+        : 'hint.wire.end'
       : tool === 'select' && wireSelected
         ? 'hint.wireSelected'
         : tool === 'select' && running

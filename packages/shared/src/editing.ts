@@ -44,6 +44,7 @@ export type EditError =
   | 'board-limit'
   | 'driver-limit'
   | 'breadboard-limit'
+  | 'corner-limit'
   | 'invalid-value';
 
 export type EditResult =

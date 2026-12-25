@@ -12,6 +12,7 @@ import {
   type Position,
   type ProgrammableType,
   type Wire,
+  type WireStyle,
 } from '@banglalab/shared';
 import { esp32BoardLayout } from './esp32/geometry';
 import { PITCH, type Box, type Point } from './units';
@@ -500,6 +501,38 @@ export function fromPosition(position: Position): Point {
 /** Canvas points a wire is routed through between its ends. */
 export function wireBends(wire: Wire): Point[] {
   return (wire.bends ?? []).map(fromPosition);
+}
+
+/**
+ * Where a corner goes when the student clicks at `point` while drawing a wire
+ * that has come as far as `last` (D-152). A right-angle wire lines up with the
+ * place before it when it nearly does, or it would get a tiny step there.
+ */
+export function cornerAt(point: Point, last: Point, style: WireStyle): Point {
+  if (style !== 'square') return point;
+  const near = (a: number, b: number) => (Math.abs(a - b) < PITCH * 0.4 ? b : a);
+  return { x: near(point.x, last.x), y: near(point.y, last.y) };
+}
+
+/**
+ * The corners of a wire being drawn, with the last one lined up with the end
+ * it goes to when it is nearly so: a click by hand is seldom exactly under
+ * the hole, and the wire would step aside just before it (D-152).
+ */
+export function cornersTo(
+  start: Point,
+  corners: readonly Point[],
+  end: Point,
+  style: WireStyle,
+): Point[] {
+  const last = corners.at(-1);
+  if (style !== 'square' || !last) return [...corners];
+  const before = corners.at(-2) ?? start;
+  const cameAcross = Math.abs(last.y - before.y) < 1;
+  const lined = { ...last };
+  if (cameAcross && Math.abs(last.x - end.x) < PITCH) lined.x = end.x;
+  if (!cameAcross && Math.abs(last.y - end.y) < PITCH) lined.y = end.y;
+  return [...corners.slice(0, -1), lined];
 }
 
 /** How far `point` is from the straight line between `a` and `b`. */

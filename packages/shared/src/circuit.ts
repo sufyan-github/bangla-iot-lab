@@ -1025,7 +1025,8 @@ export const ComponentSchema = Type.Union([
   L298nSchema,
 ]);
 
-export const MAX_WIRE_BENDS = 8;
+/** Far more than a wire needs (D-152): a guard against a runaway file, not a limit to meet. */
+export const MAX_WIRE_BENDS = 100;
 
 export const WireSchema = Type.Object({
   id: Id,

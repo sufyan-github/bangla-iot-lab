@@ -50,6 +50,44 @@ describe('lab editor state', () => {
     expect(lab().circuit.wires).toHaveLength(4);
   });
 
+  it('turns a wire at every corner given on its way, and takes the last back (D-152)', () => {
+    lab().setTool('wire');
+    lab().addCorner({ x: 1, y: 1 }); // no wire is being drawn
+    expect(lab().corners).toEqual([]);
+
+    lab().tapEndpoint('BB1.a1');
+    for (const x of [1, 2, 3]) lab().addCorner({ x, y: -3 });
+    lab().takeBackCorner();
+    lab().addCorner({ x: 9, y: -4 });
+    lab().undo(); // the latest thing done is a corner too
+    expect(lab().wireStart).toBe('BB1.a1');
+    lab().tapEndpoint('BB1.a9');
+    expect(lab().circuit.wires.at(-1)!.bends).toEqual([
+      { x: 1, y: -3 },
+      { x: 2, y: -3 },
+    ]);
+    expect(lab()).toMatchObject({ wireStart: null, corners: [] });
+    lab().undo(); // the wire, with its corners, is one step
+    expect(lab().circuit.wires).toHaveLength(0);
+
+    lab().tapEndpoint('BB1.a1');
+    lab().addCorner({ x: 1, y: 1 });
+    lab().takeBackCorner();
+    lab().takeBackCorner(); // none left: the wire itself
+    expect(lab().wireStart).toBeNull();
+  });
+
+  it('gives a wire up to a hundred corners, and says so when that is not enough', () => {
+    lab().setTool('wire');
+    lab().tapEndpoint('BB1.a1');
+    for (let i = 0; i < 100; i++) lab().addCorner({ x: i, y: -3 });
+    expect(lab().notice).toBeNull();
+    lab().addCorner({ x: 200, y: -3 });
+    expect(lab().notice).toBe('corner-limit');
+    lab().tapEndpoint('BB1.a9');
+    expect(lab().circuit.wires.at(-1)!.bends).toHaveLength(100);
+  });
+
   it('edits and removes the selected part', () => {
     lab().open(project(ledCircuitExample()));
     lab().select('LED1');
