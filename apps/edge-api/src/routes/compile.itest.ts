@@ -88,6 +88,7 @@ describe('compiling a student’s own program', () => {
       [() => Response.json({ error: 'busy' }, { status: 503 }), 503, 'compiler-busy'],
       [() => Response.json({ error: 'bad name' }, { status: 400 }), 400, 'bad-request'],
       [() => new Response(null, { status: 502 }), 503, 'compiler-unavailable'],
+      [() => new Response('{}', { status: 501 }), 501, 'engine-unavailable'],
       [() => new Response('no', { status: 404 }), 502, 'compiler-error'],
       [() => Promise.reject(new TypeError('no route')), 503, 'compiler-unavailable'],
     ] as const) {
@@ -100,10 +101,6 @@ describe('compiling a student’s own program', () => {
   });
 
   it('refuses what the compiler does not do, and anyone not signed in, without calling it', async () => {
-    const esp32 = { ...sketch, board: 'esp32' };
-    expect(
-      (await server.call('POST', '/v1/compile', { ...esp32, engine: 'emulator' })).body.error,
-    ).toBe('engine-unavailable');
     expect((await server.call('POST', '/v1/compile', { ...sketch, admin: true })).status).toBe(400);
     await server.call('POST', '/v1/auth/sign-out');
     expect(await server.call('POST', '/v1/compile', sketch)).toMatchObject({

@@ -19,3 +19,7 @@ await compiler.prepareEsp32().then(
   () => console.log('warm-cache: ESP32 board library ready'),
   (error: Error) => console.log(`warm-cache: no ESP32 board library: ${error.message}`),
 );
+await compiler.prepareEsp32Firmware().then(
+  () => console.log('warm-cache: ESP32 core and libraries for real boards ready'),
+  (error: Error) => console.log(`warm-cache: no firmware for real ESP32 boards: ${error.message}`),
+);

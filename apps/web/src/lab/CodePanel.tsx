@@ -326,11 +326,20 @@ export function CodePanel({ boardId }: { boardId: string }) {
         </div>
       </div>
 
-      {/* The same program, on a real UNO-compatible board plugged in by USB (D-117). Not yet
-          tried on a real board, so the build for the public with no server leaves it out (D-145). */}
-      {board === 'uno' && upToDate && program?.hex && !LAB_ONLY && (
-        <RealBoardUpload hex={program.hex} />
-      )}
+      {/* The same program, on a real board plugged in by USB (D-117, D-155). Not yet tried on a
+          real board, so the build for the public with no server leaves it out (D-145). */}
+      {upToDate &&
+        program?.hex &&
+        !LAB_ONLY &&
+        (board === 'uno' ? (
+          <RealBoardUpload key="uno" board="uno" hex={program.hex} />
+        ) : (
+          <RealBoardUpload
+            key="esp32"
+            board="esp32"
+            build={async () => compileSketch(source, 'esp32', 'emulator', files)}
+          />
+        ))}
 
       <div>
         <div className="mb-1.5 flex items-center gap-2">

@@ -45,8 +45,6 @@ export function compileRoutes() {
       const who = await requireUser(c);
       const input = await body(c, CompileBody);
       if (input.board === 'uno' && input.engine) return c.json({ error: 'bad-request' }, 400);
-      // The chip emulator needs a toolchain of 1.3 GB that the compiler does not carry (D-124).
-      if (input.engine === 'emulator') return c.json({ error: 'engine-unavailable' }, 501);
 
       const { db, config } = c.var;
       const { url, secret } = config.compiler;
@@ -73,6 +71,8 @@ export function compileRoutes() {
       }
       // A file name the compiler does not allow, say: the student's to put right.
       if (response.status === 400) return c.json({ error: 'bad-request' }, 400);
+      // A compiler set up without the real ESP32 toolchain (D-155).
+      if (response.status === 501) return c.json({ error: 'engine-unavailable' }, 501);
       // Its queue is full.
       if (response.status === 503) {
         return c.json({ error: 'compiler-busy' }, 503, { 'retry-after': '5' });

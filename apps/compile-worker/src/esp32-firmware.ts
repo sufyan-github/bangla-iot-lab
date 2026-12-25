@@ -5,6 +5,7 @@ import { access, mkdir, readFile, rename, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ESP32_EXTRA_LIBRARIES } from './esp32-library';
 import { runTool } from './sandbox';
 
 /**
@@ -33,7 +34,41 @@ const CORE_SOURCES = path.join(ESP32_CORE_DIR, 'cores/esp32');
 const VARIANT = path.join(ESP32_CORE_DIR, 'variants/esp32');
 /** The board the kit uses: flash wired "dio", 4 MB. */
 const MEMORY_TYPE = 'dio_qspi';
-const RECIPE_VERSION = 1;
+const RECIPE_VERSION = 2;
+/**
+ * The core's own libraries that sketches may use (D-155), from the same
+ * release and kept beside it, unmodified.
+ */
+const CORE_LIBRARIES = [
+  ...['FS', 'Network', 'WiFi', 'NetworkClientSecure', 'HTTPClient', 'WebServer', 'Hash'],
+  ...['Wire', 'SPI', 'Preferences', 'EEPROM', 'Ticker', 'BLE'],
+].map((name) => path.join(ESP32_CORE_DIR, 'libraries', name, 'src'));
+/**
+ * Libraries the lab's own model of the board brings its own version of, and a
+ * real board needs the real one of (D-155).
+ */
+const BOARD_LIBRARIES = [
+  // OneWire 2.3.8 (MIT) by Paul Stoffregen and others: the DS18B20's bus.
+  {
+    dir: fileURLToPath(new URL('../../../third_party/onewire/', import.meta.url)),
+    sources: ['OneWire.cpp'],
+  },
+];
+const OTHER_LIBRARIES = [...ESP32_EXTRA_LIBRARIES, ...BOARD_LIBRARIES];
+/** Where a sketch finds headers: the core's libraries, and those by other people (D-061). */
+const LIBRARY_INCLUDES = [...CORE_LIBRARIES, ...OTHER_LIBRARIES.map((library) => library.dir)];
+/** Every library source: built once with the core, and linked in only where a sketch uses it. */
+const librarySources = (): string[] => [
+  ...CORE_LIBRARIES.flatMap((dir) =>
+    readdirSync(dir, { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.(c|cpp)$/.test(file))
+      .sort()
+      .map((file) => path.join(dir, file)),
+  ),
+  ...OTHER_LIBRARIES.flatMap((library) =>
+    library.sources.map((file) => path.join(library.dir, file)),
+  ),
+];
 /** A flash image larger than the app partition of the default layout is refused. */
 export const ESP32_MAX_APP_BYTES = 0x140000;
 
@@ -111,6 +146,7 @@ const commonFlags = (toolchain: Esp32FirmwareToolchain, sketchDir: string) => [
   `-I${path.join(toolchain.sdk, MEMORY_TYPE, 'include')}`,
   `-I${CORE_SOURCES}`,
   `-I${VARIANT}`,
+  ...LIBRARY_INCLUDES.map((dir) => `-I${dir}`),
 ];
 
 const flagFile = (toolchain: Esp32FirmwareToolchain, name: string) =>
@@ -136,11 +172,18 @@ export async function ensureEsp32Core(
 ): Promise<Esp32Core> {
   const sources = readdirSync(CORE_SOURCES, { recursive: true, encoding: 'utf8' })
     .filter((file) => /\.(c|cpp|S)$/.test(file))
-    .sort();
+    .sort()
+    .map((file) => path.join(CORE_SOURCES, file))
+    .concat(librarySources());
   const hash = createHash('sha256').update(
-    JSON.stringify([RECIPE_VERSION, toolchain.version, ESP32_CORE_VERSION, sources]),
+    JSON.stringify([
+      RECIPE_VERSION,
+      toolchain.version,
+      ESP32_CORE_VERSION,
+      sources.map((file) => path.relative(ESP32_CORE_DIR, file)),
+    ]),
   );
-  for (const file of sources) hash.update(readFileSync(path.join(CORE_SOURCES, file)));
+  for (const file of sources) hash.update(readFileSync(file));
   const key = hash.digest('hex').slice(0, 16);
   const dir = path.join(cacheDir, 'esp32-core', key);
   const core: Esp32Core = {
@@ -148,7 +191,12 @@ export async function ensureEsp32Core(
     bootloader: path.join(dir, 'bootloader.bin'),
     partitions: path.join(dir, 'partitions.bin'),
     key: `${toolchain.version} ${key}`,
-    readOnlyPaths: [toolchain.root, ESP32_CORE_DIR, dir],
+    readOnlyPaths: [
+      toolchain.root,
+      ESP32_CORE_DIR,
+      dir,
+      ...OTHER_LIBRARIES.map((library) => library.dir),
+    ],
   };
   const ready = await Promise.all(
     [core.archive, core.bootloader, core.partitions].map((file) =>
@@ -164,7 +212,6 @@ export async function ensureEsp32Core(
   await rm(buildDir, { recursive: true, force: true });
   await mkdir(buildDir, { recursive: true });
   const compileOne = async (file: string, index: number) => {
-    const source = path.join(CORE_SOURCES, file);
     const object = `${index}-${path.basename(file)}.o`;
     const [tool, language] = file.endsWith('.cpp')
       ? [toolchain.gxx, 'cpp_flags']
@@ -177,7 +224,7 @@ export async function ensureEsp32Core(
       '-w',
       ...(file.endsWith('.S') ? ['-x', 'assembler-with-cpp'] : []),
       ...commonFlags(toolchain, buildDir),
-      source,
+      file,
       '-o',
       object,
     ];

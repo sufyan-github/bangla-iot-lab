@@ -126,6 +126,14 @@ const NOTICES = [
     source: 'https://github.com/milesburton/Arduino-Temperature-Control-Library',
   },
   {
+    id: 'onewire',
+    name: 'OneWire',
+    licence: 'MIT',
+    text: 'Copyright 2007 Jim Studt and later contributors, maintained by Paul Stoffregen. Release 2.3.8, built unmodified into firmware for a real ESP32 that uses it.',
+    file: 'onewire.txt',
+    source: 'https://github.com/PaulStoffregen/OneWire',
+  },
+  {
     id: 'pms',
     name: 'PMS (Plantower particle sensors)',
     licence: 'MIT',
@@ -151,9 +159,9 @@ const NOTICES = [
   },
   {
     id: 'esp32-firmware',
-    name: 'ESP32 firmware built for the chip emulator (experimental)',
+    name: 'ESP32 firmware built for a real board or the chip emulator (experimental)',
     licence: 'LGPL-2.1-or-later',
-    text: 'When the chip emulator is chosen, the compile server builds your sketch together with Espressif’s Arduino core for the ESP32, release 3.3.12, and Espressif’s ESP-IDF libraries. The core’s complete source, and how to rebuild or relink the firmware, is in the repository.',
+    text: 'For a real ESP32 board, and for the chip emulator, the compile server builds your sketch together with Espressif’s Arduino core for the ESP32, release 3.3.12, and Espressif’s ESP-IDF libraries. The core’s complete source, and how to rebuild or relink the firmware, is in the repository.',
     file: 'LGPL-2.1.txt',
     source: `${REPOSITORY}/tree/main/third_party/arduino-esp32`,
   },

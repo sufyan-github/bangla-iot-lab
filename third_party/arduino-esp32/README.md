@@ -3,22 +3,24 @@
 These files are **not** part of the Apache-2.0 code of this project. They are
 unmodified copies of the LGPL-2.1-or-later sources that real ESP32 firmware is
 built from when the lab's compile worker builds a sketch for the chip-emulator
-engine (experimental). They are here so that anyone who receives such firmware
+engine or for a real board (D-155). They are here so that anyone who receives such firmware
 can also get its corresponding source, as the LGPL requires.
 
 | Directory or file | Upstream | Release | Commit |
 | ----------------- | -------- | ------- | ------ |
 | `cores/esp32/` | https://github.com/espressif/arduino-esp32 | 3.3.12 | `94afccf35fb1e401facddbcf9e13bcf7c76a31d8` |
 | `variants/esp32/` | the same | 3.3.12 | the same |
+| `libraries/` | the same | 3.3.12 | the same |
 | `tools/partitions/default.csv` | the same | 3.3.12 | the same |
 | `platform.txt` | the same | 3.3.12 | the same |
 | `LICENSE.md` | the same | 3.3.12 | the same |
 
-Only what is compiled into the firmware is copied: the core (`cores/esp32`) and
-the pin definitions of the plain ESP32 board (`variants/esp32`). The core's
-libraries (Wi-Fi, I2C and the rest) are not built into firmware by the lab yet
-and are not copied. `platform.txt` is the core's own build recipe, which the
-lab's build follows.
+Only what is compiled into the firmware is copied: the core (`cores/esp32`),
+the pin definitions of the plain ESP32 board (`variants/esp32`), and the core's
+own libraries that sketches in the lab may use (`libraries/`, each with its
+`src` folder, `library.properties` and any licence of its own: BLE is under
+Apache-2.0). `platform.txt` is the core's own build recipe, which the lab's
+build follows.
 
 One file is not from the upstream repository: `cores/esp32/core_version.h`. The
 core's release process generates it; this copy is the one PlatformIO's package

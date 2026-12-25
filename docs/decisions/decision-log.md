@@ -3335,3 +3335,35 @@ stays in the repository, unused.
 - **Not there:** firmware for the chip emulator, which needs a toolchain of
   1.3 GB (D-124). The lab says so.
 - The steps are in [deploy-compiler.md](../deploy-compiler.md).
+
+## D-155 — Putting a program on a real ESP32
+
+Asked for by the owner on 25 December 2026, as the lab does for the UNO
+(D-117). Not yet checked on a real board, and the lab says so.
+
+- **A program for the lab's board is not one for a real ESP32**, unlike the
+  UNO's: it is built against the lab's own model (D-061). So once the student
+  has chosen the board, the sketch is built again, into real firmware, with
+  Espressif's compiler and Arduino core 3.3.12. The same firmware runs in the
+  chip emulator, which so works on the live site too.
+- **Libraries.** To the core are added its own libraries (Wi-Fi, web server
+  and client, I2C, SPI, Preferences, BLE and others) and those already kept in
+  third_party, with the real OneWire. All are built once with the core and
+  linked in where used. Of the 50 ready-made ESP32 programs 42 build. The
+  other eight need libraries the lab has only its own version of: ESP32Servo,
+  Adafruit NeoPixel, TinyGPS++, PubSubClient and DFRobotDFPlayerMini. The lab
+  names the library missing and points to the Arduino IDE.
+- **Two programs corrected.** "Sender" and "receiver" named their port `link`,
+  which the real chip's C library already has; they would not have built in
+  the Arduino IDE either. Renamed, the lab's own build of them is byte for
+  byte the same.
+- **Writing it** uses the bootloader in the chip's ROM, over Web Serial, by a
+  protocol VERIFIED from esptool 4.7.0's source and Espressif's documentation;
+  the code is the lab's own, and its bytes are compared with esptool's in a
+  test. The bootloader, partition table, a blank choice of program, and the
+  program are sent compressed and each is checked by the chip (MD5). Settings
+  a program keeps on the board are left alone. Any chip but the plain ESP32 is
+  refused before a byte is written. At 115 200 baud, about 15 seconds for a
+  small program and a minute for one with Wi-Fi (ESTIMATE).
+- **On the small server.** The toolchain is cut from 1.6 GB to 380 MB. With one
+  CPU and 320 MB a program took 2 to 4 seconds here.

@@ -65,7 +65,8 @@ under other licences. Each is kept apart from the Apache-2.0 code.
    - in programs that use it: the DallasTemperature library 4.0.6 (Copyright
      2024 Miles Burton, MIT licence), unmodified, with its licence text, in
      third_party/dallas-temperature/. It runs over the board library's own
-     OneWire implementation; no code of the OneWire library is included;
+     OneWire implementation; no code of the OneWire library is included,
+     except in firmware for a real board (below);
    - in programs that use it: the PMS library 1.1.0 (Copyright 2017 Mariusz
      Kacki, MIT licence), unmodified, with its licence text, in
      third_party/pms/;
@@ -92,7 +93,11 @@ under other licences. Each is kept apart from the Apache-2.0 code.
      how to rebuild or relink the firmware in its README;
    - Espressif's ESP-IDF 5.5.5 libraries, Apache-2.0, with parts under other
      permissive licences listed in Espressif's own copyright notice
-     (https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/COPYRIGHT.html).
+     (https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/COPYRIGHT.html);
+   - where the sketch uses them, the libraries by other people listed above,
+     and the OneWire library 2.3.8 (Copyright 2007 Jim Studt and later
+     contributors, MIT licence), unmodified, with its licence text, in
+     third_party/onewire/.
 
    No such firmware is shipped with the application yet.
 

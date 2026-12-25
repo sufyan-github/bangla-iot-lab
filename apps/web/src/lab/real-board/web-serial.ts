@@ -1,3 +1,4 @@
+import type { Esp32Port } from './esp32-rom';
 import type { BootloaderPort } from './stk500';
 
 /**
@@ -35,7 +36,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export async function openBootloaderPort(
   port: WebSerialPort,
   baudRate: number,
-): Promise<BootloaderPort & { close(): Promise<void> }> {
+): Promise<BootloaderPort & Esp32Port & { close(): Promise<void> }> {
   await port.open({ baudRate });
   const reader = port.readable!.getReader();
   const writer = port.writable!.getWriter();
@@ -88,6 +89,7 @@ export async function openBootloaderPort(
       await port.setSignals({ dataTerminalReady: false, requestToSend: false });
       await sleep(100);
     },
+    signals: (dtr, rts) => port.setSignals({ dataTerminalReady: dtr, requestToSend: rts }),
     async close() {
       try {
         await reader.cancel();

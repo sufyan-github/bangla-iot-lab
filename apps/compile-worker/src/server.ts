@@ -61,10 +61,15 @@ export async function buildServer(configured: WorkerConfig) {
     },
   );
 
-  // Real ESP32 firmware, for the chip emulator: another toolchain again, and optional too.
-  // It is prepared on first use, not here: building the core takes about ten seconds.
+  // Real ESP32 firmware, for a real board (D-155) and the chip emulator: another toolchain
+  // again, and optional too.
   const esp32Firmware = () =>
     'missing' in findEsp32FirmwareToolchain() ? ('unavailable' as const) : ('ready' as const);
+  // Building its core and libraries takes half a minute the first time (the image has them
+  // built): begun now, so that the first student waits less, but not waited for.
+  if (esp32Firmware() === 'ready') {
+    compiler.prepareEsp32Firmware().catch((error: Error) => app.log.warn(error.message));
+  }
 
   app.get('/health', async () => ({
     status: 'ok',
@@ -111,6 +116,9 @@ export async function buildServer(configured: WorkerConfig) {
       }
       if (request.body.engine && request.body.board !== 'esp32') {
         return reply.code(400).send({ error: 'only the ESP32 board has a choice of engine' });
+      }
+      if (request.body.engine === 'emulator' && esp32Firmware() !== 'ready') {
+        return reply.code(501).send({ error: 'engine-unavailable' });
       }
       const files = request.body.files ?? [];
       if (files.length > 0) {

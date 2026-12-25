@@ -188,6 +188,20 @@ export const bn = {
   'realBoard.too-large': 'প্রোগ্রামটা UNO-র জন্য বড়।',
   'realBoard.lost': 'বোর্ডের সাথে যোগাযোগ ছিঁড়ে গেল। তারটা দেখে আবার চেষ্টা করো।',
   'realBoard.note': 'আসল বোর্ডে এটা এখনো পরীক্ষা করা হয়নি।',
+  'realBoard.esp32.intro':
+    'USB তার দিয়ে এই কম্পিউটারে লাগানো ESP32 বোর্ডে এই প্রোগ্রাম লেখা যায়। বোর্ডে আগে যে প্রোগ্রাম ছিল সেটা মুছে যাবে।',
+  'realBoard.esp32.building': 'আসল বোর্ডের জন্য প্রোগ্রাম তৈরি হচ্ছে। একটু সময় লাগে…',
+  'realBoard.esp32.no-reply':
+    'বোর্ড সাড়া দিল না। তার আর পোর্ট ঠিক আছে কি না দেখো; কিছু USB তারে শুধু চার্জ হয়। তারপর বোর্ডের BOOT বোতাম চেপে ধরে আবার চেষ্টা করো, লেখা শুরু হলে ছেড়ে দাও।',
+  'realBoard.esp32.wrong-chip':
+    'এটা সাধারণ ESP32 নয় (চিপের চিহ্ন {detail}), হয়তো ESP32-S3 বা C3। তাই কিছু লেখা হয়নি।',
+  'realBoard.esp32.too-large': 'প্রোগ্রামটা ESP32-র জন্য বড়।',
+  'realBoard.esp32.no-library':
+    'এই প্রোগ্রামের {detail} লাইব্রেরিটা আসল বোর্ডের জন্য ল্যাবে এখনো নেই। Arduino IDE দিয়ে আপলোড করো।',
+  'realBoard.esp32.build-failed':
+    'ল্যাবের বোর্ডে চললেও আসল বোর্ডের জন্য প্রোগ্রামটা তৈরি হলো না। লাইন {detail}',
+  'realBoard.esp32.build-unavailable':
+    'আসল বোর্ডের জন্য প্রোগ্রাম তৈরি করা গেল না। একটু পরে আবার চেষ্টা করো।',
   'runCheck.title': 'চালু করার আগে: এগুলো এখনো মেলেনি',
   'runCheck.intro':
     'সার্কিট চলছে, তবে পাঠ যা বানাতে বলেছে তার কিছু এখনো নেই। ঠিক করলে তালিকা থেকে সরে যাবে।',
@@ -1959,6 +1973,20 @@ export const en: Record<MessageKey, string> = {
   'realBoard.too-large': 'The program is too big for an UNO.',
   'realBoard.lost': 'The connection to the board was lost. Check the cable and try again.',
   'realBoard.note': 'Not yet checked on a real board.',
+  'realBoard.esp32.intro':
+    'This program can be written to an ESP32 board plugged into this computer by USB. The program now on the board is replaced.',
+  'realBoard.esp32.building': 'Building the program for a real board. This takes a moment…',
+  'realBoard.esp32.no-reply':
+    'The board did not answer. Check the cable and the port; some USB cables only charge. Then hold the board’s BOOT button, try again, and let go once writing starts.',
+  'realBoard.esp32.wrong-chip':
+    'This is not the plain ESP32 (chip mark {detail}); it may be an ESP32-S3 or C3. Nothing was written.',
+  'realBoard.esp32.too-large': 'The program is too big for an ESP32.',
+  'realBoard.esp32.no-library':
+    'The lab does not have this program’s library {detail} for a real board yet. Upload it with the Arduino IDE.',
+  'realBoard.esp32.build-failed':
+    'The program runs on the lab’s board but could not be built for a real one. Line {detail}',
+  'realBoard.esp32.build-unavailable':
+    'The program could not be built for a real board. Try again shortly.',
   'runCheck.title': 'Before it runs: these are not met yet',
   'runCheck.intro':
     'The circuit is running, but some of what the lesson asked you to build is not there yet. Each item goes once it is fixed.',
