@@ -54,7 +54,9 @@ function privatePassages() {
 
 /**
  * The response headers for every file, and the caching each kind needs to work
- * offline. `api` is the server's origin, or null for a build with none.
+ * offline. The assets too are asked about each time (the service worker keeps
+ * them anyway): in the seconds a new version takes to reach every place, a file
+ * may be missing somewhere, and the answer to that must not be kept (D-159). `api` is the server's origin, or null for a build with none.
  */
 function headers(api) {
   const policy = [
@@ -89,7 +91,7 @@ function headers(api) {
   Cache-Control: no-cache
 
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: no-cache
 `;
 }
 

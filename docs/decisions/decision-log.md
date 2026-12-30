@@ -3446,6 +3446,10 @@ no cost.
   pages, free, and passes `/v1` and `/admin` to the lab's Worker over a service
   binding, so the database, the secrets and the daily job stay where they are.
   **Every deploy is now two**: the Worker, then `pnpm front:deploy`.
+- **A missing asset is a 404** (`front/404.html`, put in `assets/`), and no
+  asset is kept unasked. For some seconds after the deploy of 30 December 2026
+  a new file was missing in places; the site gave its home page instead, to be
+  kept for a year, which would have left that browser with a broken lab.
 
 - **One place holds the address**: the server's `WEB_ORIGIN`, which emails and
   the origin check already use. `GET /v1/site` tells it to the pages.

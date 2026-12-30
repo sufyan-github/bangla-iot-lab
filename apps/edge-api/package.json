@@ -9,7 +9,7 @@
     "typecheck": "wrangler types >/dev/null && tsc --noEmit -p tsconfig.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "front:build": "rm -rf front/dist && cp -r ../web/dist front/dist && cp front/_worker.js front/_routes.json front/dist/",
+    "front:build": "rm -rf front/dist && cp -r ../web/dist front/dist && cp front/_worker.js front/_routes.json front/dist/ && cp front/404.html front/dist/assets/",
     "front:deploy": "pnpm front:build && cd front && wrangler pages deploy --branch main --force"
   },
   "license": "Apache-2.0",
