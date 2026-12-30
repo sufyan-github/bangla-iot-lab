@@ -732,3 +732,117 @@ test('a wire turns at every empty place tapped on its way (D-152)', async ({ pag
   await tap(to!);
   await expect(wires(page)).toHaveCount(count + 1);
 });
+
+/** Fingers on the glass: each call is where they all are now; none lifts them. */
+async function glass(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', fingers: Spot[]) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: fingers.map((finger, id) => ({ ...finger, id })),
+    });
+  return {
+    down: (...fingers: Spot[]) => send('touchStart', fingers),
+    async move(from: Spot[], to: Spot[], steps = 10) {
+      for (let i = 1; i <= steps; i++) {
+        await send(
+          'touchMove',
+          from.map((f, n) => ({
+            x: f.x + ((to[n]!.x - f.x) * i) / steps,
+            y: f.y + ((to[n]!.y - f.y) * i) / steps,
+          })),
+        );
+        await page.waitForTimeout(16);
+      }
+    },
+    up: () => send('touchEnd', []),
+  };
+}
+
+/** The zoom, and the place on the mat under a point of the screen. */
+const under = (page: Page, spot: Spot) =>
+  page.evaluate(({ x, y }) => {
+    const matrix = document
+      .querySelector<SVGSVGElement>('[data-testid="canvas-frame"] svg')!
+      .getScreenCTM()!;
+    const at = new DOMPoint(x, y).matrixTransform(matrix.inverse());
+    return { zoom: matrix.a, x: at.x, y: at.y, page: window.visualViewport!.scale };
+  }, spot);
+
+const centreOf = async (page: Page, selector: string): Promise<Spot> => {
+  const box = (await page.locator(selector).first().boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+test('two fingers zoom the board about the place between them, not the page (D-160)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'fingers');
+  await openExample(page, 'open-example-uno');
+  await expect(page.locator('[data-hit="R1"]')).toBeVisible();
+  const mid = await centreOf(page, '[data-testid="canvas-frame"]');
+  const fingers = (apart: number) => [
+    { x: mid.x - apart, y: mid.y },
+    { x: mid.x + apart, y: mid.y },
+  ];
+  const touch = await glass(page);
+  const before = await under(page, mid);
+  await touch.down(...fingers(40));
+  await touch.move(fingers(40), fingers(70));
+  await touch.up();
+  await expect.poll(async () => (await under(page, mid)).zoom).toBeGreaterThan(before.zoom * 1.6);
+  const near = await under(page, mid);
+  expect(near.page).toBe(1);
+  expect(Math.hypot(near.x - before.x, near.y - before.y)).toBeLessThan(4);
+
+  // Out again, as far as the whole circuit needs.
+  await touch.down(...fingers(150));
+  await touch.move(fingers(150), fingers(15));
+  await touch.up();
+  await expect.poll(async () => (await under(page, mid)).zoom).toBeLessThan(0.5);
+  expect((await under(page, mid)).page).toBe(1);
+});
+
+test('a finger carries a part, to the edge and beyond; a second one puts it back (D-160)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'fingers');
+  await openExample(page, 'open-example-uno');
+  const part = page.locator('[data-hit="R1"]').first();
+  await part.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
+  const place = () => part.getAttribute('transform');
+  const frame = page.getByTestId('canvas-frame');
+  const scrolled = () => frame.evaluate((el) => el.scrollLeft);
+  const touch = await glass(page);
+  const first = await place();
+  const still = await scrolled();
+  const from = await centreOf(page, '[data-hit="R1"]');
+
+  // A second finger: nothing has moved, and there is nothing to undo.
+  await touch.down(from);
+  await touch.move([from], [{ x: from.x + 72, y: from.y }]);
+  await expect.poll(place).not.toBe(first);
+  const second = { x: from.x + 72, y: from.y + 120 };
+  await touch.down({ x: from.x + 72, y: from.y }, second);
+  await touch.up();
+  await expect.poll(place).toBe(first);
+  await expect(page.getByTestId('undo')).toBeDisabled();
+
+  // Three holes to the right, the board standing still.
+  await part.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
+  const grip = await centreOf(page, '[data-hit="R1"]');
+  await touch.down(grip);
+  await touch.move([grip], [{ x: grip.x + 72, y: grip.y }]);
+  expect(await scrolled()).toBe(still);
+  // Held at the edge of the window, it takes the view along.
+  const box = (await frame.boundingBox())!;
+  const edge = { x: box.x + box.width - 6, y: grip.y };
+  await touch.move([{ x: grip.x + 72, y: grip.y }], [edge]);
+  await expect.poll(scrolled).toBeGreaterThan(still + 80);
+  await touch.up();
+  await expect.poll(place).not.toBe(first);
+  await page.getByTestId('undo').click();
+  await expect.poll(place).toBe(first);
+});

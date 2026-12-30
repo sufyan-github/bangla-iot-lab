@@ -871,7 +871,7 @@ export function LabPage({ example }: { example?: ExampleId }) {
               </div>
             )}
             {!wide && view === 'board' && (
-              <div className="pointer-events-none absolute bottom-3 left-2 z-10 max-w-[calc(100%-9.5rem)]">
+              <div className="pointer-events-none absolute bottom-3 left-2 z-10 max-w-[calc(100%-13rem)]">
                 <CanvasHint />
               </div>
             )}

@@ -56,7 +56,15 @@ import {
   type SheetState,
   type SheetTruthTable,
 } from '@banglalab/simulation';
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+} from 'react';
 import { useT } from '../i18n';
 import { useLab } from './store';
 import { downloadPng, printDiagram } from './diagram/export';
@@ -391,7 +399,21 @@ export function SheetView() {
   const svg = useRef<SVGSVGElement>(null);
   /** The box the sheet scrolls in, when it is drawn bigger than it. */
   const scroller = useRef<HTMLDivElement>(null);
-  const [zoom, setZoom] = useState<(typeof ZOOMS)[number]>(1);
+  /** One of the steps of the buttons, or anything between them after a pinch. */
+  const [zoom, setZoom] = useState(1);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  /** After a pinch: the place on the sheet (0 to 1 across and down) to keep under the fingers. */
+  const pinched = useRef<{ across: number; down: number; x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const at = pinched.current;
+    const box = scroller.current;
+    const drawn = svg.current?.getBoundingClientRect();
+    pinched.current = null;
+    if (!at || !box || !drawn) return;
+    box.scrollLeft += drawn.left + at.across * drawn.width - at.x;
+    box.scrollTop += drawn.top + at.down * drawn.height - at.y;
+  }, [zoom]);
   /** The sheet being moved by hand: where the pointer and the scroll were when it started. */
   const [panning, setPanning] = useState<{
     x: number;
@@ -403,6 +425,59 @@ export function SheetView() {
   /** A wire's upright run being dragged sideways, and where it is now. */
   const [routing, setRouting] = useState<{ id: string; mid: number } | null>(null);
   const [vectorsOpen, setVectorsOpen] = useState(false);
+
+  // Two fingers zoom the sheet, about the place between them (D-160).
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    let pinch: { apart: number; zoom: number } | null = null;
+    // By box: each finger may be on another element of the sheet.
+    const fingers = (event: TouchEvent) =>
+      [...event.touches].filter((touch) => box.contains(touch.target as Node));
+    const between = ([a, b]: Touch[]) => ({
+      apart: Math.max(1, Math.hypot(a!.clientX - b!.clientX, a!.clientY - b!.clientY)),
+      x: (a!.clientX + b!.clientX) / 2,
+      y: (a!.clientY + b!.clientY) / 2,
+    });
+    const onStart = (event: TouchEvent) => {
+      const down = fingers(event);
+      if (down.length < 2) return;
+      if (event.cancelable) event.preventDefault();
+      // What the first finger had begun is given up.
+      setDrag(null);
+      setBox(null);
+      setPanning(null);
+      setRouting(null);
+      pinch = { apart: between(down).apart, zoom: zoomRef.current };
+    };
+    const onMove = (event: TouchEvent) => {
+      const drawn = svg.current?.getBoundingClientRect();
+      const down = fingers(event);
+      if (!pinch || !drawn || down.length < 2) return;
+      if (event.cancelable) event.preventDefault();
+      const { apart, x, y } = between(down);
+      const next = Math.min(ZOOMS.at(-1)!, Math.max(ZOOMS[0], (pinch.zoom * apart) / pinch.apart));
+      if (next === zoomRef.current) return;
+      pinched.current = {
+        across: (x - drawn.left) / drawn.width,
+        down: (y - drawn.top) / drawn.height,
+        x,
+        y,
+      };
+      setZoom(next);
+    };
+    const onEnd = () => (pinch = null);
+    box.addEventListener('touchstart', onStart, { passive: false });
+    box.addEventListener('touchmove', onMove, { passive: false });
+    box.addEventListener('touchend', onEnd);
+    box.addEventListener('touchcancel', onEnd);
+    return () => {
+      box.removeEventListener('touchstart', onStart);
+      box.removeEventListener('touchmove', onMove);
+      box.removeEventListener('touchend', onEnd);
+      box.removeEventListener('touchcancel', onEnd);
+    };
+  }, []);
 
   // A table made earlier no longer fits a changed sheet.
   useEffect(() => setTable(null), [sheet]);
@@ -665,8 +740,8 @@ export function SheetView() {
             data-testid="sheet-zoom-out"
             aria-label={t('lab.zoomOut')}
             title={t('lab.zoomOut')}
-            disabled={zoom === ZOOMS[0]}
-            onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)]!)}
+            disabled={zoom <= ZOOMS[0]}
+            onClick={() => setZoom(ZOOMS.findLast((z) => z < zoom) ?? ZOOMS[0])}
             className="chip min-h-9 min-w-9 justify-center px-2 text-base disabled:opacity-40"
           >
             −
@@ -679,8 +754,8 @@ export function SheetView() {
             data-testid="sheet-zoom-in"
             aria-label={t('lab.zoomIn')}
             title={t('lab.zoomIn')}
-            disabled={zoom === ZOOMS.at(-1)}
-            onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)]!)}
+            disabled={zoom >= ZOOMS.at(-1)!}
+            onClick={() => setZoom(ZOOMS.find((z) => z > zoom) ?? ZOOMS.at(-1)!)}
             className="chip min-h-9 min-w-9 justify-center px-2 text-base disabled:opacity-40"
           >
             +

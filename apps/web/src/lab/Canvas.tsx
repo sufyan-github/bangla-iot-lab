@@ -150,6 +150,10 @@ const BODY_HEIGHT: Partial<Record<string, number>> = {
 
 const ZOOM_MIN = 0.6;
 const ZOOM_MAX = 2;
+/** However big the circuit, no smaller than this. */
+const ZOOM_LEAST = 0.2;
+/** A finger carrying something this near the window's edge moves the view that way (screen pixels). */
+const EDGE = 44;
 /** Screen pixels a press may wander and still count as a tap. */
 const TAP_SLOP = 10;
 /** Canvas units the pointer must travel from a hole before a wire is pulled out of it. */
@@ -231,6 +235,10 @@ export function Canvas() {
   const zoom = chosenZoom ?? fitZoom;
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
+  /** The furthest out: as far as the whole circuit needs, which on a phone is a long way. */
+  const [leastZoom, setLeastZoom] = useState(ZOOM_MIN);
+  const leastRef = useRef(leastZoom);
+  leastRef.current = leastZoom;
 
   // Show the whole circuit, at full size at most, so that a first look takes in a
   // project and not one breadboard filling the window (D-107). On touch screens
@@ -243,6 +251,7 @@ export function Canvas() {
     const measure = () => {
       const { width, height } = contentRef.current;
       const fit = Math.min(1, frame.clientWidth / width, frame.clientHeight / height);
+      setLeastZoom(Math.max(ZOOM_LEAST, Math.min(ZOOM_MIN, fit)));
       setFitZoom(Math.max(coarse ? 1 : 0.5, fit));
       setFrameSize((was) =>
         was.width === frame.clientWidth && was.height === frame.clientHeight
@@ -301,10 +310,14 @@ export function Canvas() {
   const onScroll = () => {
     const frame = frameRef.current;
     if (!frame || settling.current) return;
-    const at = {
-      x: surface.x + frame.scrollLeft / zoom,
-      y: surface.y + frame.scrollTop / zoom,
-    };
+    lookAt(
+      { x: surface.x + frame.scrollLeft / zoom, y: surface.y + frame.scrollTop / zoom },
+      shown,
+    );
+  };
+  /** The view's corner is here now, and it shows this much: keeps the place, and mat all round it. */
+  const lookAt = (at: Point, shown: { width: number; height: number }) => {
+    const surface = surfaceRef.current;
     view.current = at;
     // Near an edge of the mat, lay more of it down that way.
     const near = SURFACE_ROOM / 2;
@@ -345,6 +358,82 @@ export function Canvas() {
     return { x: p.x, y: p.y };
   };
 
+  /**
+   * Two fingers zoom the board, about the place between them, and move it with
+   * them (D-160). A finger that carries something keeps it: the browser would
+   * scroll the board from under it, as `touch-action` means nothing on what is
+   * drawn inside an SVG. A second finger puts back what the first had picked up.
+   */
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    let pinch: { apart: number; zoom: number; held: Point } | null = null;
+    const fingers = (event: TouchEvent) =>
+      [...event.touches].filter((touch) => frame.contains(touch.target as Node));
+    const between = ([a, b]: Touch[]) => ({
+      apart: Math.max(1, Math.hypot(a!.clientX - b!.clientX, a!.clientY - b!.clientY)),
+      clientX: (a!.clientX + b!.clientX) / 2,
+      clientY: (a!.clientY + b!.clientY) / 2,
+    });
+    const keep = (event: TouchEvent) => {
+      if (event.cancelable) event.preventDefault();
+    };
+    const onStart = (event: TouchEvent) => {
+      const down = fingers(event);
+      if (down.length < 2) {
+        if (drag.current) keep(event);
+        return;
+      }
+      keep(event);
+      const carried = drag.current;
+      drag.current = null;
+      press.current = null;
+      if (carried) useLab.getState().dropDrag(carried.origin);
+      setLift(null);
+      setFloating(null);
+      setHover(null);
+      const now = between(down);
+      pinch = { apart: now.apart, zoom: zoomRef.current, held: toCanvas(now) };
+    };
+    const onMove = (event: TouchEvent) => {
+      const down = fingers(event);
+      if (!pinch || down.length < 2) {
+        if (drag.current) keep(event);
+        return;
+      }
+      keep(event);
+      const now = between(down);
+      const next = Math.min(
+        ZOOM_MAX,
+        Math.max(leastRef.current, (pinch.zoom * now.apart) / pinch.apart),
+      );
+      const box = frame.getBoundingClientRect();
+      lookAt(
+        {
+          x: pinch.held.x - (now.clientX - box.left) / next,
+          y: pinch.held.y - (now.clientY - box.top) / next,
+        },
+        { width: frame.clientWidth / next, height: frame.clientHeight / next },
+      );
+      setChosenZoom(next);
+      setHome((n) => n + 1);
+    };
+    const onEnd = (event: TouchEvent) => {
+      if (fingers(event).length < 2) pinch = null;
+    };
+    frame.addEventListener('touchstart', onStart, { passive: false });
+    frame.addEventListener('touchmove', onMove, { passive: false });
+    frame.addEventListener('touchend', onEnd);
+    frame.addEventListener('touchcancel', onEnd);
+    return () => {
+      frame.removeEventListener('touchstart', onStart);
+      frame.removeEventListener('touchmove', onMove);
+      frame.removeEventListener('touchend', onEnd);
+      frame.removeEventListener('touchcancel', onEnd);
+    };
+    // Everything read here is a ref, a setter or the store.
+  }, []);
+
   const showHover = (endpoint: string | null, refused = false) => {
     setHover(endpoint);
     setHoverRefused(refused);
@@ -353,6 +442,7 @@ export function Canvas() {
   const startDrag = (event: ReactPointerEvent, next: Drag) => {
     event.stopPropagation();
     event.preventDefault();
+    if (drag.current) return; // one thing at a time: a second finger is for zooming
     svgRef.current?.setPointerCapture(event.pointerId);
     drag.current = next;
     press.current = null;
@@ -438,11 +528,40 @@ export function Canvas() {
     showHover(target ?? null, !moved.ok);
   };
 
+  /** Where the finger carrying something is on the screen, and whether the view is following it. */
+  const carrying = useRef({ x: 0, y: 0, following: false });
+  /** A phone shows a part of the board: what is carried to the window's edge takes the view along. */
+  const followFinger = () => {
+    const frame = frameRef.current;
+    const active = drag.current;
+    const { x, y } = carrying.current;
+    const box = frame?.getBoundingClientRect();
+    const push = (at: number, low: number, high: number) =>
+      at < low + EDGE
+        ? -Math.min(1, (low + EDGE - at) / EDGE)
+        : at > high - EDGE
+          ? Math.min(1, (at - high + EDGE) / EDGE)
+          : 0;
+    const right = box ? push(x, box.left, box.right) : 0;
+    const down = box ? push(y, box.top, box.bottom) : 0;
+    carrying.current.following = Boolean(frame && active && (right || down));
+    if (!frame || !active || !carrying.current.following) return;
+    frame.scrollLeft += Math.round(right * 7);
+    frame.scrollTop += Math.round(down * 7);
+    moveDrag(active, toCanvas({ clientX: x, clientY: y }));
+    requestAnimationFrame(followFinger);
+  };
+
   const onPointerMove = (event: ReactPointerEvent) => {
     const point = toCanvas(event);
     const active = drag.current;
     if (active) {
       moveDrag(active, point);
+      if (!isMouse(event)) {
+        const { following } = carrying.current;
+        carrying.current = { x: event.clientX, y: event.clientY, following };
+        if (!following) followFinger();
+      }
       return;
     }
 
@@ -532,6 +651,7 @@ export function Canvas() {
   };
 
   const onPointerDown = (event: ReactPointerEvent) => {
+    if (drag.current) return;
     const lab = useLab.getState();
     const point = toCanvas(event);
     const endpoint = endpointNear(lab.circuit, point);
@@ -769,7 +889,7 @@ export function Canvas() {
       <div
         ref={frameRef}
         onScroll={onScroll}
-        className="no-scrollbar h-full overflow-auto bg-bench"
+        className="no-scrollbar h-full touch-pan-x touch-pan-y overflow-auto bg-bench"
         data-testid="canvas-frame"
         data-panning={panning}
       >
@@ -1371,7 +1491,7 @@ export function Canvas() {
       <div className="absolute right-3 bottom-3 flex overflow-hidden rounded-xl border border-line bg-surface shadow-md">
         <ZoomButton
           label={t('lab.zoomOut')}
-          onClick={() => setChosenZoom(Math.max(ZOOM_MIN, zoom - 0.15))}
+          onClick={() => setChosenZoom(Math.max(leastZoom, zoom - 0.15))}
         >
           −
         </ZoomButton>

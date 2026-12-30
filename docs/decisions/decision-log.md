@@ -3458,3 +3458,21 @@ no cost.
 - **What does not move**: a browser keeps sessions and circuits by address, so
   everyone signs in once more, and circuits never saved to an account stay at
   the old address. With no connection the old address still opens the lab.
+
+## D-160 — Fingers on the board
+
+Found by the owner on a phone, 30 December 2026: two fingers zoomed the page and
+not the board, and a part could not be dragged.
+
+- **Two fingers zoom the board** about the place between them, and the logic
+  sheet in the same way. A second finger first puts back whatever the first had
+  picked up, so that a pinch never moves a part. The board can be zoomed out as
+  far as the whole circuit needs (at least to 20%).
+- **A finger keeps what it carries.** `touch-action: none` on a part does
+  nothing, as it is drawn inside an SVG: the browser took the drag for a scroll
+  after one hole. The board now refuses the scroll itself while something is
+  carried. A finger on the bare mat still scrolls it.
+- **At the window's edge the view follows the finger**, as a phone shows only a
+  part of the board.
+- Not yet tried on a real phone by us: tests send touches to Chrome as a phone
+  would.

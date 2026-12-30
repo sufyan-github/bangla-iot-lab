@@ -217,6 +217,8 @@ interface LabState {
   replaceCircuit(circuit: CircuitDocument): void;
   /** Ends a drag: everything since `origin` becomes one step that can be undone. */
   commitDrag(origin: CircuitDocument): void;
+  /** Gives up a drag: everything is back where it was, with nothing to undo. */
+  dropDrag(origin: CircuitDocument): void;
   undo(): void;
   redo(): void;
   /** Changes the program text without touching what is on the board. */
@@ -604,6 +606,10 @@ export const useLab = create<LabState>((set, get) => {
       if (origin === circuit || JSON.stringify(origin) === JSON.stringify(circuit)) return;
       lastEdit = null;
       set({ past: [...past, { circuit: origin, programs }].slice(-HISTORY_LIMIT), future: [] });
+    },
+    dropDrag(origin) {
+      refusedDrag = false;
+      if (!get().viewOnly) set({ circuit: origin, notice: null });
     },
     undo() {
       // While a wire is being drawn its corners are the latest thing done.

@@ -745,3 +745,32 @@ test('a large sheet, a wire branched from another, and a wire moved aside', asyn
   await expect(canvas).toHaveAttribute('viewBox', `0 0 ${80 * 24} ${48 * 24}`);
   await expect(page.getByTestId('sheet-zoom-level')).toHaveText('50%');
 });
+
+test('two fingers zoom the sheet (D-160)', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'fingers');
+  await newSheet(page);
+  const canvas = page.getByTestId('sheet-canvas');
+  const box = (await canvas.boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', apart?: number) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: apart
+        ? [
+            { x: x - apart, y, id: 0 },
+            { x: x + apart, y, id: 1 },
+          ]
+        : [],
+    });
+  await send('touchStart', 40);
+  for (let apart = 44; apart <= 80; apart += 4) await send('touchMove', apart);
+  await send('touchEnd');
+  await expect
+    .poll(async () => Number(await canvas.getAttribute('data-zoom')))
+    .toBeGreaterThan(1.8);
+  expect(await page.evaluate(() => window.visualViewport!.scale)).toBe(1);
+  // The buttons go on to their next step from there.
+  await page.getByTestId('sheet-zoom-out').click();
+  await expect(canvas).toHaveAttribute('data-zoom', '1.5');
+});
