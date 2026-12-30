@@ -330,3 +330,16 @@ test('the logic lab is in the menu, and the menu fits every screen', async ({ pa
     }
   }
 });
+
+test('numbers are open to all; running one in a circuit asks, and it comes back (D-161)', async ({
+  page,
+}) => {
+  await page.goto('/logic');
+  await page.getByTestId('numbers-input').fill('77');
+  await expect(page.getByTestId('numbers-as-16')).toHaveText('4D');
+  await page.getByTestId('numbers-open-number').click();
+  await expect(prompt(page)).toBeVisible();
+  const href = (await page.getByTestId('prompt-new').getAttribute('href'))!;
+  await page.goto(new URL(href, 'http://lab.test').searchParams.get('next')!);
+  await expect(page.getByTestId('numbers-input')).toHaveValue('77');
+});

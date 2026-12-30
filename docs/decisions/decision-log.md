@@ -3477,3 +3477,24 @@ not the board, and a part could not be dragged.
   part of the board.
 - Not yet tried on a real phone by us: tests send touches to Chrome as a phone
   would.
+
+## D-161 — Numbers, the first step of the logic lab
+
+Chosen by the owner on 30 December 2026, from a plan of the whole logic lab
+(numbers, gates, equations, the sheet, practice, my work) and a mock-up.
+
+- **A tab of its own, first** on `/logic` and the one it opens at; an equation
+  in the address still opens its tab. Open to visitors, like the equations.
+- **Converting**: a number of 4, 8 or 16 bits typed in decimal, binary, octal
+  or hex (Bangla digits too), or made by pressing its bits, shown in all four,
+  with the way it is worked out: halving, place values, digits as groups of bits.
+- **Adding and subtracting** bit by bit with the carries; subtracting as the
+  computer does it, by the other number turned over and one. The carry out says
+  whether the answer is negative.
+- **Negative numbers** in three steps, **BCD** and **Gray code**.
+- **Into a circuit**: a number opens on the logic sheet as switches with a hex
+  digit for each four bits and a probe (to 8 bits), a sum as an adder or a
+  subtractor with a lamp for each bit (4 or 8 bits, as wide as the block goes).
+- **Results are in the digits programs use**, in Bangla too.
+- What is being looked at is in the address when an account is asked for, so
+  that it comes back.

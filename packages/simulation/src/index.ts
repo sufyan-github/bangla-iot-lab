@@ -36,3 +36,4 @@ export type { BleCharacteristic, BleStatus, HttpResponse } from '@banglalab/boar
 export { topicMatches, type MqttMessage } from './mqtt';
 export { LAB_SERVICES, LabWebServices, type WebCall } from './web-services';
 export * from './sheet-build';
+export * from './number-sheet';
