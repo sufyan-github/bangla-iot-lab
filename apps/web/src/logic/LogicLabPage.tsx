@@ -21,6 +21,7 @@ import { lessonProjects, startLesson } from '../lessons/start';
 import { PageBand } from '../shell/PageBand';
 import { projectStore } from '../storage/projects';
 import { useMyProjects } from '../storage/useMyProjects';
+import { GatesTab } from './GatesTab';
 import { NumbersTab } from './NumbersTab';
 import { SheetDiagram } from './SheetDiagram';
 
@@ -391,9 +392,9 @@ function EquationTab({
 // The lab's own logic sheet editor, loaded when its tab is first opened.
 const SheetView = lazy(() => import('../lab/SheetView').then((m) => ({ default: m.SheetView })));
 
-type Tab = 'numbers' | 'equation' | 'sheet' | 'mine';
+type Tab = 'numbers' | 'gates' | 'equation' | 'sheet' | 'mine';
 /** Tabs anyone may use; the others are someone's own work. */
-const OPEN_TABS: readonly Tab[] = ['numbers', 'equation'];
+const OPEN_TABS: readonly Tab[] = ['numbers', 'gates', 'equation'];
 
 /** Lessons of the digital logic track, as the lessons page groups them. */
 const LOGIC_LESSONS: readonly Lesson[] = LESSONS.filter(
@@ -403,7 +404,7 @@ const LOGIC_LESSONS: readonly Lesson[] = LESSONS.filter(
 );
 
 /**
- * The digital logic lab (D-147, D-148), in tabs: numbers (D-161); from an equation; the
+ * The digital logic lab (D-147, D-148), in tabs: numbers (D-161); gates (D-162); from an equation; the
  * logic sheet itself, the same editor as the lab's, on a circuit of its own;
  * and the student's logic circuits with the logic lessons. The tab and the
  * circuit are in the address (?tab=sheet&p=…), so a page reload or a link
@@ -414,7 +415,9 @@ export function LogicLabPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const asked: Tab =
-    (['numbers', 'equation', 'sheet', 'mine'] as const).find((x) => x === params.get('tab')) ??
+    (['numbers', 'gates', 'equation', 'sheet', 'mine'] as const).find(
+      (x) => x === params.get('tab'),
+    ) ??
     // An equation brought in the address, as after opening an account from its tab.
     (params.has('eq') ? 'equation' : 'numbers');
   const projectId = params.get('p') ?? undefined;
@@ -436,6 +439,7 @@ export function LogicLabPage() {
   };
   const tabs: [Tab, string][] = [
     ['numbers', t('logic.tab.numbers')],
+    ['gates', t('logic.tab.gates')],
     ['equation', t('logic.tab.equation')],
     ['sheet', t('logic.tab.sheet')],
     ['mine', t('logic.tab.mine')],
@@ -473,6 +477,14 @@ export function LogicLabPage() {
             onOpenSheet={(sheet, name, address) => {
               if (!needsAccount('sheet', address)) void newSheet(sheet, name);
             }}
+          />
+        )}
+        {tab === 'gates' && (
+          <GatesTab
+            onOpenSheet={(sheet, name, address) => {
+              if (!needsAccount('sheet', address)) void newSheet(sheet, name);
+            }}
+            onEquation={(eq) => setParams({ tab: 'equation', eq })}
           />
         )}
         {tab === 'equation' && (

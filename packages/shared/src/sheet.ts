@@ -11,6 +11,7 @@ import { gateOutput, type GateKind } from './circuit';
  */
 
 export const SHEET_GATES = ['AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR', 'XNOR', 'BUF'] as const;
+export type SheetGate = (typeof SHEET_GATES)[number];
 /** Gates that may have three or four inputs instead of two. */
 export const SHEET_WIDE_GATES = ['AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR'] as const;
 export const SHEET_KINDS = [

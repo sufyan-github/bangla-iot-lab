@@ -343,3 +343,16 @@ test('numbers are open to all; running one in a circuit asks, and it comes back 
   await page.goto(new URL(href, 'http://lab.test').searchParams.get('next')!);
   await expect(page.getByTestId('numbers-input')).toHaveValue('77');
 });
+
+test('gates are open to all; running one on the sheet asks, and it comes back (D-162)', async ({
+  page,
+}) => {
+  await page.goto('/logic?tab=gates');
+  await page.getByTestId('gates-gate-NOR').click();
+  await page.getByTestId('gates-inputs-3').click();
+  await page.getByTestId('gates-to-sheet').click();
+  await expect(prompt(page)).toBeVisible();
+  const href = (await page.getByTestId('prompt-new').getAttribute('href'))!;
+  await page.goto(new URL(href, 'http://lab.test').searchParams.get('next')!);
+  await expect(page.getByTestId('gates-equation')).toHaveText("Y = (A + B + C)'");
+});

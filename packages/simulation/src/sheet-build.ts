@@ -7,6 +7,7 @@ import {
   setSheetElement,
   type LogicSheet,
   type SheetEdit,
+  type SheetGate,
   type SheetKind,
 } from '@banglalab/shared';
 import { simplestTerms } from './sheet';
@@ -150,9 +151,7 @@ export function readExpression(text: string): OneOutputTable | null {
 
 /** One element of the circuit before it is placed: a switch, a constant, or a gate and what feeds it. */
 type Node =
-  | { op: 'in'; index: number }
-  | { op: 'const'; value: boolean }
-  | { op: 'NOT' | 'AND' | 'OR' | 'NAND' | 'XOR'; of: Node[] };
+  { op: 'in'; index: number } | { op: 'const'; value: boolean } | { op: SheetGate; of: Node[] };
 
 /** The most inputs a gate on the sheet takes. */
 const WIDEST = 4;
@@ -320,6 +319,51 @@ export function circuitFromExpression(text: string): LogicSheet | null {
   const root = build(parsed.tree);
   return place(parsed.inputs, [root], false) ?? place(parsed.inputs, [root], true);
 }
+
+/** One gate with its switches and a lamp (D-162). */
+export function gateAlone(kind: SheetGate, inputs: number): LogicSheet {
+  const of = inputNodes(gateInputs(kind, inputs));
+  return place(of.length, [{ op: kind, of }], false)!;
+}
+
+/**
+ * The same gate from NAND gates only, as few as it takes (D-162): two for AND,
+ * three for OR, four for XOR. Of more than two inputs, NAND gates as wide do;
+ * an XOR is taken two at a time.
+ */
+export function gateFromNands(kind: SheetGate, inputs: number): LogicSheet {
+  const of = inputNodes(gateInputs(kind, inputs));
+  const nand = (...from: Node[]): Node => ({ op: 'NAND', of: from });
+  const turn = (n: Node) => nand(n, n);
+  const xor = (a: Node, b: Node) => {
+    const both = nand(a, b);
+    return nand(nand(a, both), nand(b, both));
+  };
+  const parity = (nodes: Node[]): Node => {
+    if (nodes.length === 1) return nodes[0]!;
+    const half = Math.ceil(nodes.length / 2);
+    return xor(parity(nodes.slice(0, half)), parity(nodes.slice(half)));
+  };
+  const made: Record<SheetGate, () => Node> = {
+    BUF: () => turn(turn(of[0]!)),
+    NOT: () => turn(of[0]!),
+    NAND: () => nand(...of),
+    AND: () => turn(nand(...of)),
+    OR: () => nand(...of.map(turn)),
+    NOR: () => turn(nand(...of.map(turn))),
+    XOR: () => parity(of),
+    XNOR: () => turn(parity(of)),
+  };
+  const root = made[kind]();
+  return (place(of.length, [root], false) ?? place(of.length, [root], true))!;
+}
+
+/** How many inputs a gate has when this many are asked for: one, or two to four. */
+export const gateInputs = (kind: SheetGate, asked: number) =>
+  kind === 'NOT' || kind === 'BUF' ? 1 : Math.max(2, Math.min(4, Math.round(asked)));
+
+const inputNodes = (count: number): Node[] =>
+  Array.from({ length: count }, (_, index) => ({ op: 'in', index }));
 
 /** How many gates a circuit uses: everything but its switches, constants and lamps. */
 export function gateCount(sheet: LogicSheet): number {

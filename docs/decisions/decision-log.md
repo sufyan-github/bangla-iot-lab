@@ -3498,3 +3498,19 @@ Chosen by the owner on 30 December 2026, from a plan of the whole logic lab
 - **Results are in the digits programs use**, in Bangla too.
 - What is being looked at is in the address when an account is asked for, so
   that it comes back.
+
+## D-162 — Gates, the second step of the logic lab
+
+Chosen by the owner on 30 December 2026, from a mock-up. A tab after Numbers,
+open to visitors.
+
+- **One gate at a time** of the sheet's eight, drawn with the sheet's own
+  symbols: its rule in a sentence, switches and a lamp, its truth table with
+  the present row marked, its equation, a use from daily life, and the 74HC
+  chip on the lab's breadboard that has it (none for XNOR and the buffer: the
+  page says what to join instead). Two to four inputs where the sheet has them.
+- **From NAND gates alone**, as few as it takes for two inputs: 2 for AND, 3
+  for OR, 4 for NOR and XOR, 5 for XNOR.
+- **All eight side by side** for the same switches.
+- **On to the rest**: the gate as an equation on the equations tab, and the
+  gate, or its NAND circuit, on the logic sheet.
