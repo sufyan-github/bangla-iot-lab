@@ -18,7 +18,7 @@ import { projectStore, type ProjectContent, type ProjectRecord } from '../storag
 import { useMyProjects } from '../storage/useMyProjects';
 import { useVisitor } from '../account/visitor';
 import { EXAMPLES, exampleContent, type ExampleId } from './examples';
-import { VisitorHero, VisitorGuide } from './Visitor';
+import { VisitorGuide, VisitorHero, VisitorProjects, VisitorWays } from './Visitor';
 
 function Thumbnail({ circuit }: { circuit: CircuitDocument }) {
   const { quantity } = useT();
@@ -109,69 +109,70 @@ export function HomePage() {
   return (
     <main className="flex-1">
       <div className="band">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-10 gap-y-6 px-4 pt-8 pb-8 sm:pt-12 sm:pb-10">
-          <div className="min-w-0 flex-[1_1_22rem]">
-            {visitor ? (
-              <VisitorHero />
-            ) : (
-              <>
-                <h1 className="text-3xl leading-tight font-extrabold sm:text-[2.75rem]">
-                  {t('app.tagline')}
-                </h1>
-                <p className="mt-3 max-w-xl text-lg text-chalk/80">
-                  {t(LAB_ONLY ? 'home.pitchLabOnly' : 'home.pitch')}
-                </p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    data-testid="new-project"
-                    onClick={() =>
-                      create.mutate({
-                        name: t('home.untitled'),
-                        circuit: emptyCircuit(),
-                        programs: {},
-                      })
-                    }
-                    className="btn btn-primary min-h-12 px-6 text-lg"
-                  >
-                    <span aria-hidden>＋</span>
-                    {t('home.new')}
-                  </button>
-                  {/* D-147: gates, truth tables and Boolean equations, in a lab of their own. */}
-                  <Link
-                    to="/logic"
-                    data-testid="home-logic"
-                    title={t('home.logicAbout')}
-                    className="btn min-h-12 flex-col items-start gap-0 border-2 border-amber px-6 leading-tight text-chalk hover:bg-chalk/10"
-                  >
-                    <span className="text-lg font-bold">
-                      <span aria-hidden>⊕ </span>
-                      {t('home.logic')}
-                    </span>
-                    <span className="text-xs font-normal text-chalk/80">
-                      {t('home.logicAbout')}
-                    </span>
-                  </Link>
-                  <Link
-                    to="/lessons"
-                    data-testid="home-lessons"
-                    className="btn min-h-12 border-2 border-chalk/50 px-6 text-lg text-chalk hover:bg-chalk/10"
-                  >
-                    {t('home.lessons')}
-                  </Link>
-                </div>
-              </>
-            )}
+        {visitor ? (
+          <VisitorHero />
+        ) : (
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-10 gap-y-6 px-4 pt-8 pb-8 sm:pt-12 sm:pb-10">
+            <div className="min-w-0 flex-[1_1_22rem]">
+              <h1 className="text-3xl leading-tight font-extrabold sm:text-[2.75rem]">
+                {t('app.tagline')}
+              </h1>
+              <p className="mt-3 max-w-xl text-lg text-chalk/80">
+                {t(LAB_ONLY ? 'home.pitchLabOnly' : 'home.pitch')}
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  data-testid="new-project"
+                  onClick={() =>
+                    create.mutate({
+                      name: t('home.untitled'),
+                      circuit: emptyCircuit(),
+                      programs: {},
+                    })
+                  }
+                  className="btn btn-primary min-h-12 px-6 text-lg"
+                >
+                  <span aria-hidden>＋</span>
+                  {t('home.new')}
+                </button>
+                {/* D-147: gates, truth tables and Boolean equations, in a lab of their own. */}
+                <Link
+                  to="/logic"
+                  data-testid="home-logic"
+                  title={t('home.logicAbout')}
+                  className="btn min-h-12 flex-col items-start gap-0 border-2 border-amber px-6 leading-tight text-chalk hover:bg-chalk/10"
+                >
+                  <span className="text-lg font-bold">
+                    <span aria-hidden>⊕ </span>
+                    {t('home.logic')}
+                  </span>
+                  <span className="text-xs font-normal text-chalk/80">{t('home.logicAbout')}</span>
+                </Link>
+                <Link
+                  to="/lessons"
+                  data-testid="home-lessons"
+                  className="btn min-h-12 border-2 border-chalk/50 px-6 text-lg text-chalk hover:bg-chalk/10"
+                >
+                  {t('home.lessons')}
+                </Link>
+              </div>
+            </div>
+            {/* The lab's own drawing of a circuit, as the student will build it. */}
+            <div className="min-w-0 max-w-md flex-[1_1_18rem]">
+              <Thumbnail circuit={HERO} />
+            </div>
           </div>
-          {/* The lab's own drawing of a circuit, as the student will build it. */}
-          <div className="min-w-0 max-w-md flex-[1_1_18rem]">
-            <Thumbnail circuit={HERO} />
-          </div>
-        </div>
+        )}
       </div>
 
       <div className="mx-auto max-w-5xl px-4 pt-6 pb-10">
-        {visitor && <VisitorGuide />}
+        {visitor && (
+          <>
+            <VisitorWays />
+            <VisitorProjects />
+          </>
+        )}
         <div className="mb-8 empty:hidden">
           <ResumeLesson projects={projects.data ?? []} />
         </div>
@@ -199,6 +200,8 @@ export function HomePage() {
             ))}
           </div>
         </section>
+
+        {visitor && <VisitorGuide />}
 
         {storageFailed && (
           <p

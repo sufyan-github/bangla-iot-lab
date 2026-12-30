@@ -322,10 +322,32 @@ input {
   animation: led-glow-in 0.35s ease-out;
 }
 
+/* The home page's first circuit (D-165): the switch calls to be pressed, and its lever swings. */
+.first-call {
+  animation: first-call 1.8s ease-out infinite;
+  transform-origin: 154px 35px;
+}
+@keyframes first-call {
+  from {
+    opacity: 0.9;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+.first-lever {
+  transition: transform 0.15s ease-out;
+}
 @media (prefers-reduced-motion: reduce) {
   .wire-flow,
-  .led-glow {
+  .led-glow,
+  .first-call {
     animation: none;
+  }
+  .first-lever {
+    transition: none;
   }
 }
 

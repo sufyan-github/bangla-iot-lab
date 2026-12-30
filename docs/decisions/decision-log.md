@@ -3565,3 +3565,17 @@ opened at full size, so that a running example's LED was off the screen.
 - The computer's layout is as it was.
 - Tests of compiling ESP32 programs could not run on the computer this was
   made on, which has not the toolchain; they fail there in either layout.
+
+## D-165 — A home page that starts with doing
+
+Chosen by the owner on 30 December 2026, the second of the three sample designs
+(D-164). For visitors only: someone signed in still comes to their circuits.
+
+- **A circuit at the top**: a battery, a switch and an LED in one loop. The
+  words say to press the switch; the LED lights, and a line says why. It is a
+  drawing with two states, not the simulation, so it is there at once.
+- **"Which are you?"** — new to this (the first lesson, for which the lab asks
+  for an account), with a kit (the lessons), here for logic (the logic lab).
+- **What you could build**: four projects of the lessons by what they do, each
+  a link to its place on the lessons page.
+- **The examples** stay, below; **what needs an account** is two lines, last.

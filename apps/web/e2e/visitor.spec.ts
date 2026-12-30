@@ -9,16 +9,64 @@ test('the home page is open, and making a circuit asks for an account', async ({
   await expect(page.getByTestId('visitor-guide')).toBeVisible();
   await expect(page.getByTestId('project-list')).toHaveCount(0);
 
-  await page.getByTestId('new-project').click();
+  await page.getByTestId('visitor-first').click();
   await expect(prompt(page)).toBeVisible();
   await expect(page.getByTestId('prompt-new')).toHaveAttribute(
     'href',
-    '/account?start=new&next=%2Fstart%2Fnew',
+    '/account?start=new&next=%2Fstart%2Flesson%2Fesp32-blink',
   );
   // Looking on is always possible.
   await page.getByTestId('prompt-later').click();
   await expect(prompt(page)).toBeHidden();
   await expect(page).toHaveURL('/');
+});
+
+test('the first circuit on the home page answers its switch, by finger or key (D-165)', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/');
+  const circuit = page.getByTestId('first-circuit');
+  const says = page.getByTestId('first-says');
+  const lever = page.getByTestId('first-switch');
+  await expect(circuit).toBeInViewport(isMobile ? { ratio: 0.5 } : { ratio: 1 });
+  const before = await says.textContent();
+  if (isMobile) await lever.tap();
+  else await lever.click();
+  await expect(circuit).toHaveAttribute('data-on', 'true');
+  await expect(lever).toHaveAttribute('aria-checked', 'true');
+  await expect(says).toContainText('জ্বলেছে');
+  await lever.focus();
+  await page.keyboard.press('Space');
+  await expect(circuit).toHaveAttribute('data-on', 'false');
+  await expect(says).not.toHaveText(before!);
+  await expect(says).not.toContainText('জ্বলেছে');
+});
+
+test('each kind of visitor has a way in, and a project opens at its lesson (D-165)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByTestId('way-new').click();
+  await expect(prompt(page)).toBeVisible();
+  await page.getByTestId('prompt-later').click();
+  await page.getByTestId('way-kit').click();
+  await expect(page).toHaveURL('/lessons');
+  await page.goBack();
+  await page.getByTestId('home-logic').click();
+  await expect(page.getByTestId('logic-lab')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('visitor-project')).toHaveCount(4);
+  await page.getByTestId('visitor-project').first().click();
+  const name = decodeURIComponent(new URL(page.url()).hash.slice(1));
+  await expect(page.locator(`[data-lesson="${name}"]`)).toBeInViewport();
+  for (const width of [360, 768, 1280]) {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto('/');
+    await expect(page.getByTestId('first-circuit')).toBeVisible();
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(wide, String(width)).toBeLessThanOrEqual(width);
+  }
 });
 
 test('an example runs as it is, and changing it asks for an account', async ({ page }) => {
