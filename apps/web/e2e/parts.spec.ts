@@ -26,6 +26,7 @@ async function wire(page: Page, pairs: [string, string][]) {
 }
 
 test('every part in the palette can be placed, and the circuit still solves', async ({ page }) => {
+  test.slow(); // many presses, each part from its own list on a phone
   await newCircuit(page);
   await pick(page, 'battery');
   const tools = [

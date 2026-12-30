@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { pick } from './pick';
+import { pick, showView } from './pick';
 import { withinLabTime } from './lab-time';
 
 /** Stage 3's I2C sensors: the BME280 and the INA219, read by their real libraries on the ESP32. */
@@ -62,7 +62,7 @@ test('the INA219 can be placed and kept, and its pins are named in the diagram',
   await pick(page, 'select');
   await expect(page.locator('[data-part="INA1"]')).toBeVisible();
   await wire(page, [['ESP1.d22', 'BB1.a12']]);
-  await page.getByTestId('view-diagram').click();
+  await showView(page, 'diagram');
   await expect(page.getByTestId('diagram').locator('[data-symbol="INA1"]')).toContainText('SCL');
   await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved');
   await page.reload();

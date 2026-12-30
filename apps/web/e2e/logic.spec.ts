@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { pick } from './pick';
+import { pick, showView } from './pick';
 import { withinLabTime } from './lab-time';
 
 /** 74HC logic chips on the breadboard, and the truth-table tool. */
@@ -60,7 +60,7 @@ test('the diagram draws a chip with its gates in use inside it', async ({ page }
     await tap(page, to!);
   }
   await pick(page, 'select');
-  await page.getByTestId('view-diagram').click();
+  await showView(page, 'diagram');
   const symbol = page.getByTestId('diagram').locator('[data-symbol="U1"]');
   await expect(symbol).toContainText('74HC00');
   // One NAND gate in use, with its legs named as in the datasheet.

@@ -3541,3 +3541,27 @@ steps of the logic lab.
   written another way.
 - **The count of right answers stays in the browser** (`banglalab.practice`)
   and is not sent, so the privacy page stands as it is.
+
+## D-164 — The lab on a phone: the whole circuit, and everything else at the bottom
+
+Chosen by the owner on 30 December 2026, the first of three sample designs (the
+others: a living home page, and the lessons as a path). On a phone the lab
+opened at full size, so that a running example's LED was off the screen.
+
+- **It opens on the whole circuit**: the parts, without the bare mat, fill the
+  window. Nothing on it is big enough for a finger then, so the board comes
+  close by itself when a tool that taps holes is taken up and when a part or a
+  wire is tapped, and goes back when it is put down or the mat is tapped. A
+  zoom chosen with two fingers or the buttons is left alone; the per cent
+  button gives it back to the lab.
+- **A bar under the board** has the three tools, the parts and Run, in reach of
+  a thumb. The parts are a sheet over the board, three to a row, and go away
+  once one is picked, in place of the column of drawings that took an eighth
+  of the width.
+- **One line says what to do now**: how to use the tool in hand, or the
+  lesson's step with how far it is and the way to the next.
+- **Behind three dots**: breadboard, diagram or logic sheet. The steps of
+  paused time show only while it is paused.
+- The computer's layout is as it was.
+- Tests of compiling ESP32 programs could not run on the computer this was
+  made on, which has not the toolchain; they fail there in either layout.

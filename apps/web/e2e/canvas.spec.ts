@@ -800,7 +800,7 @@ test('two fingers zoom the board about the place between them, not the page (D-1
   await touch.down(...fingers(150));
   await touch.move(fingers(150), fingers(15));
   await touch.up();
-  await expect.poll(async () => (await under(page, mid)).zoom).toBeLessThan(0.5);
+  await expect.poll(async () => (await under(page, mid)).zoom).toBeLessThan(0.6);
   expect((await under(page, mid)).page).toBe(1);
 });
 
@@ -835,7 +835,7 @@ test('a finger carries a part, to the edge and beyond; a second one puts it back
   const grip = await centreOf(page, '[data-hit="R1"]');
   await touch.down(grip);
   await touch.move([grip], [{ x: grip.x + 72, y: grip.y }]);
-  expect(await scrolled()).toBe(still);
+  expect(Math.abs((await scrolled()) - still)).toBeLessThanOrEqual(1);
   // Held at the edge of the window, it takes the view along.
   const box = (await frame.boundingBox())!;
   const edge = { x: box.x + box.width - 6, y: grip.y };

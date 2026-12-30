@@ -7,6 +7,7 @@ const labMs = async (page: Page) =>
 
 test('a circuit that changes over time can be paused, stepped and started again', async ({
   page,
+  isMobile,
 }) => {
   await page.goto('/');
   await page.getByTestId('open-example-esp32').click();
@@ -46,7 +47,9 @@ test('a circuit that changes over time can be paused, stepped and started again'
   // Run on: time moves again.
   await page.getByTestId('time-pause').click();
   await expect(controls).toHaveAttribute('data-paused', 'false');
-  await expect(page.getByTestId('time-step')).toBeDisabled();
+  // On a phone the steps are there only while time is held (D-164).
+  if (isMobile) await expect(page.getByTestId('time-step')).toHaveCount(0);
+  else await expect(page.getByTestId('time-step')).toBeDisabled();
   await expect.poll(() => labMs(page)).toBeGreaterThan(held + 400);
 
   // Start again: back to the beginning, still running.

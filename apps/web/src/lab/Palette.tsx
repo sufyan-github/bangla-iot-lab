@@ -680,6 +680,7 @@ export function ToolPicker({ compact = false }: { compact?: boolean }) {
 export function PartsDrawer({
   open = true,
   withTools = false,
+  grid = false,
   icon = 'w-16',
   header,
   foldedHeader,
@@ -687,6 +688,8 @@ export function PartsDrawer({
 }: {
   open?: boolean;
   withTools?: boolean;
+  /** Drawings in columns with their names under them, for a sheet as wide as a phone (D-164). */
+  grid?: boolean;
   /** The width of the column of drawings: the rail's own width. */
   icon?: string;
   /** Something for the end of the search row while the list is open. */
@@ -755,11 +758,13 @@ export function PartsDrawer({
         aria-label={entry.label}
         title={entry.label}
         onClick={entry.onClick}
-        className={`flex min-h-11 w-full items-center text-left text-sm font-medium ${
-          entry.pressed ? 'text-ink' : 'text-ink-soft hover:bg-paper hover:text-ink'
-        }`}
+        className={`flex w-full items-center font-medium ${
+          grid
+            ? 'min-h-[4.75rem] flex-col justify-start gap-0.5 rounded-lg px-0.5 py-1 text-center text-xs'
+            : 'min-h-11 text-left text-sm'
+        } ${entry.pressed ? 'text-ink' : 'text-ink-soft hover:bg-paper hover:text-ink'}`}
       >
-        <span className={`grid shrink-0 place-items-center ${icon}`}>
+        <span className={`grid shrink-0 place-items-center ${grid ? '' : icon}`}>
           <span
             className={`grid place-items-center rounded-[var(--radius-control)] ${
               entry.under ? 'h-8 w-8' : 'h-10 w-10'
@@ -768,7 +773,14 @@ export function PartsDrawer({
             <Icon item={entry.item} size={entry.under ? 18 : 24} />
           </span>
         </span>
-        <span aria-hidden className={`min-w-0 truncate pr-3 ${open ? '' : 'invisible'}`}>
+        <span
+          aria-hidden
+          className={
+            grid
+              ? 'line-clamp-2 w-full leading-tight break-words whitespace-normal'
+              : `min-w-0 truncate pr-3 ${open ? '' : 'invisible'}`
+          }
+        >
           {entry.label}
         </span>
       </button>
@@ -926,7 +938,9 @@ export function PartsDrawer({
                   </span>
                 )}
               </h3>
-              <ul>{bin.items.map(row)}</ul>
+              <ul className={grid ? 'grid grid-cols-3 gap-1 px-2' : undefined}>
+                {bin.items.map(row)}
+              </ul>
             </section>
           ))}
         </div>
@@ -984,7 +998,7 @@ function SearchIcon({ className = '' }: { className?: string }) {
 }
 
 /** What to do next with the tool in hand: a small note on the board, read out when it changes. */
-export function CanvasHint() {
+export function CanvasHint({ bare = false }: { bare?: boolean }) {
   const tool = useLab((s) => s.tool);
   const wireStart = useLab((s) => s.wireStart);
   const turned = useLab((s) => s.corners.length > 0);
@@ -992,6 +1006,8 @@ export function CanvasHint() {
   const wireSelected = useLab((s) => s.circuit.wires.some((wire) => wire.id === s.selectedId));
   const { t } = useT();
   const placing = useLab((s) => s.placing !== null);
+  // On a phone's bar: nothing on the board yet but breadboards, so where the parts are.
+  const empty = useLab((s) => s.circuit.components.every((c) => c.type === 'breadboard'));
   const hint: MessageKey = placing
     ? 'hint.placing'
     : tool === 'wire' && wireStart
@@ -1002,12 +1018,20 @@ export function CanvasHint() {
         ? 'hint.wireSelected'
         : tool === 'select' && running
           ? 'hint.running'
-          : (HINTS[tool] ?? 'hint.place');
+          : bare && tool === 'select'
+            ? empty
+              ? 'hint.phone.empty'
+              : 'hint.phone.select'
+            : (HINTS[tool] ?? 'hint.place');
   return (
     <p
       aria-live="polite"
       data-testid="canvas-hint"
-      className="pointer-events-none max-w-md rounded-[var(--radius-control)] bg-surface/95 px-3 py-1.5 text-sm text-ink-soft shadow-[var(--shadow-raised)]"
+      className={
+        bare
+          ? 'flex min-h-11 items-center px-1 text-sm font-medium'
+          : 'pointer-events-none max-w-md rounded-[var(--radius-control)] bg-surface/95 px-3 py-1.5 text-sm text-ink-soft shadow-[var(--shadow-raised)]'
+      }
     >
       {t(hint)}
     </p>

@@ -151,13 +151,15 @@ test('dragging a lead moves it; a plain tap does not', async ({ page }) => {
   if (!box) throw new Error('handle not on screen');
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 
+  const pitch = await page.evaluate(
+    () => 24 * document.querySelector<SVGSVGElement>('svg[role="img"]')!.getScreenCTM()!.a,
+  );
   // A tap that lands off-centre on the handle must not nudge the lead to the next hole.
-  await page.mouse.click(centre.x + 6, centre.y + 6);
+  await page.mouse.click(centre.x + pitch / 4, centre.y + pitch / 4);
   await expect(led(page)).toHaveAttribute('data-led-state', 'on');
 
   // Drag the cathode from d10 to e9. Column 9 already holds the anode, so both
   // legs then share a strip and the LED goes dark.
-  const pitch = (24 * Number(await page.locator('svg[role="img"]').getAttribute('width'))) / 960;
   await page.mouse.move(centre.x, centre.y);
   await page.mouse.down();
   await page.mouse.move(centre.x - pitch, centre.y + pitch, { steps: 6 });

@@ -1,14 +1,24 @@
 import type { MessageKey } from '@banglalab/i18n';
 import { isProgrammable } from '@banglalab/shared';
 import { proxy } from 'comlink';
-import { Suspense, lazy, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Link, useParams } from 'react-router';
 import { useT } from '../i18n';
 import { simulation } from '../sim/client';
 import { Canvas } from './Canvas';
 import { Diagram } from './diagram/Diagram';
 import { CodePanel } from './CodePanel';
-import { CanvasHint, PartsDrawer, ToolPicker } from './Palette';
+import { CanvasHint, PartsDrawer } from './Palette';
+import { PartsSheet, PhoneBar, PhoneMore } from './PhoneBar';
 import { Inspector, Messages, Meter, TruthTablePanel } from './panels';
 import { SignalsPanel } from './SignalsPanel';
 import { BlePanel } from './BlePanel';
@@ -283,10 +293,10 @@ function PartsToggle(props: { kept: boolean; onClick(): void }) {
  * kept open beside the board (D-119); hidden with its button, it is one column
  * of drawings that widens to show their names while the pointer is on it, and
  * folds away the moment a part is picked, so the board is clear to place it.
- * On a phone it opens on a tap.
+ * A phone has a sheet instead (PhoneBar).
  */
-function PartsRail({ wide }: { wide: boolean }) {
-  const kept = useWorkspace((s) => s.parts) && wide;
+function PartsRail() {
+  const kept = useWorkspace((s) => s.parts);
   const rail = useRail(kept, 'keyboard');
   const { t } = useT();
   const toggle = () => {
@@ -296,7 +306,7 @@ function PartsRail({ wide }: { wide: boolean }) {
   };
   // On a touch screen a first tap opens the list, so a part is picked by name, not by guess.
   const swallow = useRef(false);
-  const folded = wide ? '4rem' : '3rem';
+  const folded = '4rem';
   const width = '12.5rem';
   return (
     <aside
@@ -327,39 +337,13 @@ function PartsRail({ wide }: { wide: boolean }) {
         }`}
         style={{ width: rail.open ? width : folded }}
       >
-        {!wide && (
-          <button
-            type="button"
-            data-testid="parts-open"
-            aria-expanded={rail.open}
-            aria-label={t('drawer.title')}
-            onClick={() => rail.setTapped(!rail.tapped)}
-            className="grid h-11 w-12 shrink-0 place-items-center text-ink-soft"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              fill="none"
-              stroke="currentColor"
-              aria-hidden
-            >
-              <path
-                d={rail.open ? 'M14.5 6L8.5 12l6 6' : 'M9.5 6l6 6-6 6'}
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-        )}
         <PartsDrawer
           open={rail.open}
-          withTools={wide}
-          icon={wide ? 'w-16' : 'w-12'}
+          withTools
+          icon="w-16"
           onChosen={rail.dismiss}
-          header={wide ? <PartsToggle kept={kept} onClick={toggle} /> : null}
-          foldedHeader={wide ? <PartsToggle kept={kept} onClick={toggle} /> : null}
+          header={<PartsToggle kept={kept} onClick={toggle} />}
+          foldedHeader={<PartsToggle kept={kept} onClick={toggle} />}
         />
       </div>
     </aside>
@@ -519,6 +503,9 @@ export function LabPage({ example }: { example?: ExampleId }) {
   const messages = useLab((s) => s.result?.diagnostics.length ?? 0);
   const panelRef = useRef<HTMLElement>(null);
   const wide = useWide();
+  /** On a phone: the parts, as a sheet over the board. */
+  const [partsOpen, setPartsOpen] = useState(false);
+  const closeParts = useCallback(() => setPartsOpen(false), []);
   // A project made from a lesson opens at its lesson.
   useEffect(() => setTab(hasLesson ? 'lesson' : 'circuit'), [hasLesson]);
   /** The breadboard is where the circuit is built; the diagram is the same circuit as a schematic. */
@@ -710,7 +697,12 @@ export function LabPage({ example }: { example?: ExampleId }) {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
-      <div className="flex min-w-0 flex-col lg:min-h-0 lg:flex-1">
+      <div
+        className={`flex min-w-0 flex-col ${
+          // On a phone the board and its bar fill the window, but for the row of tabs under them.
+          wide ? 'min-h-0 flex-1' : 'h-[calc(100dvh-3.25rem)] min-h-[26rem] shrink-0'
+        }`}
+      >
         {/* One bar: the way back, the name, the view (on a wide screen), the save state and Run. */}
         <div className="flex h-14 shrink-0 items-center gap-2 bg-surface px-2 lg:gap-3 lg:px-3">
           <Link
@@ -806,36 +798,29 @@ export function LabPage({ example }: { example?: ExampleId }) {
             </button>
           )}
           <TutorButton />
-          <button
-            type="button"
-            data-testid="run"
-            aria-pressed={running}
-            onClick={() => setRunning(!running)}
-            className={`btn shrink-0 px-4 text-base lg:min-w-32 ${running ? 'btn-secondary border-ink' : 'btn-primary'}`}
-          >
-            <span aria-hidden>{running ? '■' : '▶'}</span>
-            {t(running ? 'lab.stop' : 'lab.run')}
-          </button>
+          {wide ? (
+            <button
+              type="button"
+              data-testid="run"
+              aria-pressed={running}
+              onClick={() => setRunning(!running)}
+              className={`btn min-w-32 shrink-0 px-4 text-base ${running ? 'btn-secondary border-ink' : 'btn-primary'}`}
+            >
+              <span aria-hidden>{running ? '■' : '▶'}</span>
+              {t(running ? 'lab.stop' : 'lab.run')}
+            </button>
+          ) : (
+            <PhoneMore>{viewSwitch}</PhoneMore>
+          )}
         </div>
 
         {/* The breadboard's two rails, as under every page's title. */}
         <span aria-hidden className="rails shrink-0" />
 
-        {/* On a phone: the tools, the parts and the view in a slim row, so nothing covers the board. */}
-        {!wide && (
-          <div className="flex h-[3.25rem] shrink-0 items-center gap-2 border-b border-line bg-surface px-2">
-            {view === 'board' && <ToolPicker compact />}
-            <div className="ml-auto">{viewSwitch}</div>
-          </div>
-        )}
         <div className="flex min-h-0 flex-1">
           {/* The parts, as a narrow rail beside the board that opens while it is in use. */}
-          {view === 'board' && !(wide && canvasOnly) && <PartsRail wide={wide} />}
-          <div
-            className={`relative flex min-w-0 flex-1 flex-col ${
-              wide ? 'min-h-0' : 'h-[calc(100dvh-3.5rem-6.5rem)] min-h-[20rem]'
-            }`}
-          >
+          {view === 'board' && wide && !canvasOnly && <PartsRail />}
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
             {view === 'sheet' ? (
               <>
                 <Suspense fallback={null}>
@@ -847,7 +832,7 @@ export function LabPage({ example }: { example?: ExampleId }) {
                 <Notice />
                 {/* Pause, step and start again, for a circuit that changes over time (D-112). */}
                 <div className="pointer-events-none absolute top-3 left-3 z-20">
-                  <TimeControls />
+                  <TimeControls compact={!wide} />
                 </div>
                 {/* Run pressed in a lesson with something it asked for missing (D-110). */}
                 <div className="pointer-events-none absolute top-3 right-3 z-20 flex flex-col items-end gap-2 max-sm:left-2">
@@ -870,14 +855,19 @@ export function LabPage({ example }: { example?: ExampleId }) {
                 )}
               </div>
             )}
-            {!wide && view === 'board' && (
-              <div className="pointer-events-none absolute bottom-3 left-2 z-10 max-w-[calc(100%-13rem)]">
-                <CanvasHint />
-              </div>
-            )}
+            {!wide && view === 'board' && <PartsSheet open={partsOpen} onClose={closeParts} />}
           </div>
           {wide && workPanel}
         </div>
+        {!wide && (
+          <PhoneBar
+            board={view === 'board'}
+            partsOpen={partsOpen}
+            onParts={() => setPartsOpen(!partsOpen)}
+            onBoard={() => setView('board')}
+            onLesson={() => chooseTab('lesson')}
+          />
+        )}
       </div>
 
       {!wide && workPanel}

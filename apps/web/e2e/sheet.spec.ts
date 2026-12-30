@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { showView } from './pick';
 
 /** The logic sheet: gates as symbols, wired port to port, worked out as logic. */
 
@@ -19,7 +20,7 @@ test('two switches, an AND gate and a lamp: the lamp lights only with both on', 
 }) => {
   await page.goto('/');
   await page.getByTestId('new-project').click();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   await place(page, 'input', 3, 3);
   await place(page, 'input', 3, 9);
   await place(page, 'AND', 11, 6);
@@ -62,7 +63,7 @@ test('two switches, an AND gate and a lamp: the lamp lights only with both on', 
   // The sheet is saved with the project.
   await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved');
   await page.reload();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   await expect(page.locator('[data-wire]')).toHaveCount(3);
 
   // Named, the lamp is called by its name in the expression.
@@ -89,7 +90,7 @@ test('a clock and a D flip-flop with Q̅ to D: the flip-flop turns over by itsel
 }) => {
   await page.goto('/');
   await page.getByTestId('new-project').click();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   await place(page, 'clock', 3, 6);
   await place(page, 'DFF', 11, 6);
   await page.getByTestId('sheet-tool-select').click();
@@ -140,7 +141,7 @@ test('a box chooses several; they are copied with their wire, pasted and removed
 }) => {
   await page.goto('/');
   await page.getByTestId('new-project').click();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   await place(page, 'NOT', 3.5, 3.5);
   await place(page, 'output', 9, 3);
   await page.getByTestId('sheet-tool-select').click();
@@ -171,7 +172,7 @@ test('a box chooses several; they are copied with their wire, pasted and removed
 test('a clock drives a counter, whose bits show on a hex digit', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('new-project').click();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   await place(page, 'clock', 3, 4);
   await place(page, 'CNT', 10, 3);
   await place(page, 'HEX', 18, 4);
@@ -199,7 +200,7 @@ test('a half adder made into a block, placed and wired, adds; it is kept with th
 }) => {
   await page.goto('/');
   await page.getByTestId('new-project').click();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   await place(page, 'input', 3, 2);
   await place(page, 'input', 3, 8);
   await place(page, 'XOR', 10, 2);
@@ -266,7 +267,7 @@ test('a half adder made into a block, placed and wired, adds; it is kept with th
   // Saved with the project, block and all.
   await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved');
   await page.reload();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   await expect(page.locator('[data-element="U1"][data-kind="SUB"]')).toBeVisible();
   await expect(page.getByTestId('sheet-tool-block:B1')).toBeVisible();
 });
@@ -276,7 +277,7 @@ test('a bus joins a counter to a hex digit in one go, and shows the value it car
 }) => {
   await page.goto('/');
   await page.getByTestId('new-project').click();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   await place(page, 'clock', 3, 4);
   await place(page, 'CNT', 10, 3);
   await place(page, 'HEX', 20, 4);
@@ -307,7 +308,7 @@ test('a bus joins a counter to a hex digit in one go, and shows the value it car
 test('with a gate delay, A AND (NOT A) shows a glitch on the timing diagram', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('new-project').click();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   await place(page, 'input', 3, 4);
   await place(page, 'NOT', 10, 1);
   await place(page, 'AND', 17, 4);
@@ -338,7 +339,7 @@ test('a push button lights the lamp only while held; a constant changes with a t
 }) => {
   await page.goto('/');
   await page.getByTestId('new-project').click();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   // The toolbar keeps to one row; a fade shows there are tools beyond its edge until it is
   // scrolled to the end.
   const more = page.getByTestId('sheet-tools-more');
@@ -392,7 +393,7 @@ test('a push button lights the lamp only while held; a constant changes with a t
   // Saved and opened again, the button is up and the constant still 0.
   await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'saved');
   await page.reload();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   await expect(page.locator('[data-element="C1"]')).toHaveAttribute('data-high', 'false');
   await expect(page.locator('[data-element="BTN1"]')).toHaveAttribute('data-high', 'false');
   await expect(lamp).toHaveAttribute('data-high', 'true');
@@ -403,7 +404,7 @@ test('a counter, a decoder and a seven-segment display, joined by two buses, cou
 }) => {
   await page.goto('/');
   await page.getByTestId('new-project').click();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   await place(page, 'clock', 2, 4);
   await place(page, 'CNT', 8, 3);
   await place(page, 'BCD7', 15, 2);
@@ -438,7 +439,7 @@ test('an SR latch remembers; a flip-flop takes PRE and CLR; a gate turns to face
 }) => {
   await page.goto('/');
   await page.getByTestId('new-project').click();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   await place(page, 'input', 3, 3);
   await place(page, 'input', 3, 9);
   await place(page, 'SRL', 11, 6);
@@ -486,7 +487,7 @@ test('an SR latch remembers; a flip-flop takes PRE and CLR; a gate turns to face
 test('a 4-bit adder adds what it is given, shown as a number', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('new-project').click();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   await place(page, 'const', 3, 3);
   await place(page, 'const', 3, 9);
   await place(page, 'ADD4', 11, 3);
@@ -510,7 +511,7 @@ test('a circuit is built from an expression, NAND only, then from a table in its
 }) => {
   await page.goto('/');
   await page.getByTestId('new-project').click();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   await page.getByTestId('sheet-build').click();
   await page.getByTestId('sheet-build-expression').fill('AB + C');
   await expect(page.getByTestId('sheet-build-sum')).toHaveText('Y = A·B + C');
@@ -549,7 +550,7 @@ test('a circuit is built from an expression, NAND only, then from a table in its
 test('the sheet zooms in and out, and is saved as a picture', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('new-project').click();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
   await place(page, 'XNOR', 11, 6);
   const canvas = page.getByTestId('sheet-canvas');
   const before = (await canvas.boundingBox())!.width;
@@ -575,7 +576,7 @@ test('the sheet zooms in and out, and is saved as a picture', async ({ page }) =
 async function newSheet(page: Page) {
   await page.goto('/');
   await page.getByTestId('new-project').click();
-  await page.getByTestId('view-sheet').click();
+  await showView(page, 'sheet');
 }
 const join = async (page: Page, pairs: [string, string][]) => {
   await page.getByTestId('sheet-tool-select').click();

@@ -32,8 +32,9 @@ function Glyph({ name }: { name: keyof typeof icon }) {
  * Pause, step and start again (D-112), for a running circuit that changes over
  * time: a capacitor charging, a board's program, a clock. Held still, the lab
  * shows the time it stands at, and each step moves it on by the amount chosen.
+ * `compact`, on a phone: the steps show only while time is held still.
  */
-export function TimeControls() {
+export function TimeControls({ compact = false }: { compact?: boolean }) {
   const running = useLab((s) => s.running);
   const timeDependent = useLab((s) => s.timeDependent);
   const paused = useLab((s) => s.paused);
@@ -69,33 +70,37 @@ export function TimeControls() {
       >
         <Glyph name={paused ? 'play' : 'pause'} />
       </button>
-      <button
-        type="button"
-        data-testid="time-step"
-        disabled={!paused}
-        aria-label={t('time.step', { ms: number(stepMs) })}
-        title={t('time.step', { ms: number(stepMs) })}
-        onClick={() => stepTime(stepMs)}
-        className={button}
-      >
-        <Glyph name="step" />
-      </button>
-      <label className="sr-only" htmlFor="time-step-size">
-        {t('time.stepSize')}
-      </label>
-      <select
-        id="time-step-size"
-        data-testid="time-step-size"
-        value={stepMs}
-        onChange={(event) => setStepMs(Number(event.target.value) as (typeof STEPS)[number])}
-        className="h-10 rounded-lg border border-line bg-surface px-1.5 text-sm tabular-nums"
-      >
-        {STEPS.map((ms) => (
-          <option key={ms} value={ms}>
-            {t('time.ms', { ms: number(ms) })}
-          </option>
-        ))}
-      </select>
+      {(!compact || paused) && (
+        <>
+          <button
+            type="button"
+            data-testid="time-step"
+            disabled={!paused}
+            aria-label={t('time.step', { ms: number(stepMs) })}
+            title={t('time.step', { ms: number(stepMs) })}
+            onClick={() => stepTime(stepMs)}
+            className={button}
+          >
+            <Glyph name="step" />
+          </button>
+          <label className="sr-only" htmlFor="time-step-size">
+            {t('time.stepSize')}
+          </label>
+          <select
+            id="time-step-size"
+            data-testid="time-step-size"
+            value={stepMs}
+            onChange={(event) => setStepMs(Number(event.target.value) as (typeof STEPS)[number])}
+            className="h-10 rounded-lg border border-line bg-surface px-1.5 text-sm tabular-nums"
+          >
+            {STEPS.map((ms) => (
+              <option key={ms} value={ms}>
+                {t('time.ms', { ms: number(ms) })}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
       <button
         type="button"
         data-testid="time-restart"

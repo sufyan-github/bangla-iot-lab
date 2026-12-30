@@ -298,6 +298,23 @@ export function canvasBox(circuit: CircuitDocument): Box {
 }
 
 /**
+ * The parts themselves and a little room round them, without the bare mat that
+ * the circuit's area keeps for a battery: what a phone's window has room for.
+ */
+export function partsBox(circuit: CircuitDocument): Box {
+  const boxes = offBoardParts(circuit).map((part) => footprint(part.type, partBox(circuit, part)));
+  if (boxes.length === 0) return canvasBox(circuit);
+  const x = Math.min(...boxes.map((box) => box.x)) - MARGIN;
+  const y = Math.min(...boxes.map((box) => box.y)) - MARGIN;
+  return {
+    x,
+    y,
+    width: Math.max(...boxes.map((box) => box.x + box.width)) + MARGIN - x,
+    height: Math.max(...boxes.map((box) => box.y + box.height)) + MARGIN - y,
+  };
+}
+
+/**
  * The surface that is drawn: the circuit's area with bare room on every side,
  * and never less than the window shows, so the mat has no edge in sight. A part
  * put down in that room widens the circuit's area, and the room moves out with it.

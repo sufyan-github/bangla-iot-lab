@@ -763,6 +763,15 @@ export const bn = {
   'tool.ir': 'IR সেন্সর',
   'tool.irmodule': 'IR সেন্সর',
   'tool.ttmotor': 'গিয়ার মোটর',
+  // D-164: the lab on a phone.
+  'phone.parts': 'পার্ট',
+  'phone.more': 'আরও',
+  'phone.view': 'কী দেখবে',
+  'phone.read': 'পুরোটা',
+  'phone.nextStep': 'পরের ধাপ',
+  'phone.lessonDone': 'সব ধাপ শেষ! দারুণ।',
+  'hint.phone.empty': 'শুরু করতে নিচের “পার্ট” চাপো, তারপর একটা যন্ত্রাংশ বেছে নাও।',
+  'hint.phone.select': 'যন্ত্রাংশ ধরে টেনে সরাও। তার দিতে নিচের বাঁকা তারের চিহ্নটা চাপো।',
   'hint.place': 'বসাতে বোর্ডের একটা ছিদ্রে ট্যাপ করো।',
   'hint.running': 'সার্কিট চালু অবস্থায় সুইচ বা সেন্সরে ট্যাপ করে বদলানো যায়, আর বোতাম চেপে ধরা যায়।',
   'tool.relay': 'রিলে',
@@ -2802,6 +2811,16 @@ export const en: Record<MessageKey, string> = {
   'tool.ir': 'IR sensor',
   'tool.irmodule': 'IR sensor',
   'tool.ttmotor': 'Gear motor',
+  // D-164: the lab on a phone.
+  'phone.parts': 'Parts',
+  'phone.more': 'More',
+  'phone.view': 'What to show',
+  'phone.read': 'All of it',
+  'phone.nextStep': 'Next step',
+  'phone.lessonDone': 'Every step is done. Well done!',
+  'hint.phone.empty': 'To start, press “Parts” below and choose one.',
+  'hint.phone.select':
+    'Hold a part and drag it to move it. For a wire, press the curved wire below.',
   'hint.place': 'Tap a hole on the board to place it.',
   'hint.running':
     'While the circuit runs, tap a switch or sensor to change it, or hold a button down.',

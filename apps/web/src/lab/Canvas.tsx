@@ -49,6 +49,7 @@ import {
   moveOffBoardTo,
   offBoardParts,
   partBox,
+  partsBox,
   toPosition,
   wireBends,
   type Box,
@@ -210,8 +211,6 @@ export function Canvas() {
   } = useLab.getState();
   // The circuit's own area; the mat is drawn with room around it (D-107).
   const content = canvasBox(circuit);
-  const contentRef = useRef(content);
-  contentRef.current = content;
   const { t, quantity, number } = useT();
 
   const frameRef = useRef<HTMLDivElement>(null);
@@ -232,7 +231,25 @@ export function Canvas() {
   const [cursor, setCursor] = useState<Point | null>(null);
   /** Set once the student changes the zoom; until then the board follows the window. */
   const [chosenZoom, setChosenZoom] = useState<number | null>(null);
-  const zoom = chosenZoom ?? fitZoom;
+  const [coarse] = useState(() => window.matchMedia('(pointer: coarse)').matches);
+  /** What the first look takes in: on a touch screen, the parts and not the bare mat beside them. */
+  const fresh = coarse ? partsBox(circuit) : content;
+  const lookRef = useRef(fresh);
+  // While a finger moves a board about, the view must not follow the board's new size.
+  if (!coarse || !drag.current) lookRef.current = fresh;
+  const look = lookRef.current;
+  /** A finger is about to tap holes. */
+  /** A part or wire tapped with a finger, and where: looked at close, its ends are big enough to hold. */
+  const [tapped, setTapped] = useState<{ id: string; at: Point } | null>(null);
+  const nearTo = coarse && !running && tapped?.id === selectedId ? tapped.at : null;
+  /** A finger put down on a wire: whether it is a tap is known when it is lifted. */
+  const wirePress = useRef<{ id: string; at: Point; client: Point } | null>(null);
+  const closeRef = useRef(false);
+  // Not while a wire is being pulled out of a hole, which takes up the wire tool on the way.
+  if (!press.current?.pulling)
+    closeRef.current = coarse && ((tool !== 'select' && placing === null) || nearTo !== null);
+  const close = closeRef.current;
+  const zoom = chosenZoom ?? (close ? Math.max(1, fitZoom) : fitZoom);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   /** The furthest out: as far as the whole circuit needs, which on a phone is a long way. */
@@ -241,18 +258,17 @@ export function Canvas() {
   leastRef.current = leastZoom;
 
   // Show the whole circuit, at full size at most, so that a first look takes in a
-  // project and not one breadboard filling the window (D-107). On touch screens
-  // never go below full size, because the holes would be too small to tap; the
-  // view is moved instead.
+  // project and not one breadboard filling the window (D-107). On a touch screen
+  // it is the parts alone that fill the window, and a tool that taps holes brings
+  // the board close, as they would be too small for a finger (D-164).
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
-    const coarse = window.matchMedia('(pointer: coarse)').matches;
     const measure = () => {
-      const { width, height } = contentRef.current;
+      const { width, height } = lookRef.current;
       const fit = Math.min(1, frame.clientWidth / width, frame.clientHeight / height);
       setLeastZoom(Math.max(ZOOM_LEAST, Math.min(ZOOM_MIN, fit)));
-      setFitZoom(Math.max(coarse ? 1 : 0.5, fit));
+      setFitZoom(Math.max(coarse ? ZOOM_LEAST : 0.5, fit));
       setFrameSize((was) =>
         was.width === frame.clientWidth && was.height === frame.clientHeight
           ? was
@@ -264,7 +280,7 @@ export function Canvas() {
     observer.observe(frame);
     return () => observer.disconnect();
     // Measured again when the circuit's area grows or shrinks.
-  }, [content.width, content.height]);
+  }, [look.width, look.height, coarse]);
 
   /** The furthest the view has been moved; the mat grows past it, so there is always more. */
   const [reached, setReached] = useState<Box | null>(null);
@@ -283,11 +299,37 @@ export function Canvas() {
   /** True while the scroll position is being set here, not by the student. */
   const settling = useRef(false);
   const [home, setHome] = useState(0);
+  /** Where the board was last worked on up close, to come back to with the next wire. */
+  const closeView = useRef<Point | null>(null);
+  const wasClose = useRef(false);
+  useLayoutEffect(() => {
+    if (wasClose.current === close) return;
+    wasClose.current = close;
+    if (chosenZoom !== null) return;
+    const frame = frameRef.current;
+    if (close && nearTo && frame) {
+      const scale = zoomRef.current;
+      view.current = {
+        x: nearTo.x - frame.clientWidth / 2 / scale,
+        y: nearTo.y - frame.clientHeight / 2 / scale,
+      };
+    } else if (close) view.current = closeView.current;
+    else {
+      closeView.current = view.current;
+      view.current = null;
+    }
+    // Before the view is set just below, for the zoom that goes with it.
+  }, [close, chosenZoom, nearTo]);
   useLayoutEffect(() => {
     const frame = frameRef.current;
     if (!frame || frameSize.width === 0) return;
-    const spare = frameSize.width / zoom - content.width;
-    const at = view.current ?? { x: content.x - Math.max(0, spare / 2), y: content.y };
+    const spare = frameSize.width / zoom - look.width;
+    // Under a mouse the circuit starts at the window's top; under a finger it is in the middle.
+    const above = coarse ? frameSize.height / zoom - look.height : 0;
+    const at = view.current ?? {
+      x: look.x - Math.max(0, spare / 2),
+      y: look.y - Math.max(0, above / 2),
+    };
     settling.current = true;
     frame.scrollLeft = (at.x - surface.x) * zoom;
     frame.scrollTop = (at.y - surface.y) * zoom;
@@ -302,9 +344,11 @@ export function Canvas() {
     surface.width,
     surface.height,
     frameSize,
-    content.x,
-    content.y,
-    content.width,
+    look.x,
+    look.y,
+    look.width,
+    look.height,
+    coarse,
     home,
   ]);
   const onScroll = () => {
@@ -627,6 +671,9 @@ export function Canvas() {
     setLift(null);
     setFloating(null);
     showHover(null);
+    if (coarse && active.kind === 'off-board') setHome((n) => n + 1); // look again
+    if (active.kind === 'part' && !isMouse(event) && useLab.getState().circuit === active.origin)
+      setTapped({ id: active.id, at: active.grab });
     if (active.kind === 'bend') {
       // A bend left lying on the straight line between its neighbours is no bend: take it out.
       const now = useLab.getState().circuit;
@@ -692,6 +739,10 @@ export function Canvas() {
       endDrag(event);
       return;
     }
+    const wireHeld = wirePress.current;
+    wirePress.current = null;
+    if (wireHeld && distance({ x: event.clientX, y: event.clientY }, wireHeld.client) < TAP_SLOP)
+      setTapped({ id: wireHeld.id, at: wireHeld.at });
     const held = press.current;
     press.current = null;
     setPanning(false);
@@ -748,6 +799,7 @@ export function Canvas() {
     }
     const held = press.current;
     press.current = null;
+    wirePress.current = null;
     if (held?.pulling) endWire(held.fromSelect);
     showHover(null);
   };
@@ -965,6 +1017,12 @@ export function Canvas() {
                       } else {
                         event.stopPropagation();
                         select(wire.id);
+                        if (!isMouse(event))
+                          wirePress.current = {
+                            id: wire.id,
+                            at: point,
+                            client: { x: event.clientX, y: event.clientY },
+                          };
                       }
                     }}
                   />

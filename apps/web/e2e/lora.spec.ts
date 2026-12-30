@@ -26,6 +26,7 @@ async function program(page: Page, board: string, starter: string) {
 const PINS = ['gnd1', '3v3', 'd14', 'd2', 'd5', 'd23', 'd19', 'd18'];
 
 test('two boards talk over LoRa, and the signal weakens with distance', async ({ page }) => {
+  test.slow(); // many presses, each part from its own list on a phone
   await page.goto('/');
   await page.getByTestId('new-project').click();
   await expect(page).toHaveURL(/\/lab\//);
