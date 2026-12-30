@@ -3162,7 +3162,8 @@ Chosen by the owner on 20 December 2026, from a mock-up.
 
 - **Way in.** A "ডিজিটাল লজিক ল্যাব" button on the home page, between a new
   circuit and the kit's lessons, with "logic gates · truth tables · Boolean
-  equations" under it; it opens `/logic`.
+  equations" under it; it opens `/logic`. Since 30 December 2026 also in the
+  menu, as "লজিক ল্যাব", after the lessons.
 - **An equation in.** A to F, `+` for OR, letters side by side for AND, `'`
   (or the ways of D-130) for NOT, and now `⊕` or `^` for XOR, binding looser
   than AND and tighter than OR; a name and `=` in front (`Y = …`) is left out.

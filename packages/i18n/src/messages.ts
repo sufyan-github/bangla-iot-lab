@@ -913,6 +913,7 @@ export const bn = {
     '{id}-র {socket} পিনে বাইরে থেকে {volts} আসছে, অথচ বোর্ড USB থেকেও চলছে। কিছু বোর্ডে একটা ডায়োড থাকে বলে এতে ক্ষতি হয় না, অনেক বোর্ডে থাকে না। আসল বোর্ড ব্যাটারি থেকে চালানোর সময় USB তার খুলে রাখো।',
   'code.starter.esp32.motor': 'মোটর সামনে-পেছনে (D25, D26, D27)',
   'nav.lessons': 'পাঠ',
+  'nav.logic': 'লজিক ল্যাব',
   'nav.glossary': 'শব্দকোষ',
   'glossary.title': 'শব্দকোষ',
   'glossary.intro': 'ল্যাবে যেসব শব্দ আসে, বাংলা আর ইংরেজি পাশাপাশি, সহজ মানে সহ।',
@@ -2781,6 +2782,7 @@ export const en: Record<MessageKey, string> = {
     'Pin {socket} of {id} is being fed {volts} from outside while the board is also on USB. Some boards have a diode that makes this harmless; many do not. When a real board runs from a battery, unplug its USB cable.',
   'code.starter.esp32.motor': 'Motor forwards and back (D25, D26, D27)',
   'nav.lessons': 'Lessons',
+  'nav.logic': 'Logic lab',
   'nav.glossary': 'Glossary',
   'glossary.title': 'Glossary',
   'glossary.intro':

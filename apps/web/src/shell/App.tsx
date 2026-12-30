@@ -92,7 +92,7 @@ function Header() {
   const inLab = pathname.startsWith('/lab/') || pathname.startsWith('/try/');
   const visitor = useVisitor();
   const link = ({ isActive }: { isActive: boolean }) =>
-    `flex min-h-11 items-center rounded-lg px-3 text-sm font-medium ${
+    `flex min-h-11 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap lg:max-xl:px-1.5 ${
       isActive ? 'bg-chalk/15 text-chalk' : 'text-chalk/75 hover:bg-chalk/10 hover:text-chalk'
     }`;
   const links = (
@@ -102,6 +102,9 @@ function Header() {
       </NavLink>
       <NavLink to="/lessons" className={link} data-testid="nav-lessons">
         {t('nav.lessons')}
+      </NavLink>
+      <NavLink to="/logic" className={link} data-testid="nav-logic">
+        {t('nav.logic')}
       </NavLink>
       <NavLink to="/glossary" className={link} data-testid="nav-glossary">
         {t('nav.glossary')}
@@ -149,7 +152,7 @@ function Header() {
                 to={visitor ? '/account?start=sign-in' : '/account'}
                 data-testid="nav-account"
                 className={({ isActive }) =>
-                  `flex min-h-9 max-w-32 items-center gap-2 truncate rounded-full sm:max-w-40 border px-3 text-sm font-medium ${
+                  `flex min-h-9 max-w-32 items-center gap-2 truncate rounded-full sm:max-w-40 lg:max-xl:max-w-28 border px-3 text-sm font-medium ${
                     isActive
                       ? 'border-chalk bg-chalk text-band-deep'
                       : 'border-chalk/35 hover:bg-chalk/10'

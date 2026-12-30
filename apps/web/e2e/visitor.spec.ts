@@ -277,3 +277,56 @@ test('someone at the old address is sent to the same page of the lab’s own (D-
   await expect(page).toHaveURL(`${old}/lessons`);
   await context.close();
 });
+
+test('the logic lab is in the menu, and the menu fits every screen', async ({ page, isMobile }) => {
+  await page.goto('/');
+  if (isMobile) await page.getByTestId('menu').click();
+  await page.getByTestId('nav-logic').first().click();
+  await expect(page).toHaveURL('/logic');
+  await expect(page.getByTestId('logic-lab')).toBeVisible();
+  if (isMobile) return;
+  // The lab's owner has one item more, and a name in place of the two buttons.
+  const owner = {
+    user: {
+      id: '00000000-0000-4000-8000-000000000002',
+      kind: 'adult',
+      displayName: 'মো. আব্দুল করিম চৌধুরী',
+      locale: 'bn',
+      account: 'individual',
+      username: null,
+      platformRole: 'platform_admin',
+      plan: 'free',
+    },
+    schools: [],
+    classes: [],
+  };
+  for (const who of ['visitor', 'owner']) {
+    if (who === 'owner') {
+      await page.route('**/v1/**', (route) => route.fulfill({ status: 404, json: {} }));
+      await page.route('**/v1/me', (route) => route.fulfill({ json: owner }));
+      await page.reload();
+      await expect(page.getByTestId('nav-owner')).toHaveCount(1);
+    }
+    for (const language of ['bn', 'en']) {
+      for (const width of [768, 1024, 1100, 1280]) {
+        await page.setViewportSize({ width, height: 760 });
+        // Nothing sticks out of the page, and no item lies over the buttons at the end.
+        const { wide, clear } = await page.evaluate(() => {
+          const items = [...document.querySelectorAll('header nav a')].filter(
+            (a) => a.getBoundingClientRect().width > 0,
+          );
+          const end = document.querySelector('header .ml-auto')!.firstElementChild!;
+          return {
+            wide: document.documentElement.scrollWidth,
+            clear:
+              end.getBoundingClientRect().left -
+              Math.max(0, ...items.map((a) => a.getBoundingClientRect().right)),
+          };
+        });
+        expect(wide, `${who}, ${language} at ${width}`).toBeLessThanOrEqual(width);
+        expect(clear, `${who}, ${language} at ${width}`).toBeGreaterThanOrEqual(0);
+      }
+      await page.getByTestId('language').click();
+    }
+  }
+});
