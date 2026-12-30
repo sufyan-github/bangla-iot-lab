@@ -8,6 +8,7 @@ import {
   parseExpression,
   simplestSum,
   simplestTerms,
+  simplifySteps,
 } from '@banglalab/simulation';
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -21,9 +22,13 @@ import { lessonProjects, startLesson } from '../lessons/start';
 import { PageBand } from '../shell/PageBand';
 import { projectStore } from '../storage/projects';
 import { useMyProjects } from '../storage/useMyProjects';
+import { FromTable } from './FromTable';
 import { GatesTab } from './GatesTab';
 import { NumbersTab } from './NumbersTab';
+import { PracticeTab } from './PracticeTab';
 import { SheetDiagram } from './SheetDiagram';
+import { Steps } from './Steps';
+import { Card, Chips } from './ui';
 
 /**
  * The digital logic lab (D-147): a Boolean equation in, and out of it its
@@ -61,6 +66,7 @@ function EquationTab({
   const [showSimple, setShowSimple] = useState(false);
   const [nand, setNand] = useState(false);
   const [on, setOn] = useState<string[]>([]);
+  const [way, setWay] = useState<'write' | 'table'>('write');
 
   const result = useMemo(() => {
     const parsed = parseExpression(shown);
@@ -102,8 +108,34 @@ function EquationTab({
   const originalGates = result?.original ? gateCount(result.original) : 0;
   const simpleGates = simple ? gateCount(simple) : 0;
 
+  const ways = (
+    <Chips
+      label={t('logic.way')}
+      testId="logic-way"
+      options={[
+        ['write', t('logic.way.write')],
+        ['table', t('logic.way.table')],
+      ]}
+      chosen={way}
+      onChoose={setWay}
+    />
+  );
+  if (way === 'table')
+    return (
+      <div className="space-y-6" data-testid="logic-equation-tab">
+        {ways}
+        <FromTable
+          onUse={(equation) => {
+            show(equation);
+            setWay('write');
+          }}
+        />
+      </div>
+    );
+
   return (
     <div className="space-y-6" data-testid="logic-equation-tab">
+      {ways}
       <form
         className="space-y-2"
         onSubmit={(event) => {
@@ -287,6 +319,8 @@ function EquationTab({
             </section>
           </div>
 
+          <StepByStep key={shown} given={shown} />
+
           {/* Switches for both diagrams: the student sets A, B… and watches the gates. */}
           <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -392,9 +426,67 @@ function EquationTab({
 // The lab's own logic sheet editor, loaded when its tab is first opened.
 const SheetView = lazy(() => import('../lab/SheetView').then((m) => ({ default: m.SheetView })));
 
-type Tab = 'numbers' | 'gates' | 'equation' | 'sheet' | 'mine';
+type Tab = 'numbers' | 'gates' | 'equation' | 'sheet' | 'practice' | 'mine';
 /** Tabs anyone may use; the others are someone's own work. */
-const OPEN_TABS: readonly Tab[] = ['numbers', 'gates', 'equation'];
+const OPEN_TABS: readonly Tab[] = ['numbers', 'gates', 'equation', 'practice'];
+
+/** The equation made smaller by the laws, one step at a time as the student asks (D-163). */
+function StepByStep({ given }: { given: string }) {
+  const { t } = useT();
+  const steps = useMemo(() => simplifySteps(given), [given]);
+  const [open, setOpen] = useState(0);
+  if (!steps) return null;
+  const written = given.includes('=') ? given.slice(given.indexOf('=') + 1).trim() : given;
+  const done = open >= steps.length;
+  return (
+    <Card title={t('simplify.title')} testId="logic-steps">
+      <p className="text-sm text-ink-soft">
+        {t(steps.length === 0 ? 'simplify.none' : 'simplify.about')}
+      </p>
+      <div aria-live="polite">
+        <Steps given={written} steps={steps.slice(0, open)} />
+      </div>
+      {steps.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {done ? (
+            <p className="font-semibold text-ok" data-testid="simplify-done">
+              {t('simplify.done')}
+            </p>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="btn btn-primary px-5"
+                data-testid="simplify-next"
+                onClick={() => setOpen(open + 1)}
+              >
+                {t('simplify.next')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                data-testid="simplify-all"
+                onClick={() => setOpen(steps.length)}
+              >
+                {t('simplify.allSteps')}
+              </button>
+            </>
+          )}
+          {open > 0 && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              data-testid="simplify-again"
+              onClick={() => setOpen(0)}
+            >
+              {t('simplify.again')}
+            </button>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
 
 /** Lessons of the digital logic track, as the lessons page groups them. */
 const LOGIC_LESSONS: readonly Lesson[] = LESSONS.filter(
@@ -404,7 +496,7 @@ const LOGIC_LESSONS: readonly Lesson[] = LESSONS.filter(
 );
 
 /**
- * The digital logic lab (D-147, D-148), in tabs: numbers (D-161); gates (D-162); from an equation; the
+ * The digital logic lab (D-147, D-148), in tabs: numbers (D-161); gates (D-162); from an equation; practice (D-163); the
  * logic sheet itself, the same editor as the lab's, on a circuit of its own;
  * and the student's logic circuits with the logic lessons. The tab and the
  * circuit are in the address (?tab=sheet&p=…), so a page reload or a link
@@ -415,7 +507,7 @@ export function LogicLabPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const asked: Tab =
-    (['numbers', 'gates', 'equation', 'sheet', 'mine'] as const).find(
+    (['numbers', 'gates', 'equation', 'sheet', 'practice', 'mine'] as const).find(
       (x) => x === params.get('tab'),
     ) ??
     // An equation brought in the address, as after opening an account from its tab.
@@ -442,6 +534,7 @@ export function LogicLabPage() {
     ['gates', t('logic.tab.gates')],
     ['equation', t('logic.tab.equation')],
     ['sheet', t('logic.tab.sheet')],
+    ['practice', t('logic.tab.practice')],
     ['mine', t('logic.tab.mine')],
   ];
 
@@ -520,6 +613,7 @@ export function LogicLabPage() {
               </div>
             </div>
           ))}
+        {tab === 'practice' && <PracticeTab />}
         {tab === 'mine' && (
           <MineTab
             onOpen={(id) => go('sheet', id)}

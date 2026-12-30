@@ -356,3 +356,18 @@ test('gates are open to all; running one on the sheet asks, and it comes back (D
   await page.goto(new URL(href, 'http://lab.test').searchParams.get('next')!);
   await expect(page.getByTestId('gates-equation')).toHaveText("Y = (A + B + C)'");
 });
+
+test('practice, and starting from a table, are open to all (D-163)', async ({ page }) => {
+  await page.goto('/logic');
+  await page.getByTestId('logic-tab-practice').click();
+  await page.getByTestId('practice-topic-gates').click();
+  await page.getByTestId('practice-choice').first().click();
+  await page.getByTestId('practice-check').click();
+  await expect(page.getByTestId('practice-verdict')).toBeVisible();
+  await page.getByTestId('logic-tab-equation').click();
+  await page.getByTestId('logic-way-table').click();
+  await page.getByTestId('table-use').click();
+  await page.getByTestId('simplify-all').click();
+  await expect(page.getByTestId('simplify-done')).toBeVisible();
+  await expect(prompt(page)).toBeHidden();
+});

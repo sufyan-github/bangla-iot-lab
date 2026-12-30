@@ -3518,3 +3518,26 @@ open to visitors.
 - **All eight side by side** for the same switches.
 - **On to the rest**: the gate as an equation on the equations tab, and the
   gate, or its NAND circuit, on the logic sheet.
+
+## D-163 — Simplifying by the laws, equations from a table, and practice
+
+Chosen by the owner on 30 December 2026, from a mock-up. The third and fifth
+steps of the logic lab.
+
+- **Simplifying a law at a time** (`simplifySteps`). First to a sum of
+  products (constants, ⊕ written out, De Morgan, brackets multiplied out), then
+  smaller: absorbing, joining two terms, dropping a letter, consensus, and
+  putting a term in where that lets others go. Each step says its law and what
+  it was used on, and is checked against the truth table before it is shown.
+- **Where the laws stop short** the last step is the K-map's form, and says so:
+  never with two or three inputs, about 2 in 100 tables with four, more often
+  with five and six, and at once where a step would be over 160 characters.
+- **An equation from a truth table** of two to four inputs, by pressing Y on
+  its rows or writing the minterms; then on as any equation.
+- **Practice**, a tab after the sheet and open to visitors: converting, gates
+  and simplifying, at three levels. Questions are made as they are asked; the
+  answer comes at once with the reason and a link to the same thing on its own
+  page. Wrong choices for simplifying are other functions, never the right one
+  written another way.
+- **The count of right answers stays in the browser** (`banglalab.practice`)
+  and is not sent, so the privacy page stands as it is.
