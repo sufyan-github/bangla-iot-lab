@@ -84,7 +84,7 @@ test('practice says at once whether an answer is right, and counts it in this br
 
 test('every topic and level asks, answers and leads to its page', async ({ page }) => {
   await page.goto('/logic?tab=practice');
-  for (const topic of ['gates', 'simplify'])
+  for (const topic of ['gates', 'devices', 'simplify'])
     for (const level of [1, 2, 3]) {
       await page.getByTestId(`practice-topic-${topic}`).click();
       await page.getByTestId(`practice-level-${level}`).click();

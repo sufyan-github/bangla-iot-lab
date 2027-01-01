@@ -2,13 +2,14 @@ import { sheetGateOutput, type SheetGate } from '@banglalab/shared';
 import { readExpression, simplifySteps, type SimplifyStep } from '@banglalab/simulation';
 import { bitsOf, inFours, negative, placesOf, plainDigits } from './numbers';
 import { sumOfMinterms } from './minterms';
+import { LEVEL_ASKS, deviceQuestion, type DeviceQuestion } from './device-questions';
 
 /**
  * Questions of the practice page (D-163), made as they are asked, so they never
- * run out: converting numbers, knowing gates, simplifying. Each knows its answer,
+ * run out: converting numbers, knowing gates, simplifying, digital devices. Each knows its answer,
  * why, and where in the logic lab the same thing can be looked at.
  */
-export const TOPICS = ['numbers', 'gates', 'simplify'] as const;
+export const TOPICS = ['numbers', 'gates', 'simplify', 'devices'] as const;
 export type Topic = (typeof TOPICS)[number];
 export const LEVELS = [1, 2, 3] as const;
 export type Level = (typeof LEVELS)[number];
@@ -48,6 +49,7 @@ export type Question = { address: string } & (
       choices: string[];
     }
   | { topic: 'simplify'; given: string; answer: string; choices: string[]; steps: SimplifyStep[] }
+  | DeviceQuestion
 );
 
 /** A whole number from 0 up to, not including, n. */
@@ -214,7 +216,9 @@ export function makeQuestion(topic: Topic, level: Level, random: Random): Questi
     ? numbers(level, random)
     : topic === 'gates'
       ? gates(level, random)
-      : simplify(level, random);
+      : topic === 'devices'
+        ? deviceQuestion(pick(random, LEVEL_ASKS[level]), random)
+        : simplify(level, random);
 }
 
 /**

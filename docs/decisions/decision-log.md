@@ -3606,3 +3606,25 @@ a tablet.
 - NCTB's own books were not found, so the school's path is play, not a
   syllabus. Still to come for HSC: fractions, 1's complement, ASCII and
   Unicode, NOR alone, and a page of adders, encoders, decoders and counters.
+
+## D-167 — Digital devices: adders, encoder, decoder, register, counter
+
+Chosen by the owner on 2 January 2027, from the sample shown with D-166. These
+were only blocks on the logic sheet; HSC ICT's chapter 3 and a diploma's first
+digital course ask how each works.
+
+- **One page, six devices** (`/logic?tab=devices`): half and full adder,
+  encoder (4 to 2, 8 to 3), decoder (2 to 4, 3 to 8), register (all at once,
+  shift) and counter (2, 3 or 4 bits). Each has switches, lamps, its truth
+  table or what its clock has done so far, and its equations.
+- **The gates inside are shown, and are what runs.** The page reads its lamps
+  from the circuit drawn (`device-sheet.ts` in the simulation), the same one
+  that opens on the logic sheet, so picture and answer cannot differ.
+- **The counter is a ripple counter** of T flip-flops, as textbooks begin with.
+  The encoder is the plain one, so nothing pressed reads as D0; the page says so.
+- **Questions as an exam asks them** are made here, not copied from papers:
+  they are on each device and a topic of the practice page.
+- Diagrams now have a **dot where wires join**, as wires that only cross have
+  none. This goes for the gate and equation pages too.
+- Multiplexer, flip-flops by themselves and MOD-n counters that start again
+  early are not on the page yet; the logic sheet has the parts.

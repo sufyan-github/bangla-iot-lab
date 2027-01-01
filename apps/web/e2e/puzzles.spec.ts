@@ -18,6 +18,7 @@ test('a level has its own path, each step leads to its page, and the level is ke
       ['codes', 'numbers-codes'],
       ['gates', 'gates-one'],
       ['simplify', 'logic-steps'],
+      ['devices', 'logic-devices-tab'],
       ['puzzle', 'logic-puzzle-tab'],
       ['practice', 'logic-practice-tab'],
     ],
@@ -26,6 +27,7 @@ test('a level has its own path, each step leads to its page, and the level is ke
       ['kmap', 'logic-simplest'],
       ['nand', 'gates-nand'],
       ['puzzle', 'logic-puzzle-tab'],
+      ['devices', 'device-clock'],
       ['practice', 'logic-practice-tab'],
     ],
   };

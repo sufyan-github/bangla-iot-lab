@@ -440,3 +440,19 @@ test('the logic lab starts with a level, and a puzzle solved is kept (D-166)', a
   await page.getByTestId('start-step-sheet').click();
   await expect(prompt(page)).toBeVisible();
 });
+
+test('digital devices are open to all; running one on the sheet asks, and it comes back (D-167)', async ({
+  page,
+}) => {
+  await page.goto('/logic?tab=devices');
+  await page.getByTestId('devices-device-decoder').click();
+  await page.getByTestId('devices-form-8').click();
+  await page.getByTestId('device-in-C').click();
+  await expect(page.getByTestId('device-out-D5')).toHaveAttribute('data-on', 'true');
+  await page.getByTestId('device-to-sheet').click();
+  await expect(prompt(page)).toBeVisible();
+  const href = (await page.getByTestId('prompt-new').getAttribute('href'))!;
+  await page.goto(new URL(href, 'http://lab.test').searchParams.get('next')!);
+  await expect(page.getByTestId('logic-devices-tab')).toHaveAttribute('data-device', 'decoder');
+  await expect(page.getByTestId('device-out-D7')).toBeVisible();
+});

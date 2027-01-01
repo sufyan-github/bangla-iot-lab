@@ -37,4 +37,5 @@ export { topicMatches, type MqttMessage } from './mqtt';
 export { LAB_SERVICES, LabWebServices, type WebCall } from './web-services';
 export * from './sheet-build';
 export * from './number-sheet';
+export * from './device-sheet';
 export * from './simplify';

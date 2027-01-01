@@ -17,6 +17,7 @@ import {
   type Topic,
 } from './practice';
 import { Steps } from './Steps';
+import { useAsked } from './DeviceQuiz';
 import { Card, Chips } from './ui';
 
 const random = (n: number) => Math.floor(Math.random() * n);
@@ -230,6 +231,13 @@ export function PracticeTab() {
 
 function Asked({ question }: { question: Question }) {
   const { t, number } = useT();
+  const say = useAsked();
+  if (question.topic === 'devices')
+    return (
+      <p className="text-lg" data-testid="practice-asked">
+        {say('ask', question)}
+      </p>
+    );
   if (question.topic === 'numbers')
     return (
       <p className="text-lg" data-testid="practice-asked" data-ask={question.ask}>
@@ -295,6 +303,8 @@ function Asked({ question }: { question: Question }) {
 
 function Why({ question }: { question: Question }) {
   const { t } = useT();
+  const say = useAsked();
+  if (question.topic === 'devices') return <p>{say('why', question)}</p>;
   if (question.topic === 'numbers')
     return (
       <div>

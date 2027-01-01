@@ -23,6 +23,7 @@ import { PageBand } from '../shell/PageBand';
 import { useHashScroll } from '../shell/useHashScroll';
 import { projectStore } from '../storage/projects';
 import { useMyProjects } from '../storage/useMyProjects';
+import { DevicesTab } from './DevicesTab';
 import { FromTable } from './FromTable';
 import { GatesTab } from './GatesTab';
 import { NumbersTab } from './NumbersTab';
@@ -437,13 +438,22 @@ const TABS = [
   'gates',
   'puzzle',
   'equation',
+  'devices',
   'sheet',
   'practice',
   'mine',
 ] as const;
 type Tab = (typeof TABS)[number];
 /** Tabs anyone may use; the others are someone's own work. */
-const OPEN_TABS: readonly Tab[] = ['start', 'numbers', 'gates', 'puzzle', 'equation', 'practice'];
+const OPEN_TABS: readonly Tab[] = [
+  'start',
+  'numbers',
+  'gates',
+  'puzzle',
+  'equation',
+  'devices',
+  'practice',
+];
 
 /** The equation made smaller by the laws, one step at a time as the student asks (D-163). */
 function StepByStep({ given }: { given: string }) {
@@ -512,7 +522,7 @@ const LOGIC_LESSONS: readonly Lesson[] = LESSONS.filter(
 
 /**
  * The digital logic lab (D-147, D-148), in tabs: a way in for each level and
- * gate puzzles (D-166); numbers (D-161); gates (D-162); from an equation;
+ * gate puzzles (D-166); numbers (D-161); gates (D-162); from an equation; digital devices (D-167);
  * practice (D-163); the logic sheet itself, the same editor as the lab's, on a circuit of its own;
  * and the student's logic circuits with the logic lessons. The tab and the
  * circuit are in the address (?tab=sheet&p=…), so a page reload or a link
@@ -610,6 +620,15 @@ export function LogicLabPage() {
             onOpenSheet={(sheet, name, equation) => {
               if (!needsAccount('sheet', `/logic?eq=${encodeURIComponent(equation)}`))
                 void newSheet(sheet, name);
+            }}
+          />
+        )}
+        {tab === 'devices' && (
+          <DevicesTab
+            // A link from the practice page names a device.
+            key={params.get('device')}
+            onOpenSheet={(sheet, name, address) => {
+              if (!needsAccount('sheet', address)) void newSheet(sheet, name);
             }}
           />
         )}

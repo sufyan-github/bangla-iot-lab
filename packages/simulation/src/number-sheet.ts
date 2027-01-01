@@ -14,7 +14,7 @@ import {
  * and its hexadecimal digits beside it, and two numbers into an adder or a
  * subtractor. The smallest bit is at the top, as the blocks have their pins.
  */
-class Builder {
+export class SheetBuilder {
   sheet: LogicSheet;
   constructor(large: boolean) {
     this.sheet = large ? { ...emptySheet(), large: true } : emptySheet();
@@ -50,7 +50,7 @@ const TURN = 8;
 
 /** A number of 4, 8 or 16 bits: its switches, named by their place values, and what they make. */
 export function numberSheet(value: number, width: 4 | 8 | 16): LogicSheet {
-  const build = new Builder(width === 16);
+  const build = new SheetBuilder(width === 16);
   const bits = build.switches(value, width, 0, (bit) => String(2 ** bit));
   const blocks = TURN + width + 2;
   for (let digit = 0; digit < width / 4; digit++) {
@@ -70,7 +70,7 @@ export function numberSheet(value: number, width: 4 | 8 | 16): LogicSheet {
 
 /** Two numbers of 4 or 8 bits, added or subtracted by a block, with a lamp for every bit. */
 export function sumSheet(a: number, b: number, width: 4 | 8, op: '+' | '-'): LogicSheet {
-  const build = new Builder(width === 8);
+  const build = new SheetBuilder(width === 8);
   const x = build.switches(a, width, 0, (bit) => `A${bit}`);
   const y = build.switches(b, width, width * 3, (bit) => `B${bit}`);
   const at = TURN + 2 * width + 2;
