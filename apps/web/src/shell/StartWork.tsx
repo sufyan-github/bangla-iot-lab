@@ -1,12 +1,13 @@
-import { LESSONS } from '@banglalab/lessons';
+import { LESSONS, REPAIRS } from '@banglalab/lessons';
 import { emptyCircuit, emptySheet } from '@banglalab/shared';
 import { translate } from '@banglalab/i18n';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { track } from '../account/usage';
-import { useVisitor } from '../account/visitor';
+import { needsAccount, useVisitor } from '../account/visitor';
 import { exampleContent, isExample } from '../home/examples';
 import { useLocale, useT } from '../i18n';
+import { FREE_REPAIRS } from '../lab/repair';
 import { lessonProjects, startLesson } from '../lessons/start';
 import { projectStore } from '../storage/projects';
 
@@ -78,6 +79,23 @@ export function TryExample() {
   return (
     <Suspense fallback={null}>
       <LabPage key={example} example={example} />
+    </Suspense>
+  );
+}
+
+/** /fix/<number>: a broken circuit to mend (D-169). The first few are open to visitors. */
+export function FixCircuit() {
+  const { number } = useParams();
+  const visitor = useVisitor();
+  const repair = REPAIRS[Number(number) - 1];
+  const closed = visitor && Number(number) > FREE_REPAIRS;
+  useEffect(() => {
+    if (closed) needsAccount('lesson', `/fix/${number}`);
+  }, [closed, number]);
+  if (!repair || closed) return <Navigate to="/lessons?stage=repair" replace />;
+  return (
+    <Suspense fallback={null}>
+      <LabPage key={repair.id} repair={repair} />
     </Suspense>
   );
 }

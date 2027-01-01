@@ -3649,3 +3649,26 @@ laptop and eighteen of a phone.
 - **Progress is as it was**, read from the lessons' own circuits. The address
   has the stage; old links to a lesson (`/lessons#…`) open its stage.
 - In a lesson, its number and "next lesson" follow the path too.
+
+## D-169 — Circuits to mend
+
+Chosen by the owner on 2 January 2027 from a sample. Students learn to build by
+copying; finding out why something does not work is the other half, and a meter
+is the tool for it.
+
+- **Ten broken circuits** (`packages/lessons/src/repairs.ts`), from a turned
+  LED to two faults at once, four of them with an UNO. They are opened in the
+  lab itself (`/fix/1` to `/fix/10`; the number, as a name would tell the
+  fault) and put right on the board.
+- **Mended is what the running circuit does**, not how it is wired, so any way
+  counts. Tests run each in the simulator: broken as it opens, working once
+  mended, and with two faults still broken when one is left.
+- **The lab keeps quiet**: its messages and the tutor, which name a fault at
+  once, are off until the circuit works. Help comes in three steps, the last
+  ringing the place, and each step costs a star of three.
+- **Two faults of the list were changed for what the lab has**: its button has
+  two legs, not four, so the fault is both wires on one leg; its rails are not
+  cut in the middle, so the battery is on the top rails and the circuit on the
+  bottom ones.
+- **Visitors may mend three**; the rest ask for a free account. The circuits
+  are not kept, and the stars stay in the browser (`banglalab.repairs`).

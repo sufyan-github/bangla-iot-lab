@@ -944,6 +944,98 @@ export const bn = {
   'glossary.open': 'শব্দকোষে দেখো',
   'home.lessons': 'কিটের পাঠ শুরু করো',
   'lessons.track.logic': 'ডিজিটাল লজিক',
+  // D-169: circuits to mend.
+  'repair.title': 'ভাঙা সার্কিট সারাও',
+  'repair.name': 'ভাঙা সার্কিট {n}',
+  'repair.about':
+    'প্রতিটা সার্কিটে একটা ভুল লুকানো আছে। চালু করো, মিটার দিয়ে মাপো, ভুলটা খুঁজে বোর্ডেই ঠিক করো।',
+  'repair.beside': '১০টা সার্কিট, মিটার দিয়ে ভুল খোঁজো।',
+  'repair.withUno': 'UNO আর প্রোগ্রামসহ',
+  'repair.needsAccount': 'ফ্রি অ্যাকাউন্ট লাগবে',
+  'repair.kept': 'কোনটা সারিয়েছ আর কয়টা তারা পেয়েছ, তা শুধু এই ব্রাউজারে থাকে।',
+  'repair.stars': '৩টার মধ্যে {n}টা তারা',
+  'repair.mended': 'সারিয়ে ফেলেছ!',
+  'repair.help': 'একটু সাহায্য',
+  'repair.moreHelp': 'আরও সাহায্য',
+  'repair.again': 'শুরু থেকে',
+  'repair.run': 'আগে সার্কিট চালু করো, দেখো কী হয়।',
+  'repair.measure':
+    'মিটার প্রোব বেছে নাও, তারপর ছিদ্রে ট্যাপ করে ভোল্টেজ মাপো। ভুল পেলে তার বা পার্ট সরিয়ে ঠিক করো।',
+  'repair.next': 'পরের সার্কিট',
+  'repair.all': 'সব ভাঙা সার্কিট',
+  'repair.quiet': 'ভাঙা সার্কিটে ল্যাব নিজে ভুলটা বলে দেয় না। সার্কিট চালু করে মিটারের প্রোব দিয়ে মাপো।',
+  'repair.goal.lit': 'LED ভালোভাবে জ্বলবে',
+  'repair.goal.dark': 'LED নিভবেও',
+  'repair.goal.pressed-lit': 'বোতাম চাপলে LED জ্বলবে',
+  'repair.goal.released-dark': 'ছাড়লে LED নিভে থাকবে',
+  'repair.goal.spins': 'মোটর ঘুরবে',
+  'repair.goal.stops': 'মোটর থামবেও',
+  'repair.goal.distance': 'সিরিয়াল মনিটরে ঠিক দূরত্ব আসবে',
+  'repair.led-turned.story': 'সব জোড়া লাগানো, ব্যাটারিও ভালো। তবু LED জ্বলছে না।',
+  'repair.led-turned.help1': 'LED-র দুই পায়ের কলাম মাপো। কোন পাশে ভোল্টেজ বেশি?',
+  'repair.led-turned.help2':
+    'LED-র দুই পাশে প্রায় 9 V-এর তফাত, তবু কারেন্ট নেই। LED কি যেকোনো দিকে কারেন্ট নেয়?',
+  'repair.led-turned.help3': 'LED-র লম্বা পা (+) ব্যাটারির + দিকে থাকতে হয়। LED-টা বেছে ঘুরিয়ে দাও।',
+  'repair.led-turned.was': 'LED উল্টো বসানো ছিল। কারেন্ট শুধু + পা থেকে − পায়ের দিকে যায়।',
+  'repair.next-row.story': 'কাল জ্বলছিল। তার খুলে আবার লাগানোর পর থেকে জ্বলছে না।',
+  'repair.next-row.help1': 'LED-র − পায়ের কলামটা মাপো, তারপর তার পাশেরটা।',
+  'repair.next-row.help2': '0 V আছে কালো তারের কলামে। LED-র পা কি সেই কলামেই?',
+  'repair.next-row.help3':
+    'পাশাপাশি দুই কলাম একে অন্যের সাথে জোড়া নয়। কালো তারটা LED-র পায়ের কলামে আনো।',
+  'repair.next-row.was': 'কালো তার এক কলাম পাশে ছিল, তাই ব্যাটারিতে ফেরার পথটা কাটা ছিল।',
+  'repair.big-resistor.story': 'LED জ্বলে, কিন্তু এত মৃদু যে প্রায় দেখাই যায় না।',
+  'repair.big-resistor.help1': 'রেজিস্টরের দুই পাশ মাপো। কত ভোল্ট রেজিস্টরেই আটকে যাচ্ছে?',
+  'repair.big-resistor.help2': 'পথ ঠিক আছে, কিন্তু কারেন্ট খুব কম। কারেন্ট কমায় কোন জিনিসটা?',
+  'repair.big-resistor.help3':
+    'রেজিস্টরটা বেছে মান দেখো: 100 kΩ। 9 V-এ একটা LED-র জন্য 330 বা 470 Ω-ই যথেষ্ট।',
+  'repair.big-resistor.was': 'রেজিস্টর ছিল 100 kΩ, দরকারের প্রায় ৩০০ গুণ। তাই কারেন্ট প্রায় ছিলই না।',
+  'repair.same-row.story': 'LED, রেজিস্টর, তার সবই আছে। তবু LED জ্বলছে না।',
+  'repair.same-row.help1': 'LED-র দুই পা মাপো, একটায় লাল আর একটায় কালো প্রোব দিয়ে। তফাত কত?',
+  'repair.same-row.help2': 'LED-র দুই পায়ে একই ভোল্টেজ। কখন দুই জায়গায় সব সময় একই ভোল্টেজ থাকে?',
+  'repair.same-row.help3':
+    'একই কলামের পাঁচটা ছিদ্র ভেতরে জোড়া। LED-র − পা পাশের কলামে সরাও, যেখানে কালো তার আছে।',
+  'repair.same-row.was':
+    'LED-র দুই পা একই কলামে ছিল, মানে দুটো পা একই তারে। তাই LED-র ভেতর দিয়ে কারেন্ট যেত না।',
+  'repair.button-side.story': 'বোতাম না চাপলেও LED জ্বলে থাকে। চাপলে কিছুই বদলায় না।',
+  'repair.button-side.help1':
+    'কারেন্টের পথটা আঙুল দিয়ে অনুসরণ করো: হলুদ তার থেকে সবুজ তারে কোন পথে যায়?',
+  'repair.button-side.help2': 'হলুদ আর সবুজ তার একই কলামে। বোতামের অন্য পায়ে কী লাগানো আছে?',
+  'repair.button-side.help3':
+    'সবুজ তারের মাথাটা বোতামের অন্য পায়ের কলামে সরাও। তখন কারেন্টকে বোতাম পার হতে হবে।',
+  'repair.button-side.was': 'দুটো তারই বোতামের একই পায়ে ছিল। কারেন্ট বোতাম এড়িয়ে চলে যাচ্ছিল।',
+  'repair.other-rail.story': 'ব্যাটারি লাগানো, সার্কিটও ঠিকঠাক জোড়া। তবু কোথাও বিদ্যুৎ নেই।',
+  'repair.other-rail.help1': 'লাল রেইল দুটো আলাদা করে মাপো: ওপরেরটা আর নিচেরটা।',
+  'repair.other-rail.help2': 'ওপরের রেইলে 9 V, নিচেরটায় কিছু নেই। সার্কিট কোনটা থেকে বিদ্যুৎ নিচ্ছে?',
+  'repair.other-rail.help3': 'ওপরের আর নিচের রেইল ভেতরে জোড়া নয়। + থেকে + আর − থেকে − দুটো তার দাও।',
+  'repair.other-rail.was':
+    'ব্যাটারি ছিল ওপরের রেইলে, সার্কিট নিচের রেইলে। দুই দিকের রেইল আলাদা, তার দিয়ে জুড়তে হয়।',
+  'repair.two-grounds.story':
+    'UNO-র প্রোগ্রাম মোটর চালু-বন্ধ করার কথা। প্রোগ্রাম চলছে, ব্যাটারিও ভালো, মোটর ঘোরে না।',
+  'repair.two-grounds.help1': 'UNO-র GND আর ব্যাটারির −: এ দুটোর মাঝে কোনো তার আছে?',
+  'repair.two-grounds.help2':
+    'UNO পিনে 5 V দিচ্ছে, কিন্তু কার তুলনায়? ট্রানজিস্টরের কাছে সেই 5 V-এর কোনো মানে আছে?',
+  'repair.two-grounds.help3': 'UNO-র GND থেকে নীল (−) রেইলে একটা তার দাও।',
+  'repair.two-grounds.was':
+    'UNO আর ব্যাটারির GND আলাদা ছিল। দুটো উৎস একসাথে কাজ করলে GND এক করতে হয়।',
+  'repair.other-pin.story': 'UNO-র নিজের ছোট LED জ্বলছে-নিভছে, কিন্তু ব্রেডবোর্ডের LED চুপ।',
+  'repair.other-pin.help1': 'প্রোগ্রাম তো চলছে। কোড খুলে দেখো কোন পিনের কথা লেখা।',
+  'repair.other-pin.help2': 'প্রোগ্রাম চালায় ১৩ নম্বর পিন। হলুদ তারটা কোন পিনে?',
+  'repair.other-pin.help3': 'হলুদ তারের মাথাটা UNO-র 12 থেকে 13-তে সরাও।',
+  'repair.other-pin.was': 'প্রোগ্রাম চালাত ১৩ নম্বর পিন, তার ছিল ১২-তে। কোড আর তার এক পিনেই হতে হয়।',
+  'repair.no-power.story':
+    'দূরত্ব মাপার সেন্সর সব সময় ০ দেখায়। সিরিয়াল মনিটরে ৪০ সেমির কাছাকাছি আসার কথা।',
+  'repair.no-power.help1': 'সেন্সরের চারটা পা। প্রতিটা পায়ে তার আছে কি না গুনে দেখো।',
+  'repair.no-power.help2': 'VCC পায়ের কলামটা মাপো। সেন্সর চলতে কত ভোল্ট লাগে?',
+  'repair.no-power.help3': 'লাল (+) রেইল থেকে সেন্সরের VCC-র কলামে একটা তার দাও।',
+  'repair.no-power.was': 'সেন্সরের VCC-তে তার ছিল না, মানে সেন্সর বিদ্যুৎই পাচ্ছিল না।',
+  'repair.two-faults.story': 'বোতাম চাপলে LED জ্বলার কথা। চাপলেও কিছু হয় না। এখানে ভুল কিন্তু দুটো!',
+  'repair.two-faults.help1':
+    'দুটো পথ আলাদা করে দেখো: একটা LED-র, একটা বোতামের। আগে LED-র দিকটা মাপো।',
+  'repair.two-faults.help2':
+    'প্রোগ্রাম অপেক্ষা করে বোতাম চাপলে পিন 2 কখন LOW হবে। বোতামের অন্য পা এখন কোন রেইলে?',
+  'repair.two-faults.help3': 'LED ঘুরিয়ে দাও, আর বোতামের তারটা লাল রেইল থেকে নীল (−) রেইলে সরাও।',
+  'repair.two-faults.was':
+    'LED উল্টো ছিল, আর বোতাম জোড়া ছিল + এর সাথে। একটা সারালেও অন্যটার জন্য চলত না।',
   'lessons.trackProgress': '{total}টার {done}টা শেষ',
   // D-168: the lessons as a path.
   'lesson.place': '{stage}: {total}টার {n} নম্বর',
@@ -3232,6 +3324,122 @@ export const en: Record<MessageKey, string> = {
   'glossary.open': 'Open in the glossary',
   'home.lessons': 'Start the kit lessons',
   'lessons.track.logic': 'Digital logic',
+  // D-169: circuits to mend.
+  'repair.title': 'Mend the circuit',
+  'repair.name': 'Broken circuit {n}',
+  'repair.about':
+    'Each circuit has a fault hidden in it. Run it, measure with the meter, find the fault and put it right on the board.',
+  'repair.beside': 'Ten circuits: find the fault with the meter.',
+  'repair.withUno': 'With an UNO and a program',
+  'repair.needsAccount': 'Needs a free account',
+  'repair.kept': 'What you have mended and the stars you got are kept in this browser alone.',
+  'repair.stars': '{n} of 3 stars',
+  'repair.mended': 'You mended it!',
+  'repair.help': 'A little help',
+  'repair.moreHelp': 'More help',
+  'repair.again': 'Start again',
+  'repair.run': 'Run the circuit first and see what happens.',
+  'repair.measure':
+    'Take the meter probe and tap holes to measure the voltage. Then move a wire or a part to put it right.',
+  'repair.next': 'Next circuit',
+  'repair.all': 'All broken circuits',
+  'repair.quiet':
+    'With a broken circuit the lab does not say what is wrong. Run it and measure with the meter’s probes.',
+  'repair.goal.lit': 'The LED is brightly lit',
+  'repair.goal.dark': 'The LED goes dark too',
+  'repair.goal.pressed-lit': 'Pressing the button lights the LED',
+  'repair.goal.released-dark': 'Let go, the LED is dark',
+  'repair.goal.spins': 'The motor turns',
+  'repair.goal.stops': 'The motor stops too',
+  'repair.goal.distance': 'The serial monitor shows the right distance',
+  'repair.led-turned.story': 'Everything is joined and the battery is good. Still the LED is dark.',
+  'repair.led-turned.help1':
+    'Measure the columns of the LED’s two legs. Which side has the higher voltage?',
+  'repair.led-turned.help2':
+    'There is nearly 9 V across the LED, and still no current. Does an LED take current either way?',
+  'repair.led-turned.help3':
+    'An LED’s long leg (+) goes towards the battery’s +. Choose the LED and turn it.',
+  'repair.led-turned.was':
+    'The LED was in backwards. Current goes only from its + leg to its − leg.',
+  'repair.next-row.story':
+    'It worked yesterday. Since a wire was taken out and put back, it is dark.',
+  'repair.next-row.help1': 'Measure the column of the LED’s − leg, and then the one beside it.',
+  'repair.next-row.help2': 'The black wire’s column is at 0 V. Is the LED’s leg in that column?',
+  'repair.next-row.help3':
+    'Two columns side by side are not joined. Bring the black wire to the column of the LED’s leg.',
+  'repair.next-row.was':
+    'The black wire was one column away, so there was no way back to the battery.',
+  'repair.big-resistor.story': 'The LED is lit, but so dimly that it hardly shows.',
+  'repair.big-resistor.help1':
+    'Measure both sides of the resistor. How many volts does the resistor take?',
+  'repair.big-resistor.help2':
+    'The way round is whole, but the current is very small. What makes a current smaller?',
+  'repair.big-resistor.help3':
+    'Choose the resistor and look at its value: 100 kΩ. For one LED on 9 V, 330 or 470 Ω is enough.',
+  'repair.big-resistor.was':
+    'The resistor was 100 kΩ, some 300 times what is needed, so there was hardly any current.',
+  'repair.same-row.story':
+    'The LED, the resistor and the wires are all there. Still the LED is dark.',
+  'repair.same-row.help1':
+    'Measure across the LED, the red probe on one leg and the black on the other. What is the difference?',
+  'repair.same-row.help2':
+    'Both legs of the LED are at the same voltage. When are two places always at one voltage?',
+  'repair.same-row.help3':
+    'The five holes of a column are joined inside. Move the LED’s − leg to the next column, where the black wire is.',
+  'repair.same-row.was':
+    'Both legs of the LED were in one column, as if on one wire, so no current went through it.',
+  'repair.button-side.story':
+    'The LED is lit without the button being pressed, and pressing changes nothing.',
+  'repair.button-side.help1':
+    'Follow the current with a finger: how does it get from the yellow wire to the green one?',
+  'repair.button-side.help2':
+    'The yellow and the green wire are in one column. What is on the button’s other leg?',
+  'repair.button-side.help3':
+    'Move the end of the green wire to the column of the button’s other leg. Then the current has to cross the button.',
+  'repair.button-side.was':
+    'Both wires were on the same leg of the button, and the current went past it.',
+  'repair.other-rail.story':
+    'The battery is on and the circuit is well joined. Still there is no power anywhere in it.',
+  'repair.other-rail.help1':
+    'Measure the two red rails one by one: the top one and the bottom one.',
+  'repair.other-rail.help2':
+    'The top rail has 9 V and the bottom one nothing. Which one does the circuit take its power from?',
+  'repair.other-rail.help3':
+    'The top and bottom rails are not joined inside. Put in two wires: + to +, and − to −.',
+  'repair.other-rail.was':
+    'The battery was on the top rails and the circuit on the bottom ones. They are apart until wires join them.',
+  'repair.two-grounds.story':
+    'The UNO’s program should switch the motor on and off. It runs, the battery is good, and the motor stands still.',
+  'repair.two-grounds.help1': 'The UNO’s GND and the battery’s −: is there a wire between them?',
+  'repair.two-grounds.help2':
+    'The UNO gives 5 V on its pin, but above what? Does that 5 V mean anything to the transistor?',
+  'repair.two-grounds.help3': 'Put a wire from the UNO’s GND to the blue (−) rail.',
+  'repair.two-grounds.was':
+    'The UNO and the battery had separate grounds. Two supplies that work together need their grounds joined.',
+  'repair.other-pin.story':
+    'The UNO’s own small LED blinks, but the one on the breadboard does nothing.',
+  'repair.other-pin.help1': 'The program does run. Open the code and see which pin it names.',
+  'repair.other-pin.help2': 'The program drives pin 13. Which pin is the yellow wire on?',
+  'repair.other-pin.help3': 'Move the end of the yellow wire from 12 to 13 on the UNO.',
+  'repair.other-pin.was':
+    'The program drove pin 13 and the wire was on 12. The code and the wire must name the same pin.',
+  'repair.no-power.story':
+    'The distance sensor always says 0. The serial monitor should show about 40 cm.',
+  'repair.no-power.help1': 'The sensor has four legs. Count whether each of them has a wire.',
+  'repair.no-power.help2':
+    'Measure the column of the VCC leg. How many volts does the sensor need to work?',
+  'repair.no-power.help3': 'Put a wire from the red (+) rail to the column of the sensor’s VCC.',
+  'repair.no-power.was': 'There was no wire to the sensor’s VCC, so it had no power at all.',
+  'repair.two-faults.story':
+    'Pressing the button should light the LED. Nothing happens. And there are two faults here!',
+  'repair.two-faults.help1':
+    'Look at the two paths one at a time: the LED’s and the button’s. Measure the LED’s first.',
+  'repair.two-faults.help2':
+    'The program waits for pin 2 to go LOW when the button is pressed. Which rail is the button’s other leg on?',
+  'repair.two-faults.help3':
+    'Turn the LED, and move the button’s wire from the red rail to the blue (−) one.',
+  'repair.two-faults.was':
+    'The LED was in backwards, and the button went to +. With one put right, the other still stopped it.',
   'lessons.trackProgress': '{done} of {total} finished',
   // D-168: the lessons as a path.
   'lesson.place': '{stage}: {n} of {total}',

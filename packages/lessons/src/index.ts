@@ -8,6 +8,7 @@ export * from './checks';
 export * from './schema';
 export * from './glossary';
 export * from './hints';
+export * from './repairs';
 export * from './sketch-pins';
 
 /**

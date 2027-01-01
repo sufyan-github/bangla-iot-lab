@@ -57,6 +57,7 @@ import {
 } from './geometry';
 import { slackMiddle, squareTurns, wirePath } from './parts';
 import { useRunCheckPlaces } from '../lessons/RunCheck';
+import { useRepairPlaces } from './repair';
 import { useTutorPlaces } from './Tutor';
 import { PartIcon, WireStyleIcon } from './Palette';
 import { boxOfAdded, withPart, withPartAt } from './placing';
@@ -186,7 +187,8 @@ export function Canvas() {
   const runCheckPlaces = useRunCheckPlaces();
   // And where the tutor's hint points, once asked where (D-116).
   const hintPlaces = useTutorPlaces();
-  const pointedAt = [...new Set([...runCheckPlaces, ...hintPlaces])];
+  const repairPlaces = useRepairPlaces();
+  const pointedAt = [...new Set([...runCheckPlaces, ...hintPlaces, ...repairPlaces])];
   const wireStyle = useLab((s) => s.wireStyle);
   const selectedId = useLab((s) => s.selectedId);
   const wireStart = useLab((s) => s.wireStart);

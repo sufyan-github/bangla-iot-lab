@@ -4,6 +4,8 @@ import { track } from '../account/usage';
 import { useLessonState } from '../lessons/progress';
 import { exampleContent, type ExampleId } from '../home/examples';
 import { projectStore, type ProjectRecord } from '../storage/projects';
+import type { Repair } from '@banglalab/lessons';
+import { repairContent, useRepair } from './repair';
 import { useLab } from './store';
 
 /*
@@ -14,20 +16,21 @@ import { useLab } from './store';
 
 const SAVE_DELAY_MS = 400;
 
-/** What an example is called in the store; it is never kept, so no project has this id. */
+/** What an example or a broken circuit is called in the store; neither is ever kept, so no project has this id. */
 const EXAMPLE_ID = 'example';
 
 /**
  * Opens the project in the URL, or an example for a visitor to run as it is
- * (D-150), and closes it when the page is left.
+ * (D-150), or a broken circuit to mend (D-169); and closes it when the page is left.
  */
-export function useProject(id: string | undefined, example?: ExampleId) {
+export function useProject(id: string | undefined, example?: ExampleId, repair?: Repair) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing'>('loading');
   useEffect(() => {
     let cancelled = false;
     setStatus('loading');
-    const found: Promise<ProjectRecord | undefined> = example
-      ? exampleContent(example).then((content) => ({
+    const content = example ? exampleContent(example) : repair ? repairContent(repair) : undefined;
+    const found: Promise<ProjectRecord | undefined> = content
+      ? content.then((content) => ({
           ...content,
           id: EXAMPLE_ID,
           createdAt: 0,
@@ -40,6 +43,7 @@ export function useProject(id: string | undefined, example?: ExampleId) {
         if (cancelled) return;
         if (project) {
           useLab.getState().open(project, example !== undefined);
+          if (repair) useRepair.getState().open(repair);
           useLessonState.getState().open(project.id, project.lesson);
           if (project.lesson) track('lesson-open', project.lesson.id);
         }
@@ -49,8 +53,9 @@ export function useProject(id: string | undefined, example?: ExampleId) {
       cancelled = true;
       useLab.getState().close();
       useLessonState.getState().close();
+      useRepair.getState().close();
     };
-  }, [id, example]);
+  }, [id, example, repair]);
   return status;
 }
 

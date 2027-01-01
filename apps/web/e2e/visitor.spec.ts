@@ -456,3 +456,25 @@ test('digital devices are open to all; running one on the sheet asks, and it com
   await expect(page.getByTestId('logic-devices-tab')).toHaveAttribute('data-device', 'decoder');
   await expect(page.getByTestId('device-out-D7')).toBeVisible();
 });
+
+test('the first broken circuits are open to all, and the rest ask for an account (D-169)', async ({
+  page,
+}) => {
+  await page.goto('/lessons?stage=repair');
+  await page.getByTestId('repair-open-4').click();
+  await expect(prompt(page)).toBeVisible();
+  await expect(page.getByTestId('prompt-new')).toHaveAttribute('href', /next=%2Ffix%2F4$/);
+  await page.getByTestId('prompt-later').click();
+  // By its address too.
+  await page.goto('/fix/4');
+  await expect(prompt(page)).toBeVisible();
+  await expect(page).toHaveURL('/lessons?stage=repair');
+
+  // A free one may be changed without being asked.
+  await page.goto('/fix/1');
+  await page.getByTestId('run').click();
+  await page.locator('[data-hit="LED1"]').click();
+  await page.getByTestId('flip').first().click();
+  await expect(page.getByTestId('repair')).toHaveAttribute('data-mended', 'true');
+  await expect(prompt(page)).toBeHidden();
+});

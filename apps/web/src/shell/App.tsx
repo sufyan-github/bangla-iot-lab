@@ -7,7 +7,7 @@ import { AccountPrompt } from '../account/AccountPrompt';
 import { NEEDS_ACCOUNT, useVisitor } from '../account/visitor';
 import { PrivacyPage } from './PrivacyPage';
 import { SignInWall } from './SignInWall';
-import { StartWork, TryExample } from './StartWork';
+import { FixCircuit, StartWork, TryExample } from './StartWork';
 import { sendUsage, startUsage, track } from '../account/usage';
 import { useLocale, useT } from '../i18n';
 import { THEME_ORDER, useTheme, type ThemeChoice } from '../theme';
@@ -89,7 +89,7 @@ function Header() {
   // The menu closes when a page is chosen.
   useEffect(() => setMenu(false), [pathname]);
   // In the lab on a phone, the lab's own bar (with its way back) takes this one's place.
-  const inLab = pathname.startsWith('/lab/') || pathname.startsWith('/try/');
+  const inLab = /^\/(lab|try|fix)\//.test(pathname);
   const visitor = useVisitor();
   const link = ({ isActive }: { isActive: boolean }) =>
     `flex min-h-11 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap lg:max-xl:px-1.5 ${
@@ -305,6 +305,7 @@ export function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/lab/:projectId" element={<LabPage />} />
             <Route path="/try/:example" element={<TryExample />} />
+            <Route path="/fix/:number" element={<FixCircuit />} />
             <Route path="/start/:what/:id?" element={<StartWork />} />
             <Route path="/lessons" element={<LessonsPage />} />
             <Route path="/glossary" element={<GlossaryPage />} />

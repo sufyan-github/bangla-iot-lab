@@ -24,13 +24,15 @@ import { SignalsPanel } from './SignalsPanel';
 import { BlePanel } from './BlePanel';
 import { IotPanel } from './IotPanel';
 import { WebPanel } from './WebPanel';
-import { checkStep } from '@banglalab/lessons';
+import { checkStep, type Repair } from '@banglalab/lessons';
 
 /** The logic sheet is loaded when it is first opened, so the lab itself opens sooner. */
 const SheetView = lazy(() => import('./SheetView').then((m) => ({ default: m.SheetView })));
 import { LessonPanel } from '../lessons/LessonPanel';
 import { RunCheckCard, useRunCheckWatch } from '../lessons/RunCheck';
 import { TutorButton, TutorCard, useTutorWatch } from './Tutor';
+import { RepairStrip } from './RepairStrip';
+import { useRepair, useRepairWatch } from './repair';
 import { TimeControls } from './TimeControls';
 import { useLessonState } from '../lessons/progress';
 import { setBuzzing } from './sound';
@@ -433,11 +435,14 @@ const TAB_LABELS = {
   network: 'network.tab',
 } as const;
 
-/** The lab, on the circuit in the address; or on an example, for a visitor to run as it is (D-150). */
-export function LabPage({ example }: { example?: ExampleId }) {
+/**
+ * The lab, on the circuit in the address; or on an example, for a visitor to run as it is (D-150);
+ * or on a broken circuit to mend, where the lab does not tell what is wrong (D-169).
+ */
+export function LabPage({ example, repair }: { example?: ExampleId; repair?: Repair }) {
   const { projectId } = useParams();
-  const status = useProject(projectId, example);
-  useAutosave(status === 'ready' && !example);
+  const status = useProject(projectId, example, repair);
+  useAutosave(status === 'ready' && !example && !repair);
   // An example opens switched on: seeing it work is what the visitor came for.
   useEffect(() => {
     if (example && status === 'ready') useLab.getState().setRunning(true);
@@ -447,6 +452,9 @@ export function LabPage({ example }: { example?: ExampleId }) {
   useLessonChecks();
   useRunCheckWatch();
   useTutorWatch();
+  useRepairWatch();
+  const mended = useRepair((s) => s.mended);
+  const measuring = useLab((s) => s.meter.red !== null || s.meter.black !== null);
   const hasLesson = useLessonState((s) => s.lesson !== null);
 
   const name = useLab((s) => s.name);
@@ -500,7 +508,8 @@ export function LabPage({ example }: { example?: ExampleId }) {
   );
   const [networkView, setNetworkView] = useState<'web' | 'iot' | 'ble'>('web');
   const canvasOnly = useWorkspace((s) => s.canvasOnly);
-  const messages = useLab((s) => s.result?.diagnostics.length ?? 0);
+  const found = useLab((s) => s.result?.diagnostics.length ?? 0);
+  const messages = repair && !mended ? 0 : found;
   const panelRef = useRef<HTMLElement>(null);
   const wide = useWide();
   /** On a phone: the parts, as a sheet over the board. */
@@ -553,28 +562,29 @@ export function LabPage({ example }: { example?: ExampleId }) {
       className="flex shrink-0 gap-0.5 rounded-xl bg-paper p-1 shadow-[var(--shadow-raised)] lg:shadow-none"
     >
       {/* An example has nothing on its logic sheet, and drawing there is a change. */}
-      {(example ? (['board', 'diagram'] as const) : (['board', 'diagram', 'sheet'] as const)).map(
-        (id) => (
-          <button
-            key={id}
-            type="button"
-            data-testid={`view-${id}`}
-            aria-pressed={view === id}
-            onClick={() => setView(id)}
-            className={`min-h-9 rounded-lg px-3 text-sm font-semibold ${
-              view === id ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft hover:text-ink'
-            }`}
-          >
-            {t(
-              id === 'board'
-                ? 'lab.viewBoard'
-                : id === 'diagram'
-                  ? 'lab.viewDiagram'
-                  : 'lab.viewSheet',
-            )}
-          </button>
-        ),
-      )}
+      {(example || repair
+        ? (['board', 'diagram'] as const)
+        : (['board', 'diagram', 'sheet'] as const)
+      ).map((id) => (
+        <button
+          key={id}
+          type="button"
+          data-testid={`view-${id}`}
+          aria-pressed={view === id}
+          onClick={() => setView(id)}
+          className={`min-h-9 rounded-lg px-3 text-sm font-semibold ${
+            view === id ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft hover:text-ink'
+          }`}
+        >
+          {t(
+            id === 'board'
+              ? 'lab.viewBoard'
+              : id === 'diagram'
+                ? 'lab.viewDiagram'
+                : 'lab.viewSheet',
+          )}
+        </button>
+      ))}
     </div>
   );
 
@@ -686,7 +696,16 @@ export function LabPage({ example }: { example?: ExampleId }) {
         </>
       ) : (
         <>
-          <Messages />
+          {repair && !mended ? (
+            <p
+              className="border-b border-line p-4 text-sm text-ink-soft"
+              data-testid="repair-quiet"
+            >
+              {t('repair.quiet')}
+            </p>
+          ) : (
+            <Messages />
+          )}
           <Meter />
           <Inspector />
           <TruthTablePanel />
@@ -706,21 +725,23 @@ export function LabPage({ example }: { example?: ExampleId }) {
         {/* One bar: the way back, the name, the view (on a wide screen), the save state and Run. */}
         <div className="flex h-14 shrink-0 items-center gap-2 bg-surface px-2 lg:gap-3 lg:px-3">
           <Link
-            to="/"
-            aria-label={t('lab.back')}
+            to={repair ? '/lessons?stage=repair' : '/'}
+            aria-label={t(repair ? 'repair.all' : 'lab.back')}
             className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-ink-soft hover:bg-paper hover:text-ink lg:w-auto lg:px-2"
           >
             <span aria-hidden className="text-xl leading-none lg:hidden">
               ‹
             </span>
-            <span className="hidden text-sm font-medium lg:inline">‹ {t('lab.back')}</span>
+            <span className="hidden text-sm font-medium lg:inline">
+              ‹ {t(repair ? 'repair.all' : 'lab.back')}
+            </span>
           </Link>
           <input
             aria-label={t('lab.nameLabel')}
             data-testid="project-name"
             value={name}
             maxLength={80}
-            readOnly={example !== undefined}
+            readOnly={example !== undefined || repair !== undefined}
             onChange={(event) => setName(event.target.value)}
             className="min-h-11 min-w-0 flex-1 truncate rounded-lg border-2 border-transparent bg-transparent px-2 text-base font-semibold hover:border-line focus:border-line lg:text-lg"
           />
@@ -769,7 +790,7 @@ export function LabPage({ example }: { example?: ExampleId }) {
               </span>
               <span className="max-sm:sr-only">{t('visitor.makeOwn')}</span>
             </button>
-          ) : (
+          ) : repair ? null : (
             <span
               data-testid="save-state"
               data-state={saveState}
@@ -797,7 +818,8 @@ export function LabPage({ example }: { example?: ExampleId }) {
               <span className="max-md:sr-only">{t('lab.sound')}</span>
             </button>
           )}
-          <TutorButton />
+          {/* A broken circuit has help of its own, which does not name the fault at once. */}
+          {!repair && <TutorButton />}
           {wide ? (
             <button
               type="button"
@@ -816,6 +838,7 @@ export function LabPage({ example }: { example?: ExampleId }) {
 
         {/* The breadboard's two rails, as under every page's title. */}
         <span aria-hidden className="rails shrink-0" />
+        {repair && <RepairStrip />}
 
         <div className="flex min-h-0 flex-1">
           {/* The parts, as a narrow rail beside the board that opens while it is in use. */}
@@ -847,7 +870,8 @@ export function LabPage({ example }: { example?: ExampleId }) {
             {/* What to do next: low on the board, clear of the breadboard's top rows. */}
             {wide && (
               <div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[calc(100%-12rem)]">
-                {view === 'board' && <CanvasHint />}
+                {/* The meter's reading is in the same corner, and comes first. */}
+                {view === 'board' && !measuring && <CanvasHint />}
                 {view === 'diagram' && (
                   <p className="rounded-[var(--radius-control)] bg-surface/95 px-3 py-1.5 text-sm text-ink-soft shadow-[var(--shadow-raised)]">
                     {t('diagram.hint')}

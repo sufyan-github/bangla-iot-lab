@@ -20,6 +20,7 @@ import {
   stageOf,
   type Stage,
 } from './path';
+import { RepairList } from './RepairList';
 import { lessonIcon, lessonInHand } from './ResumeLesson';
 import { lessonProjects, startLesson } from './start';
 
@@ -78,6 +79,8 @@ export function LessonsPage() {
     stageOf(named) ??
     (next && stageOf(next.id)) ??
     STAGES.at(-1)!;
+  /** The broken circuits, beside the path like the logic lessons (D-169). */
+  const repairs = params.get('stage') === 'repair';
   const [opened, setOpened] = useState<{ stage: string; more: boolean } | null>(null);
   // Open from the start when the lesson linked to, or the one in hand, is among them.
   const more =
@@ -170,50 +173,54 @@ export function LessonsPage() {
           <ol className="relative grid grid-cols-5">
             {STAGES.map((s) => (
               <li key={s.id}>
-                <Stop stage={s} chosen={s === stage} done={finishedOf(lessonsOf(s))} />
+                <Stop stage={s} chosen={!repairs && s === stage} done={finishedOf(lessonsOf(s))} />
               </li>
             ))}
           </ol>
         </nav>
 
-        <section aria-labelledby="stage-title" data-testid="stage" data-stage={stage.id}>
-          <div className="mb-4">
-            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              <h2 id="stage-title" className="text-2xl font-bold">
-                {index >= 0
-                  ? t('lessons.stageN', {
-                      n: number(index + 1),
-                      name: t(`lessons.stage.${stage.id}`),
-                    })
-                  : t(`lessons.stage.${stage.id}`)}
-              </h2>
-              <span className="text-sm text-ink-soft tabular-nums">
-                {progress(lessonsOf(stage))}
-              </span>
+        {repairs ? (
+          <RepairList />
+        ) : (
+          <section aria-labelledby="stage-title" data-testid="stage" data-stage={stage.id}>
+            <div className="mb-4">
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <h2 id="stage-title" className="text-2xl font-bold">
+                  {index >= 0
+                    ? t('lessons.stageN', {
+                        n: number(index + 1),
+                        name: t(`lessons.stage.${stage.id}`),
+                      })
+                    : t(`lessons.stage.${stage.id}`)}
+                </h2>
+                <span className="text-sm text-ink-soft tabular-nums">
+                  {progress(lessonsOf(stage))}
+                </span>
+              </div>
+              <p className="mt-1 max-w-2xl text-ink-soft">{t(`lessons.stageAbout.${stage.id}`)}</p>
             </div>
-            <p className="mt-1 max-w-2xl text-ink-soft">{t(`lessons.stageAbout.${stage.id}`)}</p>
-          </div>
 
-          {list(stage.core, 1)}
-          {stage.more.length > 0 && (
-            <div className="mt-3 space-y-3">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                data-testid="stage-more"
-                aria-expanded={more}
-                onClick={() => setOpened({ stage: stage.id, more: !more })}
-              >
-                {more
-                  ? t('lessons.lessLessons')
-                  : t('lessons.moreLessons', { count: number(stage.more.length) })}
-              </button>
-              {more && list(stage.more, stage.core.length + 1)}
-            </div>
-          )}
-        </section>
+            {list(stage.core, 1)}
+            {stage.more.length > 0 && (
+              <div className="mt-3 space-y-3">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  data-testid="stage-more"
+                  aria-expanded={more}
+                  onClick={() => setOpened({ stage: stage.id, more: !more })}
+                >
+                  {more
+                    ? t('lessons.lessLessons')
+                    : t('lessons.moreLessons', { count: number(stage.more.length) })}
+                </button>
+                {more && list(stage.more, stage.core.length + 1)}
+              </div>
+            )}
+          </section>
+        )}
 
-        {stage.id !== 'projects' && stage.id !== 'logic' && (
+        {!repairs && stage.id !== 'projects' && stage.id !== 'logic' && (
           <p className="mt-5 rounded-[var(--radius-card)] bg-sunk p-4" data-testid="path-ready">
             {ready.length === 0 ? (
               t('lessons.readyNone')
@@ -236,25 +243,43 @@ export function LessonsPage() {
           </p>
         )}
 
-        <Link
-          to="/lessons?stage=logic"
-          aria-current={stage === LOGIC_STAGE ? 'true' : undefined}
-          data-testid="path-stop-logic"
-          className={`mt-5 flex items-center gap-4 rounded-[var(--radius-card)] border-2 bg-surface p-4 ${
-            stage === LOGIC_STAGE ? 'border-accent' : 'border-line hover:border-line-strong'
-          }`}
-        >
-          <PartIcon type="logic" size={30} />
-          <span className="min-w-0">
-            <span className="block font-semibold">{t('lessons.stage.logic')}</span>
-            <span className="block text-sm text-ink-soft">
-              {t('lessons.logicBeside')} {progress(LOGIC_STAGE.core)}
-            </span>
-          </span>
-        </Link>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <Beside
+            id="logic"
+            chosen={!repairs && stage === LOGIC_STAGE}
+            name={t('lessons.stage.logic')}
+            about={`${t('lessons.logicBeside')} ${progress(LOGIC_STAGE.core)}`}
+          />
+          <Beside
+            id="repair"
+            chosen={repairs}
+            name={t('repair.title')}
+            about={t('repair.beside')}
+          />
+        </div>
         <p className="mt-6 text-sm text-ink-soft">{t('lessons.licence')}</p>
       </div>
     </main>
+  );
+}
+
+/** Something beside the path: a course or a game of its own. */
+function Beside(props: { id: 'logic' | 'repair'; chosen: boolean; name: string; about: string }) {
+  return (
+    <Link
+      to={`/lessons?stage=${props.id}`}
+      aria-current={props.chosen ? 'true' : undefined}
+      data-testid={`path-stop-${props.id}`}
+      className={`flex items-center gap-4 rounded-[var(--radius-card)] border-2 bg-surface p-4 ${
+        props.chosen ? 'border-accent' : 'border-line hover:border-line-strong'
+      }`}
+    >
+      <PartIcon type={props.id === 'logic' ? 'logic' : 'probe'} size={30} />
+      <span className="min-w-0">
+        <span className="block font-semibold">{props.name}</span>
+        <span className="block text-sm text-ink-soft">{props.about}</span>
+      </span>
+    </Link>
   );
 }
 

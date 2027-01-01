@@ -2,6 +2,7 @@ import type { MessageKey } from '@banglalab/i18n';
 import { BREADBOARD_SPECS, type WireStyle } from '@banglalab/shared';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../i18n';
+import { useRepair } from './repair';
 import { useLab, type Tool } from './store';
 
 const stroke = {
@@ -1008,6 +1009,8 @@ export function CanvasHint({ bare = false }: { bare?: boolean }) {
   const placing = useLab((s) => s.placing !== null);
   // On a phone's bar: nothing on the board yet but breadboards, so where the parts are.
   const empty = useLab((s) => s.circuit.components.every((c) => c.type === 'breadboard'));
+  // A broken circuit is found out with the meter (D-169).
+  const mending = useRepair((s) => s.repair !== null && !s.mended);
   const hint: MessageKey = placing
     ? 'hint.placing'
     : tool === 'wire' && wireStart
@@ -1016,13 +1019,17 @@ export function CanvasHint({ bare = false }: { bare?: boolean }) {
         : 'hint.wire.end'
       : tool === 'select' && wireSelected
         ? 'hint.wireSelected'
-        : tool === 'select' && running
-          ? 'hint.running'
-          : bare && tool === 'select'
-            ? empty
-              ? 'hint.phone.empty'
-              : 'hint.phone.select'
-            : (HINTS[tool] ?? 'hint.place');
+        : tool === 'select' && mending
+          ? running
+            ? 'repair.measure'
+            : 'repair.run'
+          : tool === 'select' && running
+            ? 'hint.running'
+            : bare && tool === 'select'
+              ? empty
+                ? 'hint.phone.empty'
+                : 'hint.phone.select'
+              : (HINTS[tool] ?? 'hint.place');
   return (
     <p
       aria-live="polite"
