@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 const as = (page: Page, base: 2 | 8 | 10 | 16) => page.getByTestId(`numbers-as-${base}`);
 
 test('a number shows in every base, with how, whichever way it is written', async ({ page }) => {
-  await page.goto('/logic');
+  await page.goto('/logic?tab=numbers');
   const input = page.getByTestId('numbers-input');
   await input.fill('২০২');
   await expect(as(page, 2)).toHaveText('1100 1010');
@@ -36,7 +36,7 @@ test('a number shows in every base, with how, whichever way it is written', asyn
 });
 
 test('adding, subtracting and negative numbers are worked out bit by bit', async ({ page }) => {
-  await page.goto('/logic');
+  await page.goto('/logic?tab=numbers');
   const result = page.getByTestId('numbers-result');
   await page.getByTestId('numbers-a').fill('200');
   await page.getByTestId('numbers-b').fill('100');
@@ -76,7 +76,7 @@ test('a number and a sum open as circuits that show the same', async ({ page }) 
 });
 
 test('the page fits every width, at every number of bits', async ({ page }) => {
-  await page.goto('/logic');
+  await page.goto('/logic?tab=numbers');
   for (const width of [360, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     for (const bits of [4, 8, 16]) {

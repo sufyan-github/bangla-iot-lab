@@ -170,6 +170,12 @@ const DANGER = '#d8342a';
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const isMouse = (event: { pointerType: string }) => event.pointerType !== 'touch';
 
+/**
+ * Room kept clear at the top and foot of a tablet's window (D-166), where the buttons for time
+ * and the line saying what to do lie over the board. A phone has its own bar and no room to spare.
+ */
+const edgeFor = (coarse: boolean, width: number) => (coarse && width >= 700 ? 64 : 0);
+
 /** The interactive breadboard: the scene plus tap targets and drag handles. */
 export function Canvas() {
   const circuit = useLab((s) => s.circuit);
@@ -238,7 +244,6 @@ export function Canvas() {
   // While a finger moves a board about, the view must not follow the board's new size.
   if (!coarse || !drag.current) lookRef.current = fresh;
   const look = lookRef.current;
-  /** A finger is about to tap holes. */
   /** A part or wire tapped with a finger, and where: looked at close, its ends are big enough to hold. */
   const [tapped, setTapped] = useState<{ id: string; at: Point } | null>(null);
   const nearTo = coarse && !running && tapped?.id === selectedId ? tapped.at : null;
@@ -266,7 +271,8 @@ export function Canvas() {
     if (!frame) return;
     const measure = () => {
       const { width, height } = lookRef.current;
-      const fit = Math.min(1, frame.clientWidth / width, frame.clientHeight / height);
+      const tall = frame.clientHeight - 2 * edgeFor(coarse, frame.clientWidth);
+      const fit = Math.min(1, frame.clientWidth / width, tall / height);
       setLeastZoom(Math.max(ZOOM_LEAST, Math.min(ZOOM_MIN, fit)));
       setFitZoom(Math.max(coarse ? ZOOM_LEAST : 0.5, fit));
       setFrameSize((was) =>
@@ -325,10 +331,11 @@ export function Canvas() {
     if (!frame || frameSize.width === 0) return;
     const spare = frameSize.width / zoom - look.width;
     // Under a mouse the circuit starts at the window's top; under a finger it is in the middle.
-    const above = coarse ? frameSize.height / zoom - look.height : 0;
+    const edge = edgeFor(coarse, frameSize.width);
+    const above = coarse ? (frameSize.height - 2 * edge) / zoom - look.height : 0;
     const at = view.current ?? {
       x: look.x - Math.max(0, spare / 2),
-      y: look.y - Math.max(0, above / 2),
+      y: look.y - edge / zoom - Math.max(0, above / 2),
     };
     settling.current = true;
     frame.scrollLeft = (at.x - surface.x) * zoom;

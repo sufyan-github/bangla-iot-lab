@@ -25,7 +25,7 @@ export function VisitorHero() {
         <h1 className="text-3xl leading-tight font-extrabold text-balance sm:text-[2.75rem]">
           {t('visitor.title')}
         </h1>
-        <p className="mt-3 max-w-xl text-lg text-chalk/80">{t('visitor.pitch')}</p>
+        <p className="mt-3 max-w-xl text-lg text-pretty text-chalk/80">{t('visitor.pitch')}</p>
       </div>
       <div className="mx-auto w-full max-w-sm lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-w-md">
         <FirstCircuit />

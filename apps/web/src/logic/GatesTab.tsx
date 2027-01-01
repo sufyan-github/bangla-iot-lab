@@ -108,7 +108,7 @@ export function GatesTab({
 
   return (
     <div className="space-y-5" data-testid="logic-gates-tab">
-      <p className="max-w-2xl text-ink-soft">{t('gates.intro')}</p>
+      <p className="text-ink-soft">{t('gates.intro')}</p>
       <Chips
         label={t('gates.which')}
         testId="gates-gate"
@@ -126,20 +126,22 @@ export function GatesTab({
             {gateEquation(gate, inputs)}
           </p>
         </div>
-        {canBeWide && (
-          <Chips
-            label={t('gates.inputs')}
-            testId="gates-inputs"
-            options={[2, 3, 4].map((n) => [n, t('gates.inputsCount', { count: number(n) })])}
-            chosen={inputs}
-            onChoose={setWide}
-          />
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t('gates.switches')}>
+            {switches(letters, 'gates-switch')}
+          </div>
+          {canBeWide && (
+            <Chips
+              label={t('gates.inputs')}
+              testId="gates-inputs"
+              options={[2, 3, 4].map((n) => [n, t('gates.inputsCount', { count: number(n) })])}
+              chosen={inputs}
+              onChoose={setWide}
+            />
+          )}
+        </div>
         <div className="grid items-center gap-5 md:grid-cols-2">
           <div className="min-w-0 space-y-3">
-            <div className="flex flex-wrap gap-2" role="group" aria-label={t('gates.switches')}>
-              {switches(letters, 'gates-switch')}
-            </div>
             <div className="mx-auto max-w-sm">
               <SheetDiagram
                 sheet={alone}

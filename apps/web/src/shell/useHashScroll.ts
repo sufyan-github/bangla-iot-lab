@@ -9,9 +9,9 @@ import { useLocation } from 'react-router';
  * slow phone, and a link is a request to be there, not to watch the way.
  */
 export function useHashScroll(ready = true): void {
-  const { hash } = useLocation();
+  const { hash, key } = useLocation();
   useEffect(() => {
     if (!ready || hash.length < 2) return;
     document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' });
-  }, [hash, ready]);
+  }, [hash, key, ready]);
 }

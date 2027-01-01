@@ -8,12 +8,16 @@ import {
   type GlossaryTopic,
 } from '@banglalab/lessons';
 import { useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router';
+import { useT } from '../i18n';
+import { useHashScroll } from '../shell/useHashScroll';
 
 /** Lessons named before the rest are folded away behind a button. */
 const FIRST_LESSONS = 4;
-import { Link } from 'react-router';
-import { useT } from '../i18n';
-import { useHashScroll } from '../shell/useHashScroll';
+
+/** The topic of the term a link's #hash names. */
+const topicOf = (hash: string) =>
+  GLOSSARY.find((term) => term.id === decodeURIComponent(hash.slice(1)))?.topic;
 
 const other = (locale: 'bn' | 'en') => (locale === 'bn' ? 'en' : 'bn');
 
@@ -51,7 +55,17 @@ function search(query: string, locale: 'bn' | 'en') {
 export function GlossaryPage() {
   const { t, locale, number } = useT();
   const [query, setQuery] = useState('');
-  const [topic, setTopic] = useState<GlossaryTopic | 'all'>('all');
+  const { hash, key } = useLocation();
+  // One topic at a time, as all of them are eleven screens long (D-166).
+  const [topic, setTopic] = useState<GlossaryTopic | 'all'>(() => topicOf(hash) ?? 'basics');
+  // A link to a term opens its topic.
+  const [seen, setSeen] = useState(key);
+  if (key !== seen) {
+    setSeen(key);
+    const named = topicOf(hash);
+    if (named && topic !== 'all') setTopic(named);
+    if (named) setQuery('');
+  }
   useHashScroll();
 
   const searching = query.trim().length > 0;
@@ -93,7 +107,12 @@ export function GlossaryPage() {
               type="search"
               data-testid="glossary-search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                const value = event.target.value;
+                // A search looks through every topic; one may be chosen after.
+                if (!searching && value.trim()) setTopic('all');
+                setQuery(value);
+              }}
               placeholder={t('glossary.search')}
               className="field pl-9"
             />

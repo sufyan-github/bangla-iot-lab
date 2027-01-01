@@ -28,9 +28,19 @@ const random = (n: number) => Math.floor(Math.random() * n);
  */
 export function PracticeTab() {
   const { t, number } = useT();
-  const [topic, setTopic] = useState<Topic>('numbers');
-  const [level, setLevel] = useState<Level>(1);
-  const [question, setQuestion] = useState<Question>(() => makeQuestion('numbers', 1, random));
+  // ?topic= and ?level= open it where a level's path leads (D-166).
+  const [first] = useState(() => {
+    const asked = new URLSearchParams(window.location.search);
+    return {
+      topic: TOPICS.find((x) => x === asked.get('topic')) ?? 'numbers',
+      level: ([1, 2, 3] as const).find((x) => String(x) === asked.get('level')) ?? 1,
+    };
+  });
+  const [topic, setTopic] = useState<Topic>(first.topic);
+  const [level, setLevel] = useState<Level>(first.level);
+  const [question, setQuestion] = useState<Question>(() =>
+    makeQuestion(first.topic, first.level, random),
+  );
   const [given, setGiven] = useState('');
   const [problem, setProblem] = useState(false);
   const [right, setRight] = useState<boolean | null>(null);

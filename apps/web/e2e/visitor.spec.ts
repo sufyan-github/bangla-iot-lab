@@ -382,7 +382,7 @@ test('the logic lab is in the menu, and the menu fits every screen', async ({ pa
 test('numbers are open to all; running one in a circuit asks, and it comes back (D-161)', async ({
   page,
 }) => {
-  await page.goto('/logic');
+  await page.goto('/logic?tab=numbers');
   await page.getByTestId('numbers-input').fill('77');
   await expect(page.getByTestId('numbers-as-16')).toHaveText('4D');
   await page.getByTestId('numbers-open-number').click();
@@ -418,4 +418,25 @@ test('practice, and starting from a table, are open to all (D-163)', async ({ pa
   await page.getByTestId('simplify-all').click();
   await expect(page.getByTestId('simplify-done')).toBeVisible();
   await expect(prompt(page)).toBeHidden();
+});
+
+test('the logic lab starts with a level, and a puzzle solved is kept (D-166)', async ({ page }) => {
+  await page.goto('/logic');
+  await page.getByTestId('start-switch-1').click();
+  await expect(page.getByTestId('start-lamp')).toHaveAttribute('data-on', 'true');
+  await page.getByTestId('start-step-puzzle').click();
+  await expect(page.getByTestId('logic-puzzle-tab')).toHaveAttribute('data-puzzle', 'press');
+  await page.getByTestId('puzzle-gate-AND').click();
+  await expect(page.getByTestId('puzzle-says')).toHaveAttribute('data-done', 'true');
+  // Running it on the sheet asks for an account, and comes back to the puzzle.
+  await page.getByTestId('puzzle-to-sheet').click();
+  await expect(prompt(page)).toBeVisible();
+  const href = (await page.getByTestId('prompt-new').getAttribute('href'))!;
+  await page.goto(new URL(href, 'http://lab.test').searchParams.get('next')!);
+  await expect(page.getByTestId('puzzle-pick-press')).toHaveAttribute('data-solved', 'true');
+  // So does the sheet, from the university's path.
+  await page.getByTestId('logic-tab-start').click();
+  await page.getByTestId('start-level-university').click();
+  await page.getByTestId('start-step-sheet').click();
+  await expect(prompt(page)).toBeVisible();
 });

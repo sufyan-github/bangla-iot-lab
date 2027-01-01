@@ -11,6 +11,10 @@ test('the glossary is reached from the menu, and finds a term in either language
   await page.getByTestId('nav-glossary').click();
   await expect(page).toHaveURL(/\/glossary$/);
   const terms = page.getByTestId('glossary-term');
+  // It opens on one topic, not on all of them.
+  await expect(page.locator('[data-topic="basics"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-term="flip-flop"]')).toHaveCount(0);
+  await page.locator('[data-topic="all"]').click();
   await expect(terms.first()).toBeVisible();
   expect(await terms.count()).toBeGreaterThanOrEqual(40);
 
@@ -48,6 +52,7 @@ test('a link to a term goes to it, and related terms and lessons are linked', as
   await expect(page.locator('[data-term="flip-flop"]')).toBeInViewport();
 
   // A common term lists a few lessons, and the rest on request.
+  await page.locator('[data-topic="basics"]').click();
   const ground = page.locator('[data-term="ground"]');
   const more = ground.getByTestId('glossary-more-lessons');
   await more.click();

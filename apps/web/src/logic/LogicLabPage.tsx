@@ -20,15 +20,18 @@ import { useAutosave, useProject } from '../lab/project-hooks';
 import { useLab } from '../lab/store';
 import { lessonProjects, startLesson } from '../lessons/start';
 import { PageBand } from '../shell/PageBand';
+import { useHashScroll } from '../shell/useHashScroll';
 import { projectStore } from '../storage/projects';
 import { useMyProjects } from '../storage/useMyProjects';
 import { FromTable } from './FromTable';
 import { GatesTab } from './GatesTab';
 import { NumbersTab } from './NumbersTab';
 import { PracticeTab } from './PracticeTab';
+import { PuzzleTab } from './PuzzleTab';
 import { SheetDiagram } from './SheetDiagram';
+import { StartTab } from './StartTab';
 import { Steps } from './Steps';
-import { Card, Chips } from './ui';
+import { Card, Chips, useChosenInSight } from './ui';
 
 /**
  * The digital logic lab (D-147): a Boolean equation in, and out of it its
@@ -66,7 +69,9 @@ function EquationTab({
   const [showSimple, setShowSimple] = useState(false);
   const [nand, setNand] = useState(false);
   const [on, setOn] = useState<string[]>([]);
-  const [way, setWay] = useState<'write' | 'table'>('write');
+  const [way, setWay] = useState<'write' | 'table'>(() =>
+    new URLSearchParams(window.location.search).get('way') === 'table' ? 'table' : 'write',
+  );
 
   const result = useMemo(() => {
     const parsed = parseExpression(shown);
@@ -426,9 +431,19 @@ function EquationTab({
 // The lab's own logic sheet editor, loaded when its tab is first opened.
 const SheetView = lazy(() => import('../lab/SheetView').then((m) => ({ default: m.SheetView })));
 
-type Tab = 'numbers' | 'gates' | 'equation' | 'sheet' | 'practice' | 'mine';
+const TABS = [
+  'start',
+  'numbers',
+  'gates',
+  'puzzle',
+  'equation',
+  'sheet',
+  'practice',
+  'mine',
+] as const;
+type Tab = (typeof TABS)[number];
 /** Tabs anyone may use; the others are someone's own work. */
-const OPEN_TABS: readonly Tab[] = ['numbers', 'gates', 'equation', 'practice'];
+const OPEN_TABS: readonly Tab[] = ['start', 'numbers', 'gates', 'puzzle', 'equation', 'practice'];
 
 /** The equation made smaller by the laws, one step at a time as the student asks (D-163). */
 function StepByStep({ given }: { given: string }) {
@@ -496,8 +511,9 @@ const LOGIC_LESSONS: readonly Lesson[] = LESSONS.filter(
 );
 
 /**
- * The digital logic lab (D-147, D-148), in tabs: numbers (D-161); gates (D-162); from an equation; practice (D-163); the
- * logic sheet itself, the same editor as the lab's, on a circuit of its own;
+ * The digital logic lab (D-147, D-148), in tabs: a way in for each level and
+ * gate puzzles (D-166); numbers (D-161); gates (D-162); from an equation;
+ * practice (D-163); the logic sheet itself, the same editor as the lab's, on a circuit of its own;
  * and the student's logic circuits with the logic lessons. The tab and the
  * circuit are in the address (?tab=sheet&p=…), so a page reload or a link
  * comes back to the same place.
@@ -507,15 +523,16 @@ export function LogicLabPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const asked: Tab =
-    (['numbers', 'gates', 'equation', 'sheet', 'practice', 'mine'] as const).find(
-      (x) => x === params.get('tab'),
-    ) ??
+    TABS.find((x) => x === params.get('tab')) ??
     // An equation brought in the address, as after opening an account from its tab.
-    (params.has('eq') ? 'equation' : 'numbers');
+    (params.has('eq') ? 'equation' : 'start');
+  // A level's path leads to one card of a page.
+  useHashScroll();
   const projectId = params.get('p') ?? undefined;
   const visitor = useVisitor();
-  // The sheet and the saved circuits are work: a visitor stays with the numbers and equations.
-  const tab: Tab = visitor && !OPEN_TABS.includes(asked) ? 'numbers' : asked;
+  // The sheet and the saved circuits are work: a visitor stays with the rest.
+  const tab: Tab = visitor && !OPEN_TABS.includes(asked) ? 'start' : asked;
+  const row = useChosenInSight<HTMLDivElement>(tab);
   const go = (next: Tab, id = projectId) => setParams(id ? { tab: next, p: id } : { tab: next });
 
   /** A circuit of its own for the sheet: from the equation tab, or blank. */
@@ -529,25 +546,18 @@ export function LogicLabPage() {
     track('circuit-made', 'logic-lab');
     go('sheet', project.id);
   };
-  const tabs: [Tab, string][] = [
-    ['numbers', t('logic.tab.numbers')],
-    ['gates', t('logic.tab.gates')],
-    ['equation', t('logic.tab.equation')],
-    ['sheet', t('logic.tab.sheet')],
-    ['practice', t('logic.tab.practice')],
-    ['mine', t('logic.tab.mine')],
-  ];
 
   return (
     <main className="flex-1" data-testid="logic-lab">
-      <PageBand title={t('logic.title')} intro={t('logic.intro')} width="max-w-6xl" />
-      <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6">
+      <PageBand slim title={t('logic.title')} width="max-w-6xl" />
+      <div className="mx-auto w-full max-w-6xl space-y-5 px-4 py-4">
         <div
+          ref={row}
           role="tablist"
           aria-label={t('logic.title')}
-          className="inline-flex flex-wrap gap-1 rounded-xl bg-sunk p-1"
+          className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-sunk p-1 sm:flex-wrap"
         >
-          {tabs.map(([id, label]) => (
+          {TABS.map((id) => (
             <button
               key={id}
               type="button"
@@ -557,14 +567,29 @@ export function LogicLabPage() {
               onClick={() => {
                 if (OPEN_TABS.includes(id) || !needsAccount('sheet', `/logic?tab=${id}`)) go(id);
               }}
-              className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${
+              className={`min-h-10 rounded-lg px-4 text-sm font-semibold whitespace-nowrap ${
                 tab === id ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft hover:text-ink'
               }`}
             >
-              {label}
+              {t(`logic.tab.${id}`)}
             </button>
           ))}
         </div>
+        {tab === 'start' && (
+          <StartTab
+            onGo={(to) => {
+              // The sheet is work of one's own, and asks for an account.
+              if (!to.includes('tab=sheet') || !needsAccount('sheet', to)) navigate(to);
+            }}
+          />
+        )}
+        {tab === 'puzzle' && (
+          <PuzzleTab
+            onOpenSheet={(sheet, name, address) => {
+              if (!needsAccount('sheet', address)) void newSheet(sheet, name);
+            }}
+          />
+        )}
         {tab === 'numbers' && (
           <NumbersTab
             onOpenSheet={(sheet, name, address) => {

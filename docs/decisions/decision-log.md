@@ -3579,3 +3579,30 @@ Chosen by the owner on 30 December 2026, the second of the three sample designs
 - **What you could build**: four projects of the lessons by what they do, each
   a link to its place on the lessons page.
 - **The examples** stay, below; **what needs an account** is two lines, last.
+
+## D-166 — The logic lab by level, gate puzzles, and room on laptops and tablets
+
+Chosen by the owner on 2 January 2027 from three samples, after looking at what
+Bangladesh's HSC ICT course asks of chapter 3 and at every page on a laptop and
+a tablet.
+
+- **The logic lab opens on "Where are you in your studies?"**: school, college
+  (HSC), diploma and university, each with its own order of the lab's pages.
+  Only what is built is on a path. Nothing is locked, and the level is kept in
+  the browser (`banglalab.logic-level`).
+- **Gate puzzles** (`/logic?tab=puzzle`): thirteen situations in words, with
+  one to three empty places for gates. The truth table says which rows are
+  right; any gates that give the right table solve it. One is there because
+  students read "not both" as XOR where it is NAND. Those solved are kept in
+  the browser (`banglalab.puzzles`) and are not sent.
+- **The title is one line high** on the logic lab, so that a gate and its table
+  are on a laptop's first screen. On a phone the tabs are one row that moves
+  sideways.
+- **On a tablet the circuit keeps clear** of the time buttons above it and the
+  line below it. Under a mouse the first look is as it was.
+- **The glossary opens on one topic**, and a search looks through all. The
+  lessons page has its three parts as buttons that stay at the top; the list
+  itself is for the lessons-as-a-path design to shorten.
+- NCTB's own books were not found, so the school's path is play, not a
+  syllabus. Still to come for HSC: fractions, 1's complement, ASCII and
+  Unicode, NOR alone, and a page of adders, encoders, decoders and counters.

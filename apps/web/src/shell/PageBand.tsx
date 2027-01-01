@@ -8,15 +8,23 @@ import type { ReactNode } from 'react';
 export function PageBand(props: {
   title: string;
   intro?: string;
+  /** One line high, for a page that is worked on: what is below matters more (D-166). */
+  slim?: boolean;
   /** The width of the page below, so the title lines up with it. */
   width?: string;
   children?: ReactNode;
 }) {
   return (
     <div className="band">
-      <div className={`mx-auto px-4 pt-8 pb-8 sm:pt-10 ${props.width ?? 'max-w-3xl'}`}>
+      <div
+        className={`mx-auto px-4 ${props.slim ? 'py-3' : 'pt-8 pb-8 sm:pt-10'} ${props.width ?? 'max-w-3xl'}`}
+      >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <h1 className="min-w-0 flex-[1_1_16rem] text-3xl leading-tight font-extrabold sm:text-[2.5rem]">
+          <h1
+            className={`min-w-0 flex-[1_1_16rem] leading-tight font-extrabold ${
+              props.slim ? 'text-xl sm:text-2xl' : 'text-3xl sm:text-[2.5rem]'
+            }`}
+          >
             {props.title}
           </h1>
           {props.children}

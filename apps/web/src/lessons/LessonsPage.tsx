@@ -1,7 +1,7 @@
 import { LESSONS, lessonKind, type Lesson } from '@banglalab/lessons';
 import { PART_DEFINITIONS } from '@banglalab/parts';
 import { useMutation } from '@tanstack/react-query';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { needsAccount } from '../account/visitor';
 import { useT } from '../i18n';
 import { PartIcon } from '../lab/Palette';
@@ -56,8 +56,8 @@ export function LessonsPage() {
     { id: 'logic', title: t('lessons.track.logic'), lessons: parts.filter(logic) },
   ];
   let counter = 0;
-  const track = (title: string, lessons: Lesson[], first: number) => (
-    <section key={title} className="mb-10">
+  const track = (id: string, title: string, lessons: Lesson[], first: number) => (
+    <section key={id} id={`track-${id}`} className="mb-10 scroll-mt-16">
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h3 className="text-xl font-bold">{title}</h3>
         <span className="text-sm text-ink-soft tabular-nums">{progress(lessons)}</span>
@@ -117,10 +117,29 @@ export function LessonsPage() {
           <ResumeLesson projects={projects.data ?? []} />
         </div>
 
+        {/* The list is long: its three parts are always a tap away (D-166). */}
+        <nav
+          aria-label={t('lessons.jump')}
+          data-testid="lessons-jump"
+          className="sticky top-0 z-10 -mx-4 mb-5 flex gap-2 overflow-x-auto bg-paper px-4 py-2"
+        >
+          {[...tracks, { id: 'projects', title: t('lessons.track.projects'), lessons: builds }].map(
+            (item) => (
+              <Link
+                key={item.id}
+                to={`#track-${item.id}`}
+                className="chip inline-flex shrink-0 items-center whitespace-nowrap"
+              >
+                {item.title} ({number(item.lessons.length)})
+              </Link>
+            ),
+          )}
+        </nav>
+
         <h2 className="mb-5 text-2xl font-bold">{t('lessons.partsTitle')}</h2>
         <div data-testid="lesson-list">
           {tracks.map((item) => {
-            const section = track(item.title, item.lessons, counter + 1);
+            const section = track(item.id, item.title, item.lessons, counter + 1);
             counter += item.lessons.length;
             return section;
           })}
@@ -128,7 +147,9 @@ export function LessonsPage() {
 
         <h2 className="text-2xl font-bold">{t('lessons.projectsTitle')}</h2>
         <p className="mt-1 mb-5 max-w-2xl text-ink-soft">{t('lessons.projectsIntro')}</p>
-        <div data-testid="project-lesson-list">{track(t('lessons.track.projects'), builds, 1)}</div>
+        <div data-testid="project-lesson-list">
+          {track('projects', t('lessons.track.projects'), builds, 1)}
+        </div>
         <p className="text-sm text-ink-soft">{t('lessons.licence')}</p>
       </div>
     </main>

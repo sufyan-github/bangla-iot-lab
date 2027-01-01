@@ -358,6 +358,22 @@ export function gateFromNands(kind: SheetGate, inputs: number): LogicSheet {
   return (place(of.length, [root], false) ?? place(of.length, [root], true))!;
 }
 
+/** How a puzzle's gates are joined: one; one into another with C; or two into a third. */
+export type GateShape = 'one' | 'two' | 'three';
+
+/** Gates of two inputs joined in a shape, with switches and a lamp (D-166). */
+export function circuitFromGates(shape: GateShape, gates: readonly SheetGate[]): LogicSheet {
+  const of = inputNodes(shape === 'one' ? 2 : shape === 'two' ? 3 : 4);
+  const first: Node = { op: gates[0]!, of: [of[0]!, of[1]!] };
+  const root: Node =
+    shape === 'one'
+      ? first
+      : shape === 'two'
+        ? { op: gates[1]!, of: [first, of[2]!] }
+        : { op: gates[2]!, of: [first, { op: gates[1]!, of: [of[2]!, of[3]!] }] };
+  return place(of.length, [root], false)!;
+}
+
 /** How many inputs a gate has when this many are asked for: one, or two to four. */
 export const gateInputs = (kind: SheetGate, asked: number) =>
   kind === 'NOT' || kind === 'BUF' ? 1 : Math.max(2, Math.min(4, Math.round(asked)));
