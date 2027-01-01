@@ -519,8 +519,7 @@ export const bn = {
   'nav.licences': 'লাইসেন্স',
   // D-170: the foot of the page.
   'footer.madeBy': 'বাংলা IoT ল্যাব বানাচ্ছে',
-  'footer.iotlabs': 'IoTLabs',
-  'footer.ecotech': 'ইকোটেক ইয়ুথ অ্যালায়েন্স',
+  'footer.ecotech': 'ইকোটেক ইউথ অ্যালায়েন্স',
   'footer.nexus': 'প্রজেক্ট নেক্সাস',
   'footer.contact': 'যোগাযোগ',
   'licences.title': 'লাইসেন্স ও কৃতজ্ঞতা',
@@ -2892,7 +2891,6 @@ export const en: Record<MessageKey, string> = {
   'nav.licences': 'Licences',
   // D-170: the foot of the page.
   'footer.madeBy': 'Bangla IoT Lab is made by',
-  'footer.iotlabs': 'IoTLabs',
   'footer.ecotech': 'EcoTech Youth Alliance',
   'footer.nexus': 'Project Nexus',
   'footer.contact': 'Contact',

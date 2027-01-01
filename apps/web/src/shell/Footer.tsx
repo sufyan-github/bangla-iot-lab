@@ -25,7 +25,6 @@ export function Footer() {
         <div>
           <h2 className="text-sm font-normal text-chalk/75">{t('footer.madeBy')}</h2>
           <ul className="mt-1.5 space-y-1 font-semibold" data-testid="footer-makers">
-            <li>{t('footer.iotlabs')}</li>
             <li>{t('footer.ecotech')}</li>
             <li>{t('footer.nexus')}</li>
           </ul>

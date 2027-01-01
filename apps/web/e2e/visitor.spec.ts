@@ -483,7 +483,10 @@ test('the foot of a page names the makers and a way to write, and the lab has no
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByTestId('footer-makers').getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByTestId('footer-makers').getByRole('listitem')).toHaveText([
+    'ইকোটেক ইউথ অ্যালায়েন্স',
+    'প্রজেক্ট নেক্সাস',
+  ]);
   await expect(page.getByTestId('footer-mail')).toHaveAttribute('href', /^mailto:.+@.+/);
   await page.getByTestId('footer-licences').click();
   await expect(page).toHaveURL('/licences');
