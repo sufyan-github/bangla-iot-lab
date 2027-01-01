@@ -478,3 +478,62 @@ test('the first broken circuits are open to all, and the rest ask for an account
   await expect(page.getByTestId('repair')).toHaveAttribute('data-mended', 'true');
   await expect(prompt(page)).toBeHidden();
 });
+
+test('the foot of a page names the makers and a way to write, and the lab has none (D-170)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByTestId('footer-makers').getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByTestId('footer-mail')).toHaveAttribute('href', /^mailto:.+@.+/);
+  await page.getByTestId('footer-licences').click();
+  await expect(page).toHaveURL('/licences');
+  // On a short page it is still at the foot of the window, and never over what is above it.
+  for (const at of ['/licences', '/logic?tab=practice', '/glossary'])
+    for (const width of [360, 820, 1366]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(at);
+      const foot = page.getByTestId('footer');
+      await foot.scrollIntoViewIfNeeded();
+      const { gap, wide, over } = await foot.evaluate((e) => ({
+        gap: window.innerHeight - e.getBoundingClientRect().bottom,
+        over:
+          e.previousElementSibling!.getBoundingClientRect().bottom - e.getBoundingClientRect().top,
+        wide: document.documentElement.scrollWidth,
+      }));
+      expect(Math.abs(gap), `${at} at ${width}`).toBeLessThanOrEqual(1);
+      expect(over, `${at} at ${width}`).toBeLessThanOrEqual(1);
+      expect(wide).toBeLessThanOrEqual(width);
+    }
+  await page.goto('/try/uno');
+  await expect(page.getByTestId('run')).toBeVisible();
+  await expect(page.getByTestId('footer')).toHaveCount(0);
+});
+
+test('the wires of the first circuit stand out from the page, light and dark', async ({ page }) => {
+  const light = (rgb: string) => {
+    const [r, g, b] = rgb
+      .match(/\d+/g)!
+      .slice(0, 3)
+      .map((v) => Number(v) / 255)
+      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [
+      number,
+      number,
+      number,
+    ];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  for (const [colorScheme, least] of [
+    ['light', 1.5],
+    ['dark', 4],
+  ] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+    const [wire, band] = await page.evaluate(() => [
+      getComputedStyle(document.querySelector('[data-testid="first-circuit"] path')!).stroke,
+      getComputedStyle(document.querySelector('.band')!).backgroundColor,
+    ]);
+    const [a, b] = [light(wire!), light(band!)];
+    const contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    expect(contrast, colorScheme).toBeGreaterThanOrEqual(least);
+  }
+});

@@ -190,9 +190,7 @@ test('the application carries its licence notices and the firmware source offer'
   request,
 }) => {
   await page.goto('/');
-  // On a phone the page links are behind the menu.
-  if (await page.getByTestId('menu').isVisible()) await page.getByTestId('menu').click();
-  await page.getByTestId('nav-licences').click();
+  await page.getByTestId('footer-licences').click();
   const notices = page.getByTestId('licences');
   await expect(notices.locator('[data-notice="app"]')).toContainText('Apache-2.0');
   // The starter firmware is LGPL: the notice must say so and point at its source.

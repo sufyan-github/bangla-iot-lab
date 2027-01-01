@@ -517,6 +517,12 @@ export const bn = {
   'account.error.bad-request': 'কিছু একটা ঠিকমতো লেখা হয়নি: ঘরগুলো আবার দেখো।',
   'account.error.other': 'কিছু একটা ঠিকমতো হয়নি। একটু পরে আবার চেষ্টা করো।',
   'nav.licences': 'লাইসেন্স',
+  // D-170: the foot of the page.
+  'footer.madeBy': 'বাংলা IoT ল্যাব বানাচ্ছে',
+  'footer.iotlabs': 'IoTLabs',
+  'footer.ecotech': 'ইকোটেক ইয়ুথ অ্যালায়েন্স',
+  'footer.nexus': 'প্রজেক্ট নেক্সাস',
+  'footer.contact': 'যোগাযোগ',
   'licences.title': 'লাইসেন্স ও কৃতজ্ঞতা',
   'licences.intro':
     'বাংলা IoT ল্যাব মুক্ত সফটওয়্যার। এর নিজের কোড Apache-2.0 লাইসেন্সে দেওয়া। এর সঙ্গে অন্যদের তৈরি কিছু জিনিসও আসে, প্রতিটির নিজের লাইসেন্সে। আইনি লেখাগুলো ইংরেজিতে, কারণ সেটাই মূল পাঠ।',
@@ -2884,6 +2890,12 @@ export const en: Record<MessageKey, string> = {
   'account.error.bad-request': 'Something is not filled in right: check the boxes again.',
   'account.error.other': 'Something went wrong. Try again in a little while.',
   'nav.licences': 'Licences',
+  // D-170: the foot of the page.
+  'footer.madeBy': 'Bangla IoT Lab is made by',
+  'footer.iotlabs': 'IoTLabs',
+  'footer.ecotech': 'EcoTech Youth Alliance',
+  'footer.nexus': 'Project Nexus',
+  'footer.contact': 'Contact',
   'licences.title': 'Licences and credits',
   'licences.intro':
     'Bangla IoT Lab is free software. Its own code is under the Apache-2.0 licence. It also comes with some work by others, each under its own licence. The legal notices below are in English because that is their original text.',

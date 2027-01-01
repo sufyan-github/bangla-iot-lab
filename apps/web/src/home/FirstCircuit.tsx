@@ -14,7 +14,7 @@ export function FirstCircuit() {
     setOn(!on);
     setTried(true);
   };
-  const wire = on ? 'var(--color-amber)' : '#0b3329';
+  const wire = on ? 'var(--color-amber)' : 'var(--color-loop)';
   const loop = 'M50 78V35H130M178 35H262V72M262 128V178H50V136';
   return (
     <figure className="m-0" data-testid="first-circuit" data-on={on}>
@@ -33,7 +33,16 @@ export function FirstCircuit() {
         )}
         {/* The battery. */}
         <g aria-hidden>
-          <rect x="24" y="78" width="52" height="58" rx="7" fill="#1b1d1f" />
+          <rect
+            x="24"
+            y="78"
+            width="52"
+            height="58"
+            rx="7"
+            fill="#1b1d1f"
+            stroke="#fff"
+            strokeOpacity="0.3"
+          />
           <rect x="24" y="78" width="52" height="17" rx="6" fill="var(--color-amber)" />
           <text x="50" y="121" textAnchor="middle" fontSize="16" fontWeight="700" fill="#fff">
             {t('first.battery')}

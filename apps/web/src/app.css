@@ -142,6 +142,9 @@
 @layer theme {
   /* Read only through var(), so kept out of @theme, which leaves out what no class uses. */
   :root {
+    /* The wire of the home page's circuit while no current goes through it. */
+    --color-loop: #0b3329;
+
     /* K-map groups, told apart by colour. */
     --color-group-1: #c2410c;
     --color-group-2: #1d4ed8;
@@ -192,6 +195,7 @@
     --color-ok: #6fd39a;
     --color-ok-soft: #173d2a;
     --color-screen: #0a1512;
+    --color-loop: #8fb3a6;
     --shadow-raised: 0 1px 0 rgb(0 0 0 / 0.3), 0 8px 20px -8px rgb(0 0 0 / 0.6);
     --color-group-1: #fb923c;
     --color-group-2: #60a5fa;
@@ -238,6 +242,7 @@
       --color-ok: #6fd39a;
       --color-ok-soft: #173d2a;
       --color-screen: #0a1512;
+      --color-loop: #8fb3a6;
       --shadow-raised: 0 1px 0 rgb(0 0 0 / 0.3), 0 8px 20px -8px rgb(0 0 0 / 0.6);
       --color-group-1: #fb923c;
       --color-group-2: #60a5fa;

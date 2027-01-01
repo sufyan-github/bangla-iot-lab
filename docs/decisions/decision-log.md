@@ -3672,3 +3672,15 @@ is the tool for it.
   bottom ones.
 - **Visitors may mend three**; the rest ask for a free account. The circuits
   are not kept, and the stars stay in the browser (`banglalab.repairs`).
+
+## D-170 — A foot to the page, and wires that show in the dark
+
+Asked for by the owner on 2 January 2027.
+
+- **Every page but the lab itself has a footer**: who makes the lab (IoTLabs,
+  EcoTech Youth Alliance, Project Nexus), a contact address, and the licence
+  and privacy pages. The licence page has left the menu for it. The contact
+  address is the owner's choice and is meant to be public; the privacy page
+  keeps its own.
+- **The home page's circuit had wires nearly the colour of the page in dark
+  mode.** They have a colour of their own there now, and a test measures it.

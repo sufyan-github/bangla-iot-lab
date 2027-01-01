@@ -5,6 +5,7 @@ import { useAccount } from '../account/client';
 import { HomePage } from '../home/HomePage';
 import { AccountPrompt } from '../account/AccountPrompt';
 import { NEEDS_ACCOUNT, useVisitor } from '../account/visitor';
+import { Footer } from './Footer';
 import { PrivacyPage } from './PrivacyPage';
 import { SignInWall } from './SignInWall';
 import { FixCircuit, StartWork, TryExample } from './StartWork';
@@ -75,6 +76,9 @@ function ThemeIcon({ choice }: { choice: ThemeChoice }) {
   );
 }
 
+/** The lab itself: it fills the window, with no foot, and on a phone no header. */
+const IN_LAB = /^\/(lab|try|fix)\//;
+
 function Header() {
   const { t, locale } = useT();
   const setLocale = useLocale((s) => s.setLocale);
@@ -89,7 +93,7 @@ function Header() {
   // The menu closes when a page is chosen.
   useEffect(() => setMenu(false), [pathname]);
   // In the lab on a phone, the lab's own bar (with its way back) takes this one's place.
-  const inLab = /^\/(lab|try|fix)\//.test(pathname);
+  const inLab = IN_LAB.test(pathname);
   const visitor = useVisitor();
   const link = ({ isActive }: { isActive: boolean }) =>
     `flex min-h-11 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap lg:max-xl:px-1.5 ${
@@ -108,9 +112,6 @@ function Header() {
       </NavLink>
       <NavLink to="/glossary" className={link} data-testid="nav-glossary">
         {t('nav.glossary')}
-      </NavLink>
-      <NavLink to="/licences" className={link} data-testid="nav-licences">
-        {t('nav.licences')}
       </NavLink>
       {/* A build with no accounts collects nothing to tell of. */}
       {!LAB_ONLY && (
@@ -338,6 +339,8 @@ export function App() {
             )}
             <Route path="*" element={<HomePage />} />
           </Routes>
+          {/* With the page, not before it: it would jump down as the page arrives. */}
+          {!IN_LAB.test(pathname) && <Footer />}
         </Suspense>
       </div>
       <AccountPrompt />
