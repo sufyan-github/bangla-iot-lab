@@ -3628,3 +3628,24 @@ digital course ask how each works.
   none. This goes for the gate and equation pages too.
 - Multiplexer, flip-flops by themselves and MOD-n counters that start again
   early are not on the page yet; the logic sheet has the parts.
+
+## D-168 — The lessons as a path
+
+Chosen by the owner on 2 January 2027, the last of the three sample designs of
+D-164, with one change: the stages have the names students use for these things
+(LED ও ডিসপ্লে, সেন্সর, মোটর ও পাওয়ার, কমিউনিকেশন, প্রজেক্ট), not Bangla words
+put in their place. All 53 lessons were one list, about nine screens of a
+laptop and eighteen of a phone.
+
+- **Five stages, one shown at a time**, and digital logic beside them as a
+  course of its own. Which lesson is where is in `apps/web/src/lessons/path.ts`;
+  a test fails if a lesson is left out.
+- **What to do next is at the top**: the lesson in hand, or the first of the
+  path not finished. The page opens on that lesson's stage.
+- **A stage shows the lessons to take**, and the rest behind a button: at most
+  ten at first. They were chosen by what the projects ask for.
+- **Nothing is locked.** A project says which lessons would make it easier, and
+  the page names the projects one is ready for.
+- **Progress is as it was**, read from the lessons' own circuits. The address
+  has the stage; old links to a lesson (`/lessons#…`) open its stage.
+- In a lesson, its number and "next lesson" follow the path too.

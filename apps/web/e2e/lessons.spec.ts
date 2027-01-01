@@ -23,27 +23,101 @@ async function expectStepDone(page: Page) {
   });
 }
 
-test('the lessons page lists the kit lessons, then the projects, in order', async ({ page }) => {
+/** Marks lessons finished in this browser, as if each had been worked through. */
+async function finish(page: Page, lessons: Record<string, number>) {
+  await page.evaluate(async (all) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open('banglalab');
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    const store = db.transaction('projects', 'readwrite').objectStore('projects');
+    for (const [id, steps] of Object.entries(all))
+      store.put({
+        id: `done-${id}`,
+        name: id,
+        createdAt: 1,
+        updatedAt: 1,
+        circuit: { schemaVersion: 2, breadboards: [], components: [], wires: [] },
+        programs: {},
+        lesson: { id, step: 0, done: Array.from({ length: steps }, (_, i) => i), seen: [] },
+      });
+    await new Promise((resolve) => (store.transaction.oncomplete = resolve));
+    db.close();
+  }, lessons);
+}
+
+test('the lessons are a path: one stage at a time, nothing locked (D-168)', async ({ page }) => {
   await page.goto('/');
   // On a phone the page links are behind the menu.
   if (await page.getByTestId('menu').isVisible()) await page.getByTestId('menu').click();
   await page.getByTestId('nav-lessons').click();
   await expect(page).toHaveURL(/\/lessons$/);
-  const parts = page.getByTestId('lesson-list').getByTestId('lesson-card');
-  await expect(parts).toHaveCount(43);
-  await expect(parts.first()).toHaveAttribute('data-lesson', 'esp32-blink');
-  await expect(parts.last()).toHaveAttribute('data-lesson', 'four-bit-adder');
-  await expect(parts.first()).toHaveAttribute('data-state', 'new');
-  const projects = page.getByTestId('project-lesson-list').getByTestId('lesson-card');
-  await expect(projects).toHaveCount(10);
-  await expect(projects.first()).toHaveAttribute('data-lesson', 'street-light');
-  await expect(projects.last()).toHaveAttribute('data-lesson', 'counter-display');
-  // Each project names the lessons worth taking first.
-  await expect(projects.first().getByTestId('lesson-after')).toBeVisible();
-  // Progress is a row of LEDs: one for every lesson, none lit in a fresh lab.
-  const leds = page.getByTestId('led-row').first().locator('.led');
-  await expect(leds).toHaveCount(53);
-  await expect(leds.and(page.locator('[data-led="off"]'))).toHaveCount(53);
+  const cards = page.getByTestId('lesson-card');
+  const stage = page.getByTestId('stage');
+  await expect(stage).toHaveAttribute('data-stage', 'display');
+  await expect(cards).toHaveCount(6);
+  await expect(cards.first()).toHaveAttribute('data-lesson', 'esp32-blink');
+  await expect(cards.first()).toHaveAttribute('data-next', 'true');
+  await expect(page.getByTestId('path-next')).toHaveAttribute('data-goes-to', 'esp32-blink');
+
+  // Every lesson is on one of the stages, and each can be started.
+  let all = 0;
+  for (const id of ['display', 'sensors', 'motors', 'comms', 'projects', 'logic']) {
+    await page.getByTestId(`path-stop-${id}`).click();
+    await expect(stage).toHaveAttribute('data-stage', id);
+    const more = page.getByTestId('stage-more');
+    if ((await more.count()) > 0) await more.click();
+    all += await cards.count();
+    await expect(page.getByTestId('lesson-start').and(page.locator(':disabled'))).toHaveCount(0);
+  }
+  expect(all).toBe(53);
+  await page.goBack();
+  await expect(stage).toHaveAttribute('data-stage', 'projects');
+  // A project names the lessons worth taking first, and they are a press away.
+  await cards.first().getByTestId('lesson-after').getByRole('link').first().click();
+  await expect(stage).toHaveAttribute('data-stage', 'sensors');
+  // A link to one of a stage's further lessons opens them.
+  await page.goto('/lessons#dust-sensor');
+  await expect(page.locator('[data-lesson="dust-sensor"]')).toBeInViewport();
+  for (const width of [360, 768, 1024, 1366]) {
+    await page.setViewportSize({ width, height: 768 });
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(wide, String(width)).toBeLessThanOrEqual(width);
+  }
+});
+
+test('the path goes on from what is finished, and says which projects one is ready for', async ({
+  page,
+}) => {
+  await page.goto('/lessons');
+  await expect(page.getByTestId('path-ready')).toBeVisible();
+  await expect(page.getByTestId('path-ready').getByRole('link')).toHaveCount(0);
+  await finish(page, {
+    'esp32-blink': 4,
+    'led-resistor': 5,
+    'push-button': 4,
+    'rgb-led': 3,
+    buzzer: 3,
+    'oled-display': 3,
+    'ldr-module': 5,
+    'pir-motion': 5,
+  });
+  await page.reload();
+  // The first stage is done, so it opens on the second, at what comes next there.
+  await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', 'sensors');
+  await expect(page.getByTestId('path-next')).toHaveAttribute('data-goes-to', 'dht11');
+  await expect(page.getByTestId('path-progress')).toContainText('৮');
+  const ready = page.getByTestId('path-ready').getByRole('link');
+  await expect(ready).toHaveCount(2);
+  await ready.first().click();
+  await expect(page.getByTestId('stage')).toHaveAttribute('data-stage', 'projects');
+  const light = page.locator('[data-lesson="street-light"]');
+  await expect(light).toBeInViewport();
+  await expect(light.getByTestId('lesson-after').getByRole('link')).toHaveCount(0);
+  await page.getByTestId('path-go').click();
+  await expect(page.getByTestId('lesson-panel')).toHaveAttribute('data-lesson', 'dht11');
+  await expect(page.getByTestId('lesson-panel')).toContainText('সেন্সর');
 });
 
 test('Run in a lesson says what the lesson asked for is still missing, and points at it', async ({
@@ -132,12 +206,12 @@ test('a lesson in hand is offered on the home page, with its steps as LEDs', asy
 });
 
 test('a project opens with its own numbering and its battery in place', async ({ page }) => {
-  await page.goto('/lessons');
+  await page.goto('/lessons?stage=projects');
   const robot = page.locator('[data-lesson="obstacle-robot"]');
   await robot.getByTestId('lesson-start').click();
   const panel = page.getByTestId('lesson-panel');
   await expect(panel).toHaveAttribute('data-lesson', 'obstacle-robot');
-  await expect(panel).toContainText(/প্রকল্প ৮|Project 8/);
+  await expect(panel).toContainText(/প্রজেক্ট.*৮|Projects.*8/);
   await expect(page.locator('[data-part="BAT1"]')).toBeVisible();
   await expect(page.locator('[data-part="ESP1"]')).toBeVisible();
 });
@@ -218,7 +292,7 @@ test('the private handbook text is not in an ordinary build', async ({ page }) =
 test('a lesson on the logic sheet opens there, and checks what is built on it', async ({
   page,
 }) => {
-  await page.goto('/lessons');
+  await page.goto('/lessons?stage=logic');
   await page.locator('[data-lesson="half-adder"]').getByTestId('lesson-start').click();
   await expect(page.getByTestId('lesson-panel')).toHaveAttribute('data-lesson', 'half-adder');
   // The lab opens on the sheet, not the breadboard.

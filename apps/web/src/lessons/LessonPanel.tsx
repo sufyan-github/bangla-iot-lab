@@ -1,4 +1,3 @@
-import { LESSONS, lessonKind } from '@banglalab/lessons';
 import { isProgrammable } from '@banglalab/shared';
 import { useNavigate } from 'react-router';
 import { useT } from '../i18n';
@@ -7,6 +6,7 @@ import { useLab } from '../lab/store';
 import { describeCheck } from './describe';
 import { useHandbook } from './handbook';
 import { useLessonState } from './progress';
+import { lessonAfter, lessonsOf, stageOf } from './path';
 import { Quiz } from './Quiz';
 import { Rich } from './Rich';
 import { startLesson } from './start';
@@ -32,10 +32,10 @@ export function LessonPanel() {
   const stepDone = progress.done.includes(progress.step);
   const finished = progress.done.length === total;
   const last = progress.step === total - 1;
-  const next = LESSONS.find((l) => l.order === lesson.order + 1);
-  // Lessons and projects are numbered apart, as on the lessons page.
-  const sameKind = LESSONS.filter((l) => lessonKind(l) === lessonKind(lesson));
-  const position = sameKind.indexOf(lesson) + 1;
+  const next = lessonAfter(lesson);
+  // Numbered within its stage, as on the lessons page (D-168).
+  const stage = stageOf(lesson.id);
+  const row = stage ? lessonsOf(stage) : [lesson];
 
   const putProgram = async () => {
     const starter = unit === 2 ? lesson.program2 : lesson.program;
@@ -53,10 +53,12 @@ export function LessonPanel() {
     <section className="space-y-4 p-4" data-testid="lesson-panel" data-lesson={lesson.id}>
       <header>
         <p className="text-sm text-ink-soft">
-          {t(lessonKind(lesson) === 'project' ? 'lesson.projectNumber' : 'lesson.number', {
-            n: number(position),
-            total: number(sameKind.length),
-          })}
+          {stage &&
+            t('lesson.place', {
+              stage: t(`lessons.stage.${stage.id}`),
+              n: number(row.indexOf(lesson) + 1),
+              total: number(row.length),
+            })}
         </p>
         <h2 className="text-xl leading-snug font-semibold">{lesson.title[locale]}</h2>
       </header>
