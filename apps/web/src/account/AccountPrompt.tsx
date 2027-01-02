@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
+import { SCHOOLS_OPEN } from '../api';
 import { useT } from '../i18n';
 import { useAccountPrompt } from './visitor';
 
@@ -47,6 +48,16 @@ export function AccountPrompt() {
             >
               {t('prompt.signIn')}
             </Link>
+            {SCHOOLS_OPEN && (
+              <Link
+                to={to('class')}
+                onClick={close}
+                className="btn btn-secondary min-h-11"
+                data-testid="prompt-class"
+              >
+                {t('classes.haveCode')}
+              </Link>
+            )}
             <button
               type="button"
               onClick={close}

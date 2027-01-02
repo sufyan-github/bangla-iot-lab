@@ -68,7 +68,7 @@ interface School {
   closedAt: string | null;
   createdAt: string;
   teachers: number;
-  admins: { name: string; email: string | null }[];
+  admins: { name: string; email: string | null; confirmed: boolean }[];
   classes: number;
   learners: number;
 }
@@ -545,6 +545,9 @@ function Schools({ onChanged }: { onChanged: () => void }) {
                         <span key={`${a.name}${a.email}`} className="block">
                           {a.name}
                           {a.email && <span className="block text-kumo-subtle">{a.email}</span>}
+                          {!a.confirmed && (
+                            <span className="block text-kumo-subtle">{t('owner.unconfirmed')}</span>
+                          )}
                         </span>
                       ))}
                     </Table.Cell>

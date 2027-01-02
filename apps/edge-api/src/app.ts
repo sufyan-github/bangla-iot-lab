@@ -7,13 +7,16 @@ import { devMail } from './db/schema';
 import { desc, eq } from 'drizzle-orm';
 import { LocalMailbox, ResendMailer } from './mail';
 import { authRoutes } from './routes/auth';
+import { classRoutes } from './routes/classes';
 import { closingRoutes } from './routes/closing';
 import { compileRoutes } from './routes/compile';
 import { individualRoutes } from './routes/individuals';
+import { learnerRoutes } from './routes/learners';
 import { ownerRoutes } from './routes/owner';
 import { paymentRoutes } from './routes/payments';
 import { progressRoutes } from './routes/progress';
 import { projectRoutes } from './routes/projects';
+import { schoolRoutes } from './routes/schools';
 import { shareRoutes } from './routes/shares';
 import { usageRoutes } from './routes/usage';
 
@@ -71,6 +74,9 @@ export function createApp() {
   app.route('/', projectRoutes());
   app.route('/', shareRoutes());
   app.route('/', progressRoutes());
+  app.route('/', schoolRoutes());
+  app.route('/', classRoutes());
+  app.route('/', learnerRoutes());
   app.route('/', compileRoutes());
   app.route('/', closingRoutes());
 

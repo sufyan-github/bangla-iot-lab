@@ -131,19 +131,23 @@ describe('closing accounts', () => {
       .insert(classes)
       .values({ schoolId: school!.id, teacherId: teacher.id, name: 'Seven', grade: 7 })
       .returning();
-    expect(
-      (await server.call('POST', '/v1/me/close', { password: await ph('teacher@example.com') }))
-        .status,
-    ).toBe(200);
+    const close = async (email: string) => {
+      await signIn(email);
+      return server.call('POST', '/v1/me/close', { password: await ph(email) });
+    };
+    // While another teacher is there to take the school over, its admin stays.
+    expect(await close('head@example.com')).toMatchObject({
+      status: 409,
+      body: { error: 'admin-stays' },
+    });
+    expect((await close('teacher@example.com')).status).toBe(200);
     const [moved] = await db.select().from(classes).where(eq(classes.id, made!.id));
     expect(moved!.teacherId).toBe(head.id);
-
-    await signIn('head@example.com');
-    const close = async () =>
-      server.call('POST', '/v1/me/close', { password: await ph('head@example.com') });
-    expect(await close()).toMatchObject({ status: 409, body: { error: 'admin-stays' } });
     await db.update(users).set({ platformRole: 'platform_admin' }).where(eq(users.id, head.id));
-    expect(await close()).toMatchObject({ status: 409, body: { error: 'owner-stays' } });
+    expect(await close('head@example.com')).toMatchObject({
+      status: 409,
+      body: { error: 'owner-stays' },
+    });
   });
 
   it('empties a closed account after 30 days, keeping its payments, and touches no other', async () => {

@@ -1,4 +1,4 @@
-import { and, eq, isNull, max, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, max, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { Type } from 'typebox';
 import { requireUser } from '../auth/access';
@@ -102,7 +102,7 @@ export function progressRoutes() {
     return c.json({ lessons: rows.map((r) => ({ ...r, done: Boolean(r.done) })) });
   });
 
-  /** The lessons set for the learner's classes. */
+  /** The lessons set for the learner's classes, the newest first: that is today's. */
   app.get('/assignments', async (c) => {
     const who = await requireUser(c);
     const rows = await c.var.db
@@ -123,7 +123,7 @@ export function progressRoutes() {
           isNull(classes.archivedAt),
         ),
       )
-      .orderBy(lessonAssignments.createdAt);
+      .orderBy(desc(lessonAssignments.createdAt));
     return c.json({ assignments: rows });
   });
 

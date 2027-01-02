@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { classes, consentRecords, schoolMemberships, sessions, users } from '../db/schema';
+import { classes, consentRecords, schoolMemberships, schools, sessions, users } from '../db/schema';
 
 /** Why an account cannot be closed as it is, or null: nothing is left without someone in charge. */
 export async function mustHandOn(
@@ -20,6 +20,9 @@ export async function mustHandOn(
         eq(schoolMemberships.userId, userId),
         eq(schoolMemberships.role, 'school_admin'),
         isNull(schoolMemberships.endedAt),
+        // With no other teacher there is no one to hand on to: the school closes too (D-172).
+        sql`EXISTS (SELECT 1 FROM school_memberships other WHERE other.school_id = school_memberships.school_id
+          AND other.user_id <> ${userId} AND other.ended_at IS NULL)`,
       ),
     )
     .limit(1);
@@ -28,8 +31,8 @@ export async function mustHandOn(
 
 /**
  * What closing accounts does (D-100), as statements for one batch, for the
- * accounts `chosen` names: a teacher's classes pass to their school's admin,
- * memberships end, consent is withdrawn, and no way in remains. The accounts
+ * accounts `chosen` names: a teacher's classes pass to their school's admin, or
+ * end when there is none; a school with no one left closes; memberships end, consent is withdrawn, and no way in remains. The accounts
  * themselves come last, so that `chosen` may go by their being open.
  */
 export function closing(db: Db, chosen: ReturnType<typeof sql>, now: Date) {
@@ -40,6 +43,14 @@ export function closing(db: Db, chosen: ReturnType<typeof sql>, now: Date) {
       .update(classes)
       .set({ teacherId: heir as never })
       .where(sql`teacher_id IN ${chosen} AND archived_at IS NULL AND ${heir} IS NOT NULL`),
+    db
+      .update(classes)
+      .set({ archivedAt: now, joinCode: null, joinCodeHash: null, joinCodeExpiresAt: null })
+      .where(sql`teacher_id IN ${chosen} AND archived_at IS NULL`),
+    db.update(schools).set({ archivedAt: now }).where(sql`archived_at IS NULL
+        AND id IN (SELECT school_id FROM school_memberships WHERE user_id IN ${chosen} AND ended_at IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM school_memberships m WHERE m.school_id = schools.id
+          AND m.ended_at IS NULL AND m.user_id NOT IN ${chosen})`),
     db
       .update(schoolMemberships)
       .set({ endedAt: now })

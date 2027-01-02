@@ -12,7 +12,8 @@
     "e2e:lab-only": "playwright test -c playwright.lab-only.config.ts",
     "build:cloudflare": "node scripts/cloudflare.mjs before && pnpm build && node scripts/cloudflare.mjs after",
     "preview:cloudflare": "wrangler dev --port 4175",
-    "e2e:visitor": "playwright test -c playwright.visitor.config.ts"
+    "e2e:visitor": "playwright test -c playwright.visitor.config.ts",
+    "e2e:schools": "playwright test -c playwright.schools.config.ts"
   },
   "dependencies": {
     "@banglalab/board-emulators": "workspace:*",

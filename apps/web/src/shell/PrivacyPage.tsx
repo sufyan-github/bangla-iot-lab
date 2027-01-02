@@ -1,10 +1,14 @@
 import type { MessageKey } from '@banglalab/i18n';
 import { Link } from 'react-router';
+import { SCHOOLS_OPEN } from '../api';
 import { useT } from '../i18n';
 import { PageBand } from './PageBand';
 
 /** Where questions about someone's data go (D-157). */
 const CONTACT = 'support@abusufyan.online';
+
+/** Said only where there are classes (D-172). */
+const classes = (...lines: MessageKey[]) => (SCHOOLS_OPEN ? lines : []);
 
 /**
  * What the lab keeps of people, in plain words (D-157). Every line says what
@@ -18,6 +22,7 @@ const SECTIONS: readonly { title: MessageKey; lines: readonly MessageKey[] }[] =
       'privacy.what.visitor',
       'privacy.what.adult',
       'privacy.what.learner',
+      ...classes('privacy.what.class', 'privacy.what.teacher'),
       'privacy.what.work',
       'privacy.what.usage',
       'privacy.what.payment',
@@ -33,6 +38,7 @@ const SECTIONS: readonly { title: MessageKey; lines: readonly MessageKey[] }[] =
     lines: [
       'privacy.howLong.free',
       'privacy.howLong.paid',
+      ...classes('privacy.howLong.class'),
       'privacy.howLong.closed',
       'privacy.howLong.unfinished',
       'privacy.howLong.stays',
@@ -49,7 +55,12 @@ const SECTIONS: readonly { title: MessageKey; lines: readonly MessageKey[] }[] =
   },
   {
     title: 'privacy.who',
-    lines: ['privacy.who.owner', 'privacy.who.others', 'privacy.who.link'],
+    lines: [
+      'privacy.who.owner',
+      ...classes('privacy.who.class'),
+      'privacy.who.others',
+      'privacy.who.link',
+    ],
   },
   {
     title: 'privacy.never',
@@ -88,6 +99,9 @@ export function PrivacyPage() {
                 {t('privacy.rights.guardianLink')}
               </Link>
             </li>
+            {classes('privacy.rights.class').map((line) => (
+              <li key={line}>{t(line)}</li>
+            ))}
             <li>
               {t('privacy.rights.ask')}{' '}
               <a

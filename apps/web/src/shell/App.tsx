@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link, NavLink, Route, Routes, useLocation } from 'react-router';
-import { LAB_ONLY } from '../api';
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
+import { LAB_ONLY, SCHOOLS_OPEN } from '../api';
 import { useAccount } from '../account/client';
 import { HomePage } from '../home/HomePage';
 import { AccountPrompt } from '../account/AccountPrompt';
@@ -154,7 +154,7 @@ function Header() {
                 to={visitor ? '/account?start=sign-in' : '/account'}
                 data-testid="nav-account"
                 className={({ isActive }) =>
-                  `flex min-h-9 max-w-32 items-center gap-2 truncate rounded-full sm:max-w-40 lg:max-xl:max-w-28 border px-3 text-sm font-medium ${
+                  `flex min-h-9 max-w-32 items-center gap-2 truncate rounded-full max-[380px]:max-w-24 sm:max-w-40 lg:max-xl:max-w-28 border px-3 text-sm font-medium ${
                     isActive
                       ? 'border-chalk bg-chalk text-band-deep'
                       : 'border-chalk/35 hover:bg-chalk/10'
@@ -324,6 +324,9 @@ export function App() {
               <>
                 <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="/account" element={<AccountPage />} />
+                {SCHOOLS_OPEN && (
+                  <Route path="/join" element={<Navigate to="/account?start=class" replace />} />
+                )}
                 <Route path="/account/pay" element={<PayPage />} />
                 <Route path="/owner" element={<ToAdmin />} />
                 <Route path="/account/verify" element={<EmailLinkPage expected="verify-email" />} />

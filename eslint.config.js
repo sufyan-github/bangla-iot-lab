@@ -9,6 +9,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/dist-lab-only/**',
       '**/dist-visitor/**',
+      '**/dist-schools/**',
       '**/dev-dist/**',
       '**/node_modules/**',
       '**/.cache/**',

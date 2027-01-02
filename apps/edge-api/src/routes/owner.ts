@@ -130,6 +130,7 @@ export function ownerRoutes() {
             role: schoolMemberships.role,
             name: users.displayName,
             email: users.email,
+            confirmedAt: users.emailVerifiedAt,
           })
           .from(schoolMemberships)
           .innerJoin(users, eq(users.id, schoolMemberships.userId))
@@ -158,7 +159,7 @@ export function ownerRoutes() {
           teachers: members.filter((m) => m.role === 'teacher').length,
           admins: members
             .filter((m) => m.role === 'school_admin')
-            .map((m) => ({ name: m.name, email: m.email })),
+            .map((m) => ({ name: m.name, email: m.email, confirmed: m.confirmedAt !== null })),
           classes: counts?.classes ?? 0,
           learners: counts?.learners ?? 0,
         };

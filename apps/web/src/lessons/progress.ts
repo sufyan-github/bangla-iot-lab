@@ -48,7 +48,7 @@ export const useLessonState = create<LessonState>((set, get) => {
           ? [...progress.done, progress.step].sort((a, b) => a - b)
           : progress.done;
       if (done !== progress.done) {
-        // A learner's progress also goes to their teacher's class totals.
+        // A learner's progress also goes to their account, and to their class's board (D-172).
         const lesson = get().lesson;
         recordProgress({ lessonId: progress.id, step: progress.step, outcome: 'step-done' });
         if (lesson && done.length === lesson.steps.length) {

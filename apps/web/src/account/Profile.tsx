@@ -51,22 +51,27 @@ export function ProfileBand({ me, onSignOut }: { me: Me; onSignOut: () => void }
             {[me.user.signInName, t(`profile.kind.${accountKind(me)}`)].filter(Boolean).join(' · ')}
           </p>
         </div>
-        <span
-          data-testid="profile-plan"
-          className={`rounded-full px-3 py-1 text-sm font-semibold ${
-            paid ? 'bg-ok-soft text-ok' : 'bg-amber-soft text-amber-deep'
-          }`}
-        >
-          {paid ? t('profile.paidUntil', { date: date(me.user.paidUntil!) }) : t('profile.free')}
-        </span>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            to="/account/pay"
-            data-testid="to-pay"
-            className="btn min-h-11 bg-amber px-4 font-semibold text-graphite hover:brightness-95"
+        {/* A class's learners are children in school: nothing is sold to them. */}
+        {me.user.account !== 'class' && (
+          <span
+            data-testid="profile-plan"
+            className={`rounded-full px-3 py-1 text-sm font-semibold ${
+              paid ? 'bg-ok-soft text-ok' : 'bg-amber-soft text-amber-deep'
+            }`}
           >
-            {paid ? t('profile.extend') : t('profile.upgrade')}
-          </Link>
+            {paid ? t('profile.paidUntil', { date: date(me.user.paidUntil!) }) : t('profile.free')}
+          </span>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {me.user.account !== 'class' && (
+            <Link
+              to="/account/pay"
+              data-testid="to-pay"
+              className="btn min-h-11 bg-amber px-4 font-semibold text-graphite hover:brightness-95"
+            >
+              {paid ? t('profile.extend') : t('profile.upgrade')}
+            </Link>
+          )}
           <button type="button" data-testid="sign-out" onClick={onSignOut} className={bandButton}>
             {t('account.signOut')}
           </button>
@@ -83,8 +88,14 @@ export function ProfileStats({ me }: { me: Me }) {
   const [lessonsDone, setLessonsDone] = useState<number | null>(null);
   const [circuits, setCircuits] = useState<number | null>(null);
   useEffect(() => {
-    void call<{ lessons: { done: boolean }[] }>('/v1/me/progress').then((answer) =>
-      setLessonsDone(answer.ok ? answer.value.lessons.filter((l) => l.done).length : 0),
+    void call<{ lessons: { lessonId: string; done: boolean }[] }>('/v1/me/progress').then(
+      (answer) =>
+        setLessonsDone(
+          answer.ok
+            ? answer.value.lessons.filter((l) => l.done && LESSONS.some((x) => x.id === l.lessonId))
+                .length
+            : 0,
+        ),
     );
     void call<{ projects: unknown[] }>('/v1/projects').then((answer) =>
       setCircuits(answer.ok ? answer.value.projects.length : 0),

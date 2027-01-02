@@ -2,6 +2,8 @@ import { translate, type MessageKey } from '@banglalab/i18n';
 import { REPAIRS, repairShows, type Repair, type RepairGoal } from '@banglalab/lessons';
 import { useEffect } from 'react';
 import { create } from 'zustand';
+import { repairWork } from '../account/classwork';
+import { recordProgress } from '../account/outbox';
 import { useLocale } from '../i18n';
 import type { ProjectContent } from '../storage/projects';
 import { starterProgram } from './starters';
@@ -92,7 +94,13 @@ function look(): void {
   if (fresh.length === 0) return;
   const all = [...seen, ...fresh];
   const done = all.length === repair.goals.length;
-  if (done) keepStars(repair.id, starsFor(help));
+  if (done) {
+    keepStars(repair.id, starsFor(help));
+    // For a class that was set it (D-172); by its number, as its id names the fault.
+    const lessonId = repairWork(repairNumber(repair));
+    recordProgress({ lessonId, step: 0, outcome: 'step-done' });
+    recordProgress({ lessonId, step: 0, outcome: 'lesson-done' });
+  }
   useRepair.setState({ seen: all, mended: done });
 }
 

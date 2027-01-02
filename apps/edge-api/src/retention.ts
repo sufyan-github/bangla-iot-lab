@@ -27,7 +27,8 @@ import {
  * those with an open link before the others, so that a link goes on working
  * (D-171); a circuit beyond those goes once it has not been saved for 7 days.
  * The account itself stays. A paid account keeps everything until its paid
- * time ends; then the same rule applies. The lab's owners (platform roles)
+ * time ends; then the same rule applies. The work of a learner in a class is
+ * kept as long as the class runs (D-172). The lab's owners (platform roles)
  * are left out, as their own use is testing the lab.
  *
  * It is all deletes in the database, so it fits the free plan's 10 ms of CPU.
@@ -48,7 +49,9 @@ export async function runRetention(db: Db, now: Date = new Date()): Promise<Rete
   const cutoff = now.getTime() - FREE_HISTORY_DAYS * DAY_MS;
   const nowMs = now.getTime();
   /** Accounts on the free use whose history the rule applies to. */
-  const free = sql`(SELECT id FROM users WHERE (paid_until IS NULL OR paid_until <= ${nowMs}) AND platform_role IS NULL)`;
+  const free = sql`(SELECT id FROM users WHERE (paid_until IS NULL OR paid_until <= ${nowMs}) AND platform_role IS NULL
+    AND id NOT IN (SELECT e.learner_id FROM class_enrollments e JOIN classes c ON c.id = e.class_id
+      WHERE e.revoked_at IS NULL AND c.archived_at IS NULL))`;
   /** Each account's circuits in the order they are worth keeping; a removed one is worth nothing. */
   const ranked = sql`(SELECT p.id, p.updated_at, row_number() OVER (
       PARTITION BY p.owner_id

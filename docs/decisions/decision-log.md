@@ -3714,3 +3714,41 @@ is worth relying on.
   `0003_share_links.sql` before the Worker that uses it.
 - Not done: a preview picture when a link is pasted in a chat, and a list of
   links in the lab office.
+
+## D-172 — Class codes, the teacher's board, and the owner's approval
+
+Chosen by the owner on 3 January 2027 from a sample: schools open on the live
+server, which takes the place of D-158's switch-off. Nothing is open to schools
+until the owner has approved each one.
+
+- **Joining takes a code and a nickname** at `/join`: no email, phone,
+  password or real name. The learner gets a key for another phone, shown once
+  and kept only as a hash. One with an account of their own joins on that.
+- **The code is kept as it is, while it works** (14 days), because the teacher
+  writes it on the board again every lesson. A new one stops the old one. At
+  most 100 learners in a class and 30 classes to a teacher.
+- **The teacher's board names each nickname with the steps done**, which
+  replaces D-081's totals only: a teacher must know whom to help. It shows
+  only the lessons the teacher set. Circuits, code, other lessons and use of
+  the lab are not shown. It asks again every 15 seconds while it is open.
+- **"Stuck"** is two learners or more (a tenth, in a big class) who finished
+  the same step last, between 4 and 60 minutes ago.
+- A lesson set again comes back as today's. A circuit to mend can be set too;
+  it is known by its number, as its own id names the fault.
+- **Approval:** a new school waits until the owner approves it in the lab
+  office, which says whether the teacher's email is confirmed. An adult who
+  has an account asks from their own page. An approved school's admin may
+  invite other teachers, who need no approval of their own.
+- **Keeping:** the work of a learner in a class that runs is left out of the
+  7-day rule. When the class ends the rule applies. Taken out of their only
+  class, a learner's account closes and is emptied after 30 days.
+- A school's only teacher can now close their account; the school and its
+  classes close with it. With another teacher there, the school is handed on.
+- **Nothing is sold to class learners:** they see no plan and no way to pay.
+- The browser tests for classes run against the live server's own code
+  (`pnpm --filter @banglalab/web e2e:schools`); `apps/api` is not changed.
+- To go live: migration `0004_class_codes.sql`, `SCHOOLS=open` for the Worker,
+  and `VITE_SCHOOLS=1` for the pages, together.
+- Not done: an email to the teacher on approval, and to the owner when a
+  school asks. Classes do not end by themselves. Before real schools use this,
+  a lawyer should see how minors' data is handled.

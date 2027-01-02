@@ -298,7 +298,13 @@ export function authRoutes() {
       })
       .from(classEnrollments)
       .innerJoin(classes, eq(classes.id, classEnrollments.classId))
-      .where(and(eq(classEnrollments.learnerId, who.userId), isNull(classEnrollments.revokedAt)));
+      .where(
+        and(
+          eq(classEnrollments.learnerId, who.userId),
+          isNull(classEnrollments.revokedAt),
+          isNull(classes.archivedAt),
+        ),
+      );
     const ownAccount = who.kind === 'learner' && (await onOwnAccount(db, who.userId));
     const [details] = await db
       .select({ username: users.username, email: users.email, createdAt: users.createdAt })

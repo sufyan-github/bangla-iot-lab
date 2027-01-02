@@ -27,7 +27,6 @@ const KNOWN_ERRORS = [
   'offline',
   'bad-request',
   'bad-phone',
-  'already-set',
   'no-such-invite',
   'already-in-class',
   'email-not-verified',
@@ -39,6 +38,10 @@ const KNOWN_ERRORS = [
   'wrong-password',
   'admin-stays',
   'owner-stays',
+  'learners-only',
+  'class-full',
+  'already-in-school',
+  'no-such-class',
 ];
 
 export function Problem({ error }: { error: string | null }) {

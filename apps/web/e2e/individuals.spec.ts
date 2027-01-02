@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { emailedLink, stamp, teacherWithClass } from './account-helpers';
+import { emailedLink, stamp } from './account-helpers';
 
 /**
  * Accounts of people on their own (D-096): a learner under 18 whose guardian
@@ -8,7 +8,7 @@ import { emailedLink, stamp, teacherWithClass } from './account-helpers';
  */
 const PASSWORD = 'a long pass phrase';
 
-test('a learner under 18: the guardian approves by email, then the learner signs in and joins a class', async ({
+test('a learner under 18: the guardian approves by email, then the learner signs in', async ({
   page,
   browser,
 }) => {
@@ -55,17 +55,6 @@ test('a learner under 18: the guardian approves by email, then the learner signs
   await expect(page.getByTestId('learner-home')).toBeVisible();
   await expect(page.getByTestId('own-sign-in')).toContainText(username);
   await expect(page.getByTestId('nav-account')).toContainText('আকাশ');
-
-  // A teacher, on another device, makes a class; the learner joins on the same account.
-  const elsewhere = await browser.newContext();
-  const teacher = await elsewhere.newPage();
-  const code = await teacherWithClass(teacher, `t-${stamp()}@example.test`, 'অষ্টম ক');
-  await elsewhere.close();
-  await page.getByTestId('learner-class-code').fill(code);
-  await page.getByTestId('learner-class-submit').click();
-  await expect(page.getByTestId('learner-home')).toContainText('অষ্টম ক');
-  // No key: this learner signs in with their name and password.
-  await expect(page.getByTestId('learner-key')).toHaveCount(0);
 });
 
 test('an adult confirms their email, and resets a forgotten password', async ({ page }) => {

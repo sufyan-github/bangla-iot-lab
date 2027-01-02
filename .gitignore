@@ -2,6 +2,8 @@ node_modules
 dist
 dist-lab-only
 dist-visitor
+dist-schools
+apps/web/test-data
 dev-dist
 .cache
 .env

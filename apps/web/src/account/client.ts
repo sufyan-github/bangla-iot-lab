@@ -42,14 +42,10 @@ export interface ClassSummary {
   schoolId: string;
   name: string;
   grade: number;
+  /** The code learners join with, while it works. */
+  joinCode: string | null;
   joinCodeExpiresAt: string | null;
   learners: number;
-}
-
-export interface Learner {
-  enrolment: string;
-  pseudonym: string;
-  joinedAt: string;
 }
 
 /** An answer from the API: the body, or the error code it gave (or "offline"). */

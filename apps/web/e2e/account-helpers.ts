@@ -33,11 +33,17 @@ export async function teacherWithClass(
   await confirmEmail(page, email);
   return makeClass(page, className);
 }
+
+/** Makes a class, the teacher's first or another; returns its join code. */
 export async function makeClass(page: Page, className: string) {
+  const another = page.getByTestId('class-add');
+  await expect(another.or(page.getByTestId('new-class'))).toBeVisible();
+  if (await another.isVisible()) await another.click();
   await page.getByTestId('class-name').fill(className);
+  await expect(page.getByTestId('class-submit')).toBeDisabled();
   await page.getByTestId('class-consent').check();
   await page.getByTestId('class-submit').click();
-  await expect(page.getByTestId('join-code-shown')).toBeVisible();
+  await expect(page.getByTestId('class-board')).toContainText(className);
   return (await page.getByTestId('join-code-shown').textContent())!.trim();
 }
 

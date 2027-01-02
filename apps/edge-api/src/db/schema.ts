@@ -157,6 +157,8 @@ export const classes = sqliteTable(
       .references(() => users.id, { onDelete: 'restrict' }),
     name: text('name').notNull(),
     grade: integer('grade').notNull(),
+    /** The code itself, so that its teacher can show it again while it works (D-172). */
+    joinCode: text('join_code'),
     joinCodeHash: text('join_code_hash').unique(),
     joinCodeExpiresAt: at('join_code_expires_at'),
     createdAt: createdAt(),

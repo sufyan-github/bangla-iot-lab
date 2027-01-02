@@ -50,3 +50,5 @@ jobs:
       - run: pnpm --filter @banglalab/web e2e:lab-only
       # Visitors: what is open without an account, and when one is asked for.
       - run: pnpm --filter @banglalab/web e2e:visitor
+      # Classes: on the live server's own code, in Cloudflare's local runtime.
+      - run: pnpm --filter @banglalab/web e2e:schools

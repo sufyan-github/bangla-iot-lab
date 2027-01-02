@@ -11,6 +11,7 @@ import { useT } from '../i18n';
 import { useAccount } from './client';
 import { LabPass } from './LabPass';
 import { nextInAddress, rememberNext } from './next';
+import { TodayLesson } from './TodayLesson';
 import { Field, Problem, input, primary, secondary, useSubmit } from './ui';
 
 /**
@@ -910,6 +911,13 @@ function TeacherSignUp({ onSent }: { onSent: (email: string) => void }) {
   );
 }
 
+interface Joined {
+  key: string;
+  className: string;
+  /** What the class is on today, if its teacher has set something. */
+  lessonId: string | null;
+}
+
 /** A class learner: join with the class's code, or come back with the key on the lab pass. */
 function ClassEntry() {
   const { t } = useT();
@@ -919,15 +927,24 @@ function ClassEntry() {
   const [key, setKey] = useState('');
   const [keep, setKeep] = useState(false);
   const [keepKey, setKeepKey] = useState(false);
-  const [joined, setJoined] = useState<{ key: string; className: string } | null>(null);
+  const [joined, setJoined] = useState<Joined | null>(null);
   const join = useSubmit();
   const signIn = useSubmit();
   if (joined) {
     return (
       <div className="space-y-4" data-testid="joined">
-        <p className="text-lg font-semibold">{t('account.joined', { name: joined.className })}</p>
+        <div>
+          <h2 className="text-2xl font-bold">{t('account.welcome', { name: pseudonym })}</h2>
+          <p className="text-ink-soft">{t('account.joined', { name: joined.className })}</p>
+        </div>
+        {joined.lessonId && <TodayLesson lessonId={joined.lessonId} isNew />}
         <LabPass nickname={pseudonym} className={joined.className} passKey={joined.key} />
-        <button type="button" onClick={() => void refresh()} className={primary}>
+        <button
+          type="button"
+          data-testid="joined-continue"
+          onClick={() => void refresh()}
+          className={joined.lessonId ? secondary : primary}
+        >
           {t('account.continue')}
         </button>
       </div>
@@ -939,7 +956,7 @@ function ClassEntry() {
         className="space-y-3"
         onSubmit={async (event) => {
           event.preventDefault();
-          const done = await join.submit<{ key: string; className: string }>('/v1/join', {
+          const done = await join.submit<Joined>('/v1/join', {
             code,
             pseudonym,
             keep,
@@ -947,7 +964,10 @@ function ClassEntry() {
           if (done) setJoined(done);
         }}
       >
-        <h2 className="text-xl font-semibold">{t('account.joinClass')}</h2>
+        <div>
+          <h2 className="text-xl font-semibold">{t('account.joinClass')}</h2>
+          <p className="text-sm text-ink-soft">{t('classes.nothingElse')}</p>
+        </div>
         <Field label={t('account.classCode')}>
           <input
             data-testid="join-code"
