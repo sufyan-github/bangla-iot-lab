@@ -4,11 +4,12 @@ import { HTTPException } from 'hono/http-exception';
 import { Type } from 'typebox';
 import { holds, requireUser } from '../auth/access';
 import { hashCode, makeCode } from '../auth/crypto';
-import { issueEmailToken } from '../auth/email-tokens';
+import { HANDED_ON, issueEmailToken } from '../auth/email-tokens';
 import { audit } from '../auth/session';
 import type { AppEnv } from '../context';
 import { uuidv7 } from '../db/ids';
 import { classes, schoolMemberships, schools, teacherInvites, users } from '../db/schema';
+import { later } from '../later';
 import { tellOwnersOfSchool } from '../school-mail';
 import { body } from '../validate';
 import { Name } from './auth';
@@ -96,7 +97,7 @@ export function schoolRoutes() {
       ]),
     ]);
     await note(c, who.userId, schoolId, 'school.ask', 'school', schoolId);
-    await tellOwnersOfSchool(c, who.userId);
+    await later(c, () => tellOwnersOfSchool(c, who.userId));
     return c.json({ schoolId }, 201);
   });
 
@@ -227,7 +228,7 @@ export function schoolRoutes() {
     }
     const { db, config } = c.var;
     const [teacher] = await db
-      .select({ email: users.email, platformRole: users.platformRole })
+      .select({ platformRole: users.platformRole })
       .from(users)
       .where(eq(users.id, user));
     // The lab's owner may teach in a school too: its admin has no way into that account.
@@ -235,7 +236,7 @@ export function schoolRoutes() {
     const token = await issueEmailToken(db, {
       userId: user,
       purpose: 'reset-password',
-      email: teacher?.email ?? 'given-by-admin',
+      email: HANDED_ON,
       lifetimeMs: RESET_LINK_MS,
     });
     await note(c, who.userId, schoolId, 'school.teacher-reset-link', 'user', user);

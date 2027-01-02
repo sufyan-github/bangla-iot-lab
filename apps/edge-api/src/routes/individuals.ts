@@ -1,9 +1,10 @@
 import { normalisePhone } from '@banglalab/shared/phone';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { Type } from 'typebox';
 import { approvedGuardian } from '../auth/access';
 import { issueEmailToken, peekEmailToken, useEmailToken } from '../auth/email-tokens';
+import { emailTry, forgetTries, withinLimit } from '../auth/limits';
 import { hashPassword } from '../auth/password';
 import { audit, endAllSessions, startSession } from '../auth/session';
 import type { AppEnv } from '../context';
@@ -12,6 +13,8 @@ import { isUniqueViolation } from '../db/errors';
 import { uuidv7 } from '../db/ids';
 import { consentRecords, guardianLinks, users } from '../db/schema';
 import { accountEmails } from '../emails';
+import { later } from '../later';
+import { tellPasswordChanged } from '../password-mail';
 import { tellOwnersOfSchool } from '../school-mail';
 import { body } from '../validate';
 import { Email, Name, Password } from './auth';
@@ -75,6 +78,40 @@ async function pendingGuardian(db: Db, learnerId: string) {
   return row ?? null;
 }
 
+type Found = NonNullable<Awaited<ReturnType<typeof findAccount>>>;
+
+/**
+ * Sends again the email an account is waiting on before its first sign-in: the
+ * adult's link to confirm their address, or the guardian's to approve.
+ */
+async function sendFirstLink(c: Context<AppEnv>, account: Found): Promise<void> {
+  const { db, config, mailer } = c.var;
+  const mail = accountEmails(config.webOrigin);
+  if (account.kind === 'adult' && account.email) {
+    const token = await issueEmailToken(db, {
+      userId: account.id,
+      purpose: 'verify-email',
+      email: account.email,
+    });
+    return mailer.send(mail.verify(account.email, account.displayName, token));
+  }
+  const guardian = account.username ? await pendingGuardian(db, account.id) : null;
+  if (!guardian) return;
+  const token = await issueEmailToken(db, {
+    userId: account.id,
+    purpose: 'approve-learner',
+    email: guardian.email,
+  });
+  await mailer.send(mail.approve(guardian.email, account.displayName, account.username!, token));
+}
+
+/** Says no to someone who has asked for too many emails; the same whoever the name is. */
+async function mayAsk(c: Context<AppEnv>, who: string): Promise<Response | null> {
+  if (!(await withinLimit(c, 'MAIL_LIMIT'))) return c.json({ error: 'too-many-tries' }, 429);
+  if (!(await emailTry(c.var.db, who))) return c.json({ error: 'asked-too-often' }, 429);
+  return null;
+}
+
 export function individualRoutes() {
   const app = new Hono<AppEnv>();
 
@@ -100,9 +137,14 @@ export function individualRoutes() {
     const displayName = input.displayName.trim();
     const phone = input.phone === undefined ? null : normalisePhone(input.phone);
     if (input.phone !== undefined && phone === null) return c.json({ error: 'bad-phone' }, 400);
+    const refused = await mayAsk(c, email);
+    if (refused) return refused;
+    // Before looking, so that the answer takes as long whoever is found (D-174).
+    const passwordHash = await hashPassword(input.password, config.passwordRounds);
     const existing = await findAccount(db, email);
     if (existing) {
-      if (existing.kind === 'adult' && existing.emailVerifiedAt === null) {
+      await later(c, async () => {
+        if (existing.emailVerifiedAt !== null) return mailer.send(mail.alreadyHave(email));
         // Signed up before and never confirmed: send the link again.
         const token = await issueEmailToken(db, {
           userId: existing.id,
@@ -110,9 +152,7 @@ export function individualRoutes() {
           email,
         });
         await mailer.send(mail.verify(email, existing.displayName, token));
-      } else {
-        await mailer.send(mail.alreadyHave(email));
-      }
+      });
       return c.json(accepted, 202);
     }
     const userId = uuidv7();
@@ -121,7 +161,7 @@ export function individualRoutes() {
         id: userId,
         kind: 'adult',
         email,
-        passwordHash: await hashPassword(input.password, config.passwordRounds),
+        passwordHash,
         displayName,
         phone,
       });
@@ -130,9 +170,11 @@ export function individualRoutes() {
       if (isUniqueViolation(error)) return c.json(accepted, 202);
       throw error;
     }
-    const token = await issueEmailToken(db, { userId, purpose: 'verify-email', email });
-    await audit(db, { actorId: userId, action: 'auth.register' });
-    await mailer.send(mail.verify(email, displayName, token));
+    await later(c, async () => {
+      await audit(db, { actorId: userId, action: 'auth.register' });
+      const token = await issueEmailToken(db, { userId, purpose: 'verify-email', email });
+      await mailer.send(mail.verify(email, displayName, token));
+    });
     return c.json(accepted, 202);
   });
 
@@ -150,6 +192,8 @@ export function individualRoutes() {
     const pseudonym = input.pseudonym.trim();
     const guardianEmail = input.guardianEmail.trim().toLowerCase();
     if (await findAccount(db, username)) return c.json({ error: 'username-taken' }, 409);
+    const refused = await mayAsk(c, guardianEmail);
+    if (refused) return refused;
     const learnerId = uuidv7();
     try {
       await db.batch([
@@ -216,7 +260,7 @@ export function individualRoutes() {
     await db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, used.userId));
     await audit(db, { actorId: used.userId, action: 'auth.verify-email' });
     // Only now: a sign-up with someone else's address, or none, reaches no one (D-173).
-    await tellOwnersOfSchool(c, used.userId);
+    await later(c, () => tellOwnersOfSchool(c, used.userId));
     await startSession(c, used.userId, input.keep ?? false);
     return c.json({ ok: true });
   });
@@ -264,63 +308,44 @@ export function individualRoutes() {
       c,
       Type.Object({ identifier: Identifier }, { additionalProperties: false }),
     );
-    const { db, config, mailer } = c.var;
-    const mail = accountEmails(config.webOrigin);
-    const account = await findAccount(db, input.identifier);
-    if (account?.kind === 'adult' && account.email && account.emailVerifiedAt === null) {
-      const token = await issueEmailToken(db, {
-        userId: account.id,
-        purpose: 'verify-email',
-        email: account.email,
-      });
-      await mailer.send(mail.verify(account.email, account.displayName, token));
-    } else if (account?.kind === 'learner' && account.username) {
-      const guardian = await pendingGuardian(db, account.id);
-      if (guardian) {
-        const token = await issueEmailToken(db, {
-          userId: account.id,
-          purpose: 'approve-learner',
-          email: guardian.email,
-        });
-        await mailer.send(
-          mail.approve(guardian.email, account.displayName, account.username, token),
-        );
-      }
-    }
+    const refused = await mayAsk(c, input.identifier);
+    if (refused) return refused;
+    await later(c, async () => {
+      const account = await findAccount(c.var.db, input.identifier);
+      if (account && !account.emailVerifiedAt) await sendFirstLink(c, account);
+    });
     return c.json(accepted, 202);
   });
 
   /**
-   * A reset link: to the adult's confirmed email, or to the guardian who
-   * approved a learner's account. The same answer whatever is found.
+   * A reset link: to the adult's email, or to the guardian who approved a
+   * learner's account. The same answer, as quickly, whatever is found.
    */
   app.post('/auth/forgot-password', async (c) => {
     const input = await body(
       c,
       Type.Object({ identifier: Identifier }, { additionalProperties: false }),
     );
-    const { db, config, mailer } = c.var;
-    const mail = accountEmails(config.webOrigin);
-    const account = await findAccount(db, input.identifier);
-    if (account?.kind === 'adult' && account.email && account.emailVerifiedAt !== null) {
+    const refused = await mayAsk(c, input.identifier);
+    if (refused) return refused;
+    await later(c, async () => {
+      const { db, config, mailer } = c.var;
+      const account = await findAccount(db, input.identifier);
+      if (!account) return;
+      await audit(db, { actorId: account.id, action: 'auth.forgot-password' });
+      const guardian = account.email ? null : await approvedGuardian(db, account.id);
+      const to = account.email ?? guardian?.email;
+      // A learner whose guardian has not approved yet has no use for a password:
+      // the guardian is asked again.
+      if (!to) return sendFirstLink(c, account);
       const token = await issueEmailToken(db, {
         userId: account.id,
         purpose: 'reset-password',
-        email: account.email,
+        email: to,
       });
-      await mailer.send(mail.reset(account.email, account.displayName, token, false));
-    } else if (account?.kind === 'learner' && account.username) {
-      const guardian = await approvedGuardian(db, account.id);
-      if (guardian) {
-        const token = await issueEmailToken(db, {
-          userId: account.id,
-          purpose: 'reset-password',
-          email: guardian.email,
-        });
-        await mailer.send(mail.reset(guardian.email, account.displayName, token, true));
-      }
-    }
-    if (account) await audit(db, { actorId: account.id, action: 'auth.forgot-password' });
+      const mail = accountEmails(config.webOrigin);
+      await mailer.send(mail.reset(to, account.displayName, token, guardian !== null));
+    });
     return c.json(accepted, 202);
   });
 
@@ -330,13 +355,35 @@ export function individualRoutes() {
       c,
       Type.Object({ token: Token, password: Password }, { additionalProperties: false }),
     );
-    const { db, config } = c.var;
+    const { db, config, mailer } = c.var;
     const passwordHash = await hashPassword(input.password, config.passwordRounds);
     const used = await useEmailToken(db, input.token, 'reset-password');
     if (!used) return c.json({ error: 'link-not-working' }, 404);
-    await db.update(users).set({ passwordHash }).where(eq(users.id, used.userId));
+    const [user] = await db
+      .update(users)
+      .set({ passwordHash })
+      .where(eq(users.id, used.userId))
+      .returning({
+        id: users.id,
+        email: users.email,
+        username: users.username,
+        displayName: users.displayName,
+        emailVerifiedAt: users.emailVerifiedAt,
+      });
     await endAllSessions(db, used.userId);
     await audit(db, { actorId: used.userId, action: 'auth.reset-password' });
+    await forgetTries(db, (user!.username ?? user!.email)!);
+    // Whoever opened a link sent to this address has it: that confirms it too. Not
+    // so for a link handed on by a person.
+    const confirms = user!.emailVerifiedAt === null && used.email === user!.email;
+    if (confirms) {
+      await db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, used.userId));
+      await audit(db, { actorId: used.userId, action: 'auth.verify-email' });
+    }
+    await later(c, async () => {
+      await tellPasswordChanged(db, mailer, config.webOrigin, user!);
+      if (confirms) await tellOwnersOfSchool(c, used.userId);
+    });
     return c.json({ ok: true });
   });
 

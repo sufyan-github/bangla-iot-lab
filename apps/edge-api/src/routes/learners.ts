@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { Type } from 'typebox';
 import { requireUser } from '../auth/access';
 import { hashCode, makeCode } from '../auth/crypto';
+import { withinLimit } from '../auth/limits';
 import { audit, signedIn, startSession } from '../auth/session';
 import type { AppEnv } from '../context';
 import { isUniqueViolation } from '../db/errors';
@@ -44,6 +45,9 @@ export function learnerRoutes() {
         { additionalProperties: false },
       ),
     );
+    if (!(await withinLimit(c, 'CONNECTION_LIMIT'))) {
+      return c.json({ error: 'too-many-tries' }, 429);
+    }
     const { db } = c.var;
     const pseudonym = input.pseudonym.trim();
     if ([...pseudonym].length < 2) return c.json({ error: 'bad-request' }, 400);
@@ -139,6 +143,9 @@ export function learnerRoutes() {
         { additionalProperties: false },
       ),
     );
+    if (!(await withinLimit(c, 'CONNECTION_LIMIT'))) {
+      return c.json({ error: 'too-many-tries' }, 429);
+    }
     const { db } = c.var;
     const [learner] = await db
       .select({ id: users.id, suspendedAt: users.suspendedAt })

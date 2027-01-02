@@ -3768,3 +3768,34 @@ Chosen by the owner on 3 January 2027 from samples of both.
   asks who you are.
 - An email that cannot be sent is logged and stops nothing: the school is in
   the office, and its state on the teacher's page.
+
+## D-174 — Limits on trying, a better forgotten-password road, and one form to join
+
+Asked for by the owner on 3 January 2027, after a test of every way in.
+
+- **Wrong passwords:** 20 in 15 minutes for one account, then it is paused for
+  the rest of that time. A new password by email opens it at once. Names with
+  no account are counted alike. Only a SHA-256 of what was typed is kept, and
+  only while the count runs.
+- **Emails asked for:** 5 an hour for one address or sign-in name.
+- **One connection** is limited as well, by Cloudflare's own counters, which
+  the lab does not store: 10 tries a minute at one account, 30 requests that
+  send email, 200 sign-ins, codes and keys. Wide, as a school shares one.
+- **No answer tells who has an account.** Emails go after the answer, so its
+  time says nothing, and a teacher's sign-up with an address in use is answered
+  like any other; the address itself gets an email. An email that fails is
+  logged, and the page offers to send again. Only a learner's sign-in name is
+  still said to be taken, as it must be.
+- **A forgotten password** now helps those who never confirmed their email: the
+  link proves the address. A learner not yet approved has the guardian asked
+  again. A link handed on by the owner or a school's admin proves no address.
+- **Asking twice no longer spoils the first email:** every link works until one
+  is used. This changes D-096, where a new link ended the older ones.
+- **A changed password is told by email** to its holder, or the guardian.
+- Wrong passwords for real accounts, and pauses, are in the lab's activity list.
+- **Joining a class is one form:** code and nickname. The key is asked for only
+  behind "Were you in this class before?", or when the nickname is taken.
+- Live, this needs migration `0005_tries.sql` before the Worker, and the
+  `ratelimits` of `wrangler.jsonc` in the deploying settings.
+- Not done: a second proof for the owner's sign-in, which comes with the lab
+  office's own address.

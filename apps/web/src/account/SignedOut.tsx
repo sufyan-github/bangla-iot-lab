@@ -366,7 +366,10 @@ function ForgotForm() {
         <input
           data-testid="forgot-identifier"
           value={identifier}
-          onChange={(e) => setIdentifier(e.target.value)}
+          onChange={(e) => {
+            setIdentifier(e.target.value);
+            setSent(false);
+          }}
           required
           autoComplete="username"
           autoCapitalize="none"
@@ -374,16 +377,21 @@ function ForgotForm() {
           className={input}
         />
       </Field>
-      <Problem error={ask.error} />
-      {sent ? (
-        <p role="status" data-testid="forgot-sent" className="font-medium text-accent">
-          {t('account.linkSent')}
-        </p>
-      ) : (
-        <button type="submit" data-testid="forgot-submit" disabled={ask.busy} className={primary}>
-          {t('account.sendLink')}
-        </button>
+      {sent && !ask.error && (
+        <div role="status" data-testid="forgot-sent" className="space-y-1">
+          <p className="font-medium text-accent">{t('account.linkSent')}</p>
+          <p className="text-sm text-ink-soft">{t('account.linkSentHelp')}</p>
+        </div>
       )}
+      <Problem error={ask.error} />
+      <button
+        type="submit"
+        data-testid="forgot-submit"
+        disabled={ask.busy}
+        className={sent ? secondary : primary}
+      >
+        {t(sent ? 'account.sendAgain' : 'account.sendLink')}
+      </button>
     </form>
   );
 }
@@ -926,7 +934,8 @@ function ClassEntry() {
   const [pseudonym, setPseudonym] = useState('');
   const [key, setKey] = useState('');
   const [keep, setKeep] = useState(false);
-  const [keepKey, setKeepKey] = useState(false);
+  /** Coming back with the key, in place of joining anew. */
+  const [back, setBack] = useState(false);
   const [joined, setJoined] = useState<Joined | null>(null);
   const join = useSubmit();
   const signIn = useSubmit();
@@ -950,17 +959,69 @@ function ClassEntry() {
       </div>
     );
   }
+  // The name is someone's: perhaps this learner's own, from another day.
+  const nameTaken = join.error === 'pseudonym-taken';
+  const keyForm = (
+    <form
+      className="space-y-3"
+      data-testid="key-form"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (await signIn.submit('/v1/auth/key', { key, keep })) await refresh();
+      }}
+    >
+      <Field label={t('account.key')}>
+        <input
+          data-testid="key-input"
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          required
+          maxLength={30}
+          placeholder="XXXX-XXXX-XXXX"
+          autoCapitalize="characters"
+          autoComplete="current-password"
+          spellCheck={false}
+          className={`${input} font-mono tracking-widest`}
+        />
+      </Field>
+      <p className="text-sm text-ink-soft">{t('classes.keyAbout')}</p>
+      {back && <KeepSignedIn checked={keep} onChange={setKeep} testId="key-keep" />}
+      {/* A class's code is two groups of letters, a key three. */}
+      <Problem
+        error={
+          signIn.error === 'wrong-key' && key.replace(/[^0-9a-z]/gi, '').length <= 8
+            ? 'code-not-key'
+            : signIn.error
+        }
+      />
+      <button type="submit" data-testid="key-submit" disabled={signIn.busy} className={primary}>
+        {t('classes.comeBack')}
+      </button>
+    </form>
+  );
+  if (back) {
+    return (
+      <div className="space-y-4">
+        <h2 className="text-xl font-semibold">{t('account.keySignIn')}</h2>
+        {keyForm}
+        <button
+          type="button"
+          data-testid="to-join"
+          className="btn btn-quiet -ml-2.5 min-h-11 text-sm"
+          onClick={() => setBack(false)}
+        >
+          {t('classes.toJoin')}
+        </button>
+      </div>
+    );
+  }
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <form
         className="space-y-3"
         onSubmit={async (event) => {
           event.preventDefault();
-          const done = await join.submit<Joined>('/v1/join', {
-            code,
-            pseudonym,
-            keep,
-          });
+          const done = await join.submit<Joined>('/v1/join', { code, pseudonym, keep });
           if (done) setJoined(done);
         }}
       >
@@ -975,6 +1036,7 @@ function ClassEntry() {
             onChange={(e) => setCode(e.target.value)}
             required
             maxLength={20}
+            placeholder="XXXX-XXXX"
             autoCapitalize="characters"
             autoComplete="off"
             spellCheck={false}
@@ -994,38 +1056,36 @@ function ClassEntry() {
         </Field>
         <p className="text-sm text-ink-soft">{t('account.pseudonymRule')}</p>
         <KeepSignedIn checked={keep} onChange={setKeep} testId="join-keep" />
-        <Problem error={join.error} />
-        <button type="submit" data-testid="join-submit" disabled={join.busy} className={primary}>
+        {!nameTaken && <Problem error={join.error} />}
+        {nameTaken && (
+          <p role="alert" data-testid="account-problem" className="text-sm font-medium text-danger">
+            {t('classes.nameThere', { name: pseudonym.trim() })}
+          </p>
+        )}
+        <button
+          type="submit"
+          data-testid="join-submit"
+          disabled={join.busy}
+          className={nameTaken ? secondary : primary}
+        >
           {t('account.join')}
         </button>
       </form>
-      <form
-        className="space-y-3 border-t border-line pt-5"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (await signIn.submit('/v1/auth/key', { key, keep: keepKey })) await refresh();
-        }}
-      >
-        <h2 className="text-lg font-semibold">{t('account.keySignIn')}</h2>
-        <Field label={t('account.key')}>
-          <input
-            data-testid="key-input"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-            required
-            maxLength={30}
-            autoCapitalize="characters"
-            autoComplete="current-password"
-            spellCheck={false}
-            className={`${input} font-mono tracking-widest`}
-          />
-        </Field>
-        <KeepSignedIn checked={keepKey} onChange={setKeepKey} testId="key-keep" />
-        <Problem error={signIn.error} />
-        <button type="submit" data-testid="key-submit" disabled={signIn.busy} className={secondary}>
-          {t('account.signIn')}
+      {nameTaken ? (
+        <section className="space-y-3 rounded-[var(--radius-card)] border-2 border-amber p-4">
+          <h3 className="font-semibold">{t('classes.isItYou')}</h3>
+          {keyForm}
+        </section>
+      ) : (
+        <button
+          type="button"
+          data-testid="have-key"
+          className="btn btn-quiet -ml-2.5 min-h-11 text-sm"
+          onClick={() => setBack(true)}
+        >
+          {t('classes.wasHere')}
         </button>
-      </form>
+      )}
     </div>
   );
 }

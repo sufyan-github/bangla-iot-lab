@@ -390,8 +390,8 @@ export const bn = {
   'account.entry.signInAbout': 'ইমেইল বা সাইন-ইন নাম আর পাসওয়ার্ড দিয়ে।',
   'account.entry.new': 'নতুন অ্যাকাউন্ট খুলব',
   'account.entry.newAbout': 'নিজে নিজে শিখতে।',
-  'account.entry.class': 'ক্লাস কোড বা চাবি আছে',
-  'account.entry.classAbout': 'শিক্ষকের দেওয়া কোড দিয়ে ক্লাসে ঢোকো, বা নিজের চাবি দিয়ে ফিরে এসো।',
+  'account.entry.class': 'ক্লাস কোড আছে',
+  'account.entry.classAbout': 'শিক্ষকের দেওয়া কোড আর একটা ডাকনাম দিলেই হবে।',
   'account.back': 'ফিরে যাও',
   'account.signInTitle': 'লগইন',
   'account.identifier': 'ইমেইল বা সাইন-ইন নাম',
@@ -418,7 +418,8 @@ export const bn = {
   'account.forgotTitle': 'নতুন পাসওয়ার্ড',
   'account.forgotAbout':
     'তোমার ইমেইল বা সাইন-ইন নাম লেখো। লিংক যাবে তোমার ইমেইলে, আর নিজের অ্যাকাউন্টের শিক্ষার্থী হলে অভিভাবকের ইমেইলে।',
-  'account.forgotInClass': 'ক্লাসে আছ? শিক্ষকের কাছে নতুন কী চাও।',
+  'account.forgotInClass':
+    'শিক্ষকের কোড দিয়ে ক্লাসে ঢুকেছিলে? তোমার পাসওয়ার্ড নেই; শিক্ষকের কাছে নতুন চাবি চাও।',
   'account.sendLink': 'লিংক পাঠাও',
   'account.linkSent': 'অ্যাকাউন্ট থাকলে একটা লিংক পাঠানো হয়েছে। ইমেইল দেখো।',
   'account.signInName': 'তোমার সাইন-ইন নাম: {name}',
@@ -514,7 +515,7 @@ export const bn = {
   'account.joined': 'তুমি "{name}" ক্লাসে যোগ দিয়েছ।',
   'account.shownOnce': 'এটা শুধু একবার দেখানো হচ্ছে। হারালে শিক্ষক নতুন একটা দিতে পারবেন।',
   'account.continue': 'চালিয়ে যাও',
-  'account.keySignIn': 'আগে যোগ দিয়েছ? চাবি দিয়ে ঢোকো',
+  'account.keySignIn': 'চাবি দিয়ে ক্লাসে ফেরো',
   'account.key': 'তোমার চাবি',
   'account.yourClasses': 'তোমার ক্লাস',
   'account.youAre': 'এই ক্লাসে তুমি: {name}',
@@ -532,7 +533,6 @@ export const bn = {
   'account.newKeyFor': '{name}-এর নতুন চাবি: আগেরটা আর চলবে না।',
   'account.remove': 'সরান',
   'account.confirmRemove': 'হ্যাঁ, {name}-কে সরান',
-  'account.error.email-taken': 'এই ইমেইলে আগেই অ্যাকাউন্ট আছে: সাইন ইন করো।',
   'account.error.wrong-email-or-password': 'ইমেইল (বা সাইন-ইন নাম) অথবা পাসওয়ার্ড মেলেনি।',
   'account.error.pseudonym-taken': 'এই ডাকনাম ক্লাসে আগেই কেউ নিয়েছে: অন্য একটা দাও।',
   'account.error.no-such-code':
@@ -2364,6 +2364,22 @@ export const bn = {
     'ক্লাসের শিক্ষক: তোমার ডাকনাম, আর তাঁর দেওয়া পাঠে তুমি কয়টা ধাপ শেষ করেছ। তোমার সার্কিট, কোড বা অন্য পাঠ তিনি দেখতে পান না। ক্লাসের অন্য ছাত্ররাও কিছু দেখতে পায় না।',
   'privacy.rights.class':
     'ক্লাসের ছাত্রও নিজের অ্যাকাউন্ট বন্ধ করতে পারে, বা শিক্ষককে বলতে পারে নাম সরিয়ে দিতে।',
+  'account.linkSentHelp':
+    'কয়েক মিনিটের মধ্যে না এলে স্প্যাম ফোল্ডার দেখো, আর ইমেইলটা ঠিক লিখেছ কি না মিলিয়ে নাও। অ্যাকাউন্ট না থাকলে কিছু আসবে না।',
+  'account.sendAgain': 'আবার পাঠাও',
+  'account.error.sign-in-paused':
+    'অনেকবার ভুল পাসওয়ার্ড দেওয়া হয়েছে। ১৫ মিনিট পরে আবার চেষ্টা করো, বা “পাসওয়ার্ড ভুলে গেছ?” চেপে নতুন পাসওয়ার্ড নাও।',
+  'account.error.asked-too-often':
+    'এখানে অনেকবার ইমেইল চাওয়া হয়েছে। আগের ইমেইলগুলোর যেকোনোটার লিংক চলবে; স্প্যাম ফোল্ডারও দেখো। এক ঘণ্টা পরে আবার চাইতে পারবে।',
+  'account.error.code-not-key':
+    'এটা ক্লাসের কোড মনে হচ্ছে, চাবি নয়। চাবিতে তিন ভাগ থাকে, যেমন XXXX-XXXX-XXXX।',
+  'classes.keyAbout':
+    'প্রথমবার যোগ দেওয়ার সময় চাবিটা দেখানো হয়েছিল। হারালে শিক্ষকের কাছে নতুন একটা চাও।',
+  'classes.comeBack': 'ক্লাসে ঢোকো',
+  'classes.wasHere': 'আগে এই ক্লাসে ছিলে? চাবি দিয়ে ফেরো',
+  'classes.toJoin': 'নতুন করে ক্লাস কোড দিয়ে যোগ দাও',
+  'classes.nameThere': '“{name}” নামে এই ক্লাসে একজন আছে।',
+  'classes.isItYou': 'এটা কি তুমি? চাবি দাও। না হলে ওপরে অন্য ডাকনাম লেখো।',
   'privacy.title': 'গোপনীয়তা',
   'privacy.intro': 'ল্যাব তোমার কী তথ্য রাখে, কেন রাখে, আর কতদিন রাখে।',
   'privacy.what': 'কী নেওয়া হয়',
@@ -2382,7 +2398,7 @@ export const bn = {
   'privacy.why.contact': 'দরকারে যোগাযোগ করতে: ইমেইল নিশ্চিত করা, নতুন পাসওয়ার্ড, পেমেন্টের খবর।',
   'privacy.why.usage': 'ল্যাবটা কতজন কীভাবে ব্যবহার করছে বুঝে সেটা আরও ভালো করতে।',
   'privacy.why.safety':
-    'অ্যাকাউন্ট নিরাপদ রাখতে: অ্যাকাউন্ট খোলা, পাসওয়ার্ড বদল বা বন্ধ করার মতো কাজের সময় লিখে রাখা হয়।',
+    'অ্যাকাউন্ট নিরাপদ রাখতে: অ্যাকাউন্ট খোলা, পাসওয়ার্ড বদল, ভুল পাসওয়ার্ড বা বন্ধ করার মতো কাজের সময় লিখে রাখা হয়। বারবার চেষ্টা ঠেকাতে অল্প সময়ের একটা গোনা রাখা হয়, তাতে কী লেখা হয়েছিল পড়া যায় না।',
   'privacy.howLong': 'কতদিন থাকে',
   'privacy.howLong.free':
     'ফ্রি অ্যাকাউন্ট: ব্যবহারের হিসাব আর পাঠের অগ্রগতি ৭ দিন। সবচেয়ে নতুন ৫টা সার্কিট সব সময় থাকে, শেয়ার করাগুলো আগে। এর বাইরের কোনো সার্কিট ৭ দিন সেভ না হলে মুছে যায়।',
@@ -2824,9 +2840,8 @@ export const en: Record<MessageKey, string> = {
   'account.entry.signInAbout': 'With your email or sign-in name and a password.',
   'account.entry.new': 'Open a new account',
   'account.entry.newAbout': 'To learn on your own.',
-  'account.entry.class': 'I have a class code or a key',
-  'account.entry.classAbout':
-    'Join your teacher’s class with its code, or come back with your own key.',
+  'account.entry.class': 'I have a class code',
+  'account.entry.classAbout': 'Your teacher’s code and a nickname are all you need.',
   'account.back': 'Back',
   'account.signInTitle': 'Log in',
   'account.identifier': 'Email or sign-in name',
@@ -2853,7 +2868,8 @@ export const en: Record<MessageKey, string> = {
   'account.forgotTitle': 'A new password',
   'account.forgotAbout':
     'Write your email or sign-in name. The link goes to your email, or, for a learner with their own account, to their guardian’s.',
-  'account.forgotInClass': 'In a class? Ask your teacher for a new key.',
+  'account.forgotInClass':
+    'Did you join with a teacher’s code? You have no password; ask your teacher for a new key.',
   'account.sendLink': 'Send the link',
   'account.linkSent': 'If there is an account, a link is on its way. Check the email.',
   'account.signInName': 'Your sign-in name: {name}',
@@ -2953,7 +2969,7 @@ export const en: Record<MessageKey, string> = {
   'account.joined': 'You have joined the class “{name}”.',
   'account.shownOnce': 'This is shown only once. If it is lost, your teacher can give a new one.',
   'account.continue': 'Continue',
-  'account.keySignIn': 'Joined before? Come in with your key',
+  'account.keySignIn': 'Come back to your class',
   'account.key': 'Your key',
   'account.yourClasses': 'Your classes',
   'account.youAre': 'In this class you are: {name}',
@@ -2971,7 +2987,6 @@ export const en: Record<MessageKey, string> = {
   'account.newKeyFor': 'A new sign-in key for {name}: the old one no longer works.',
   'account.remove': 'Remove',
   'account.confirmRemove': 'Yes, remove {name}',
-  'account.error.email-taken': 'There is already an account with this email: sign in instead.',
   'account.error.wrong-email-or-password':
     'The email (or sign-in name) or the password does not match.',
   'account.error.pseudonym-taken':
@@ -4892,6 +4907,22 @@ export const en: Record<MessageKey, string> = {
     'Your class’s teacher: your nickname, and how many steps you have finished in the lessons they set. They do not see your circuits, code or other lessons. Nor do others in the class see anything of yours.',
   'privacy.rights.class':
     'A learner in a class can close their account too, or ask the teacher to take their name off.',
+  'account.linkSentHelp':
+    'If nothing comes within a few minutes, look in the spam folder and check the address you typed. If there is no account, nothing will come.',
+  'account.sendAgain': 'Send again',
+  'account.error.sign-in-paused':
+    'Too many wrong passwords. Try again in 15 minutes, or choose “Forgot your password?” to set a new one.',
+  'account.error.asked-too-often':
+    'Emails have been asked for here many times. Look at the earlier ones, and in the spam folder: any of them will do. You can ask again in an hour.',
+  'account.error.code-not-key':
+    'This looks like the class’s code, not your key. A key has three parts, such as XXXX-XXXX-XXXX.',
+  'classes.keyAbout':
+    'You were shown the key when you first joined. If you lost it, ask your teacher for a new one.',
+  'classes.comeBack': 'Go to my class',
+  'classes.wasHere': 'Were you in this class before? Come back with your key',
+  'classes.toJoin': 'Join with a class code instead',
+  'classes.nameThere': 'There is a “{name}” in this class already.',
+  'classes.isItYou': 'Is it you? Give your key. If not, write another nickname above.',
   'privacy.title': 'Privacy',
   'privacy.intro': 'What the lab keeps about you, why, and for how long.',
   'privacy.what': 'What is collected',
@@ -4912,7 +4943,7 @@ export const en: Record<MessageKey, string> = {
     'To reach you when needed: to confirm your email, for a new password, or about a payment.',
   'privacy.why.usage': 'To see how many people use the lab and how, and make it better.',
   'privacy.why.safety':
-    'To keep accounts safe: the times of things such as opening an account, changing a password or closing are noted.',
+    'To keep accounts safe: the time of things such as opening an account, changing a password, a wrong password or closing is written down. To stop endless tries, a count is kept for a short time, from which what was typed cannot be read.',
   'privacy.howLong': 'For how long',
   'privacy.howLong.free':
     'Free account: use and lesson progress for 7 days. The 5 newest circuits are always kept, shared ones first. Any circuit beyond those is removed once it has not been saved for 7 days.',

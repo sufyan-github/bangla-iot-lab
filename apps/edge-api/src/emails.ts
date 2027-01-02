@@ -157,8 +157,10 @@ export function accountEmails(origin: string) {
       };
     },
 
-    alreadyHave: (to: string): MailMessage => {
+    /** `asTeacher`: they asked for classes, which an account they have can ask for too. */
+    alreadyHave: (to: string, asTeacher = false): MailMessage => {
       const url = `${origin}/account?start=sign-in`;
+      const classes = 'ক্লাস খুলতে চাইলে সাইন ইন করে নিজের পাতায় “আমি শিক্ষক, ক্লাস খুলতে চাই” চাপুন।';
       return {
         to,
         subject: 'বাংলা IoT ল্যাব: তোমার অ্যাকাউন্ট আগেই আছে / You already have an account',
@@ -167,6 +169,7 @@ export function accountEmails(origin: string) {
           heading: 'তোমার অ্যাকাউন্ট আগেই আছে',
           body: [
             'এই ইমেইল দিয়ে কেউ নতুন অ্যাকাউন্ট খুলতে চেয়েছে, কিন্তু এই ইমেইলে অ্যাকাউন্ট আগে থেকেই আছে। সাইন ইন করো; পাসওয়ার্ড মনে না থাকলে সাইন-ইন পাতায় "পাসওয়ার্ড ভুলে গেছ?" বেছে নাও।',
+            ...(asTeacher ? [classes] : []),
           ],
           button: { label: 'সাইন ইন করো', url, note: 'বোতাম না চললে এই ঠিকানা খোলো:' },
           english: {
@@ -177,6 +180,7 @@ export function accountEmails(origin: string) {
         }),
         text: [
           'এই ইমেইল দিয়ে কেউ নতুন অ্যাকাউন্ট খুলতে চেয়েছে, কিন্তু অ্যাকাউন্ট আগেই আছে। পাসওয়ার্ড মনে না থাকলে সাইন-ইন পাতায় "পাসওয়ার্ড ভুলে গেছ?" বেছে নাও।',
+          ...(asTeacher ? [classes] : []),
           url,
           '',
           'Someone tried to sign up with this email, but it already has an account. If you forgot the password, choose "Forgot password" on the sign-in page.',
@@ -301,6 +305,39 @@ export function accountEmails(origin: string) {
           url,
           '',
           'আপনি না চাইলে কিছু করতে হবে না। / If you did not ask, there is nothing to do.',
+        ].join('\n'),
+      };
+    },
+
+    /** After a password was changed (D-174): to its holder, or a learner's guardian. */
+    passwordChanged: (to: string, name: string, forLearner: boolean): MailMessage => {
+      const url = `${origin}/account?start=sign-in`;
+      const who = forLearner
+        ? `আপনি যার অভিভাবক, সেই “${name}”-এর অ্যাকাউন্টের`
+        : `${name}, তোমার অ্যাকাউন্টের`;
+      const done = 'পাসওয়ার্ড এইমাত্র বদলানো হয়েছে। অন্য সব ডিভাইস থেকে সাইন আউট হয়ে গেছে।';
+      const ifNot = forLearner
+        ? 'কাজটা আপনাদের না হলে এখনই সাইন-ইন পাতায় “পাসওয়ার্ড ভুলে গেছ?” চেপে নতুন পাসওয়ার্ড ঠিক করুন।'
+        : 'তুমি বদলে থাকলে আর কিছু করতে হবে না। তুমি না হলে এখনই সাইন-ইন পাতায় “পাসওয়ার্ড ভুলে গেছ?” চেপে নতুন পাসওয়ার্ড ঠিক করো।';
+      const english =
+        'If it was not you, choose “Forgot password” on the sign-in page now and set a new one.';
+      return {
+        to,
+        subject: 'বাংলা IoT ল্যাব: পাসওয়ার্ড বদলানো হয়েছে / Your password was changed',
+        html: designed(origin, {
+          preheader: 'তুমি না বদলালে এখনই নতুন পাসওয়ার্ড ঠিক করো।',
+          heading: 'পাসওয়ার্ড বদলানো হয়েছে',
+          body: [`${escapeHtml(who)} ${done}`, ifNot],
+          button: { label: 'সাইন-ইন পাতা', url, note: 'বোতাম না চললে এই ঠিকানা খোলো:' },
+          english: { heading: 'The password was changed.', body: english },
+          footer: `সাহায্য লাগলে লেখো: ${CONTACT} / If you need help, write to us.`,
+        }),
+        text: [
+          `${oneLine(who)} ${done}`,
+          ifNot,
+          url,
+          '',
+          `The password was changed. ${english}`,
         ].join('\n'),
       };
     },

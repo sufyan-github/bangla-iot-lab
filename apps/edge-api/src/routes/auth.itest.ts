@@ -39,9 +39,10 @@ describe('sign-up, sign-in and who is signed in, on D1', () => {
     const mail = await server.call('GET', '/v1/dev/mail?to=rahima@example.com');
     expect(mail.body.messages).toHaveLength(1);
     expect(mail.body.messages[0].text).toContain('/account/verify#');
-    expect((await server.call('POST', '/v1/auth/sign-up', teacher)).body).toEqual({
-      error: 'email-taken',
-    });
+    // Asked again, the page is told nothing new; the address itself gets its link again.
+    expect((await server.call('POST', '/v1/auth/sign-up', teacher)).body).toEqual(result.body);
+    const again = await server.call('GET', '/v1/dev/mail?to=rahima@example.com');
+    expect(again.body.messages).toHaveLength(2);
   });
 
   it('refuses a sign-in before the email is confirmed, and a wrong password', async () => {

@@ -104,7 +104,7 @@ test('the board says when several are on the same step for long', async ({ page,
 
 test('a wrong code and a nickname in use are explained', async ({ page, browser }) => {
   const code = await teacherWithClass(page, `names-${stamp()}@example.test`, 'ষষ্ঠ ক');
-  const { phone } = await learner(browser, page, code, 'নদী');
+  const { phone, key } = await learner(browser, page, code, 'নদী');
   await phone.getByTestId('joined-continue').click();
   await phone.getByTestId('sign-out').click();
   await phone.goto('/join');
@@ -112,9 +112,17 @@ test('a wrong code and a nickname in use are explained', async ({ page, browser 
   await phone.getByTestId('join-pseudonym').fill('নদী');
   await phone.getByTestId('join-submit').click();
   await expect(phone.getByTestId('account-problem')).toBeVisible();
+  await expect(phone.getByTestId('key-input')).toHaveCount(0);
   await phone.getByTestId('join-code').fill(code);
   await phone.getByTestId('join-submit').click();
-  await expect(phone.getByTestId('account-problem')).toContainText(/ডাকনাম|nickname/i);
+  // Someone has the name: it may be this learner, who then needs the key.
+  await expect(phone.getByTestId('account-problem')).toContainText('নদী');
+  await phone.getByTestId('key-input').fill(code);
+  await phone.getByTestId('key-submit').click();
+  await expect(phone.getByTestId('account-problem').last()).toContainText('XXXX-XXXX-XXXX');
+  await phone.getByTestId('key-input').fill(key);
+  await phone.getByTestId('key-submit').click();
+  await expect(phone.getByTestId('learner-home')).toBeVisible();
   await phone.context().close();
 });
 
@@ -124,6 +132,7 @@ test('a lost key, a move to another class, and taking a learner out', async ({ p
   const signInWith = async (value: string) => {
     await phone.context().clearCookies();
     await phone.goto('/join');
+    await phone.getByTestId('have-key').click();
     await phone.getByTestId('key-input').fill(value);
     await phone.getByTestId('key-submit').click();
   };

@@ -517,6 +517,14 @@ export const compileUse = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
 
+/** Counts of wrong passwords and emails asked for (D-174), by the SHA-256 of what was typed. */
+export const tries = sqliteTable('tries', {
+  key: text('key').primaryKey(),
+  count: integer('count').notNull(),
+  /** When the count begins again. */
+  until: at('until').notNull(),
+});
+
 /**
  * The lab's own mailbox for development and tests (MAIL_TRANSPORT "local"):
  * emails kept here instead of sent. Never used in production.

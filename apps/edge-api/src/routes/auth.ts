@@ -5,6 +5,7 @@ import { Type } from 'typebox';
 import { approvedGuardian, onOwnAccount, requireUser } from '../auth/access';
 import { hashCode } from '../auth/crypto';
 import { issueEmailToken } from '../auth/email-tokens';
+import { emailTry, forgetTries, passwordTry, withinLimit } from '../auth/limits';
 import { dummyHash, hashPassword, verifyPassword } from '../auth/password';
 import {
   audit,
@@ -26,6 +27,8 @@ import {
   users,
 } from '../db/schema';
 import { accountEmails } from '../emails';
+import { later } from '../later';
+import { tellPasswordChanged } from '../password-mail';
 import { body } from '../validate';
 
 export const Email = Type.String({
@@ -75,20 +78,52 @@ export function authRoutes() {
       return c.json({ error: 'school-or-invite' }, 400);
     }
     const address = input.email.toLowerCase();
+    if (!(await withinLimit(c, 'MAIL_LIMIT'))) return c.json({ error: 'too-many-tries' }, 429);
+    if (!(await emailTry(db, address))) return c.json({ error: 'asked-too-often' }, 429);
+    const mail = accountEmails(config.webOrigin);
+    const now = new Date();
+    // Said first, as it is the same for everyone: whether the invitation works.
+    if (input.inviteCode !== undefined) {
+      const [works] = await db
+        .select({ id: teacherInvites.id })
+        .from(teacherInvites)
+        .where(
+          and(
+            eq(teacherInvites.codeHash, await hashCode(input.inviteCode)),
+            isNull(teacherInvites.acceptedAt),
+            isNull(teacherInvites.revokedAt),
+            gt(teacherInvites.expiresAt, now),
+          ),
+        );
+      if (!works) return c.json({ error: 'no-such-invite' }, 404);
+    }
+    const passwordHash = await hashPassword(input.password, config.passwordRounds);
     const taken = await db
-      .select({ id: users.id })
+      .select({ id: users.id, name: users.displayName, confirmed: users.emailVerifiedAt })
       .from(users)
       .where(sql`lower(${users.email}) = ${address}`)
       .limit(1);
-    if (taken.length > 0) return c.json({ error: 'email-taken' }, 409);
+    // Answered as any sign-up is; only the address's own holder is told (D-174).
+    if (taken.length > 0) {
+      const [holder] = taken;
+      await later(c, async () => {
+        if (holder!.confirmed) return mailer.send(mail.alreadyHave(address, true));
+        const token = await issueEmailToken(db, {
+          userId: holder!.id,
+          purpose: 'verify-email',
+          email: address,
+        });
+        await mailer.send(mail.verify(address, holder!.name, token));
+      });
+      return c.json({ ok: true, confirmEmail: true }, 202);
+    }
 
     const userId = uuidv7();
-    const now = new Date();
     const newUser = db.insert(users).values({
       id: userId,
       kind: 'adult',
       email: address,
-      passwordHash: await hashPassword(input.password, config.passwordRounds),
+      passwordHash,
       displayName: input.displayName,
     });
 
@@ -149,8 +184,10 @@ export function authRoutes() {
     }
     await audit(db, { actorId: userId, action: 'auth.sign-up' });
     // A teacher confirms their email before signing in, like any adult.
-    const token = await issueEmailToken(db, { userId, purpose: 'verify-email', email: address });
-    await mailer.send(accountEmails(config.webOrigin).verify(address, input.displayName, token));
+    await later(c, async () => {
+      const token = await issueEmailToken(db, { userId, purpose: 'verify-email', email: address });
+      await mailer.send(mail.verify(address, input.displayName, token));
+    });
     return c.json({ ok: true, confirmEmail: true }, 202);
   });
 
@@ -175,6 +212,13 @@ export function authRoutes() {
     const { db, config } = c.var;
     const identifier = (input.identifier ?? input.email ?? '').trim().toLowerCase();
     if (!identifier) return c.json({ error: 'bad-request' }, 400);
+    if (
+      !(await withinLimit(c, 'ACCOUNT_LIMIT', identifier)) ||
+      !(await withinLimit(c, 'CONNECTION_LIMIT'))
+    ) {
+      return c.json({ error: 'too-many-tries' }, 429);
+    }
+    const attempt = await passwordTry(db, identifier);
     const byEmail = identifier.includes('@');
     const [user] = await db
       .select({
@@ -194,12 +238,25 @@ export function authRoutes() {
         ),
       )
       .limit(1);
+    if (!attempt.allowed) {
+      if (attempt.first && user) {
+        await audit(db, { actorId: user.id, action: 'auth.sign-in-paused' });
+      }
+      return c.json({ error: 'sign-in-paused' }, 429);
+    }
     // Checked even when there is no such user, so the answer takes as long either way.
     const matches = await verifyPassword(
       input.password,
       user?.passwordHash ?? dummyHash(config.passwordRounds),
     );
-    if (!user || !matches) return c.json({ error: 'wrong-email-or-password' }, 401);
+    if (!user || !matches) {
+      // After the answer: a wrong password for a real account takes no longer (D-174).
+      if (user) {
+        await later(c, () => audit(db, { actorId: user.id, action: 'auth.wrong-password' }));
+      }
+      return c.json({ error: 'wrong-email-or-password' }, 401);
+    }
+    await forgetTries(db, identifier);
     // Only after the right password, so these say nothing to someone guessing.
     if (user.suspendedAt !== null) return c.json({ error: 'account-suspended' }, 403);
     if (user.kind === 'adult' && user.emailVerifiedAt === null) {
@@ -239,9 +296,16 @@ export function authRoutes() {
       Type.Object({ current: Password, next: Password }, { additionalProperties: false }),
     );
     const who = await requireUser(c);
-    const { db, config } = c.var;
+    const { db, config, mailer } = c.var;
+    if (!(await passwordTry(db, who.userId)).allowed) {
+      return c.json({ error: 'sign-in-paused' }, 429);
+    }
     const [user] = await db
-      .select({ passwordHash: users.passwordHash })
+      .select({
+        passwordHash: users.passwordHash,
+        email: users.email,
+        displayName: users.displayName,
+      })
       .from(users)
       .where(eq(users.id, who.userId));
     if (!user?.passwordHash) return c.json({ error: 'no-password' }, 409);
@@ -264,7 +328,11 @@ export function authRoutes() {
           ),
         ),
     ]);
+    await forgetTries(db, who.userId);
     await audit(db, { actorId: who.userId, action: 'auth.change-password' });
+    await later(c, () =>
+      tellPasswordChanged(db, mailer, config.webOrigin, { ...user, id: who.userId }),
+    );
     return c.json({ ok: true });
   });
 

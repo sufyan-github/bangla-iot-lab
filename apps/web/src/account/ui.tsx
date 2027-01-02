@@ -19,7 +19,6 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 
 /** Errors the page explains; anything else is "something went wrong". */
 const KNOWN_ERRORS = [
-  'email-taken',
   'wrong-email-or-password',
   'pseudonym-taken',
   'no-such-code',
@@ -42,6 +41,9 @@ const KNOWN_ERRORS = [
   'class-full',
   'already-in-school',
   'no-such-class',
+  'sign-in-paused',
+  'asked-too-often',
+  'code-not-key',
 ];
 
 export function Problem({ error }: { error: string | null }) {

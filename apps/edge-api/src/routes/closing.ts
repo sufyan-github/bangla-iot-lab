@@ -4,11 +4,13 @@ import { Type } from 'typebox';
 import { approvedGuardian, requireUser } from '../auth/access';
 import { closeAccount, mustHandOn } from '../auth/closing';
 import { issueEmailToken, useEmailToken } from '../auth/email-tokens';
+import { emailTry, passwordTry, withinLimit } from '../auth/limits';
 import { verifyPassword } from '../auth/password';
 import { audit, clearSessionCookie } from '../auth/session';
 import type { AppEnv } from '../context';
 import { users } from '../db/schema';
 import { accountEmails } from '../emails';
+import { later } from '../later';
 import { body } from '../validate';
 import { Email, Password } from './auth';
 import { Username } from './individuals';
@@ -29,6 +31,9 @@ export function closingRoutes() {
     );
     const who = await requireUser(c);
     const { db } = c.var;
+    if (!(await passwordTry(db, who.userId)).allowed) {
+      return c.json({ error: 'sign-in-paused' }, 429);
+    }
     const blocked = await mustHandOn(db, who.userId);
     if (blocked) return c.json({ error: blocked }, 409);
     const [user] = await db
@@ -65,6 +70,8 @@ export function closingRoutes() {
     const { db, config, mailer } = c.var;
     const username = input.username.toLowerCase();
     const guardianEmail = input.guardianEmail.trim().toLowerCase();
+    if (!(await withinLimit(c, 'MAIL_LIMIT'))) return c.json({ error: 'too-many-tries' }, 429);
+    if (!(await emailTry(db, guardianEmail))) return c.json({ error: 'asked-too-often' }, 429);
     const [learner] = await db
       .select({ id: users.id, displayName: users.displayName })
       .from(users)
@@ -78,18 +85,20 @@ export function closingRoutes() {
       .limit(1);
     const guardian = learner ? await approvedGuardian(db, learner.id) : null;
     if (learner && guardian?.email === guardianEmail) {
-      const token = await issueEmailToken(db, {
-        userId: learner.id,
-        purpose: 'close-account',
-        email: guardianEmail,
-      });
-      const mail = accountEmails(config.webOrigin);
-      await mailer.send(mail.close(guardianEmail, learner.displayName, username, token));
-      await audit(db, {
-        actorId: learner.id,
-        action: 'account.guardian-close-asked',
-        targetType: 'user',
-        targetId: learner.id,
+      await later(c, async () => {
+        const token = await issueEmailToken(db, {
+          userId: learner.id,
+          purpose: 'close-account',
+          email: guardianEmail,
+        });
+        const mail = accountEmails(config.webOrigin);
+        await mailer.send(mail.close(guardianEmail, learner.displayName, username, token));
+        await audit(db, {
+          actorId: learner.id,
+          action: 'account.guardian-close-asked',
+          targetType: 'user',
+          targetId: learner.id,
+        });
       });
     }
     return c.json({ ok: true }, 202);

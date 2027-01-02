@@ -24,6 +24,18 @@
       "migrations_dir": "migrations",
     },
   ],
+  // How often one connection may try (D-174); Cloudflare counts, and nothing is kept.
+  // ACCOUNT: one account's password from one connection. MAIL: what sends an email.
+  // CONNECTION: sign-ins, class codes and keys together, wide enough for a school.
+  "ratelimits": [
+    { "name": "ACCOUNT_LIMIT", "namespace_id": "4101", "simple": { "limit": 10, "period": 60 } },
+    { "name": "MAIL_LIMIT", "namespace_id": "4102", "simple": { "limit": 30, "period": 60 } },
+    {
+      "name": "CONNECTION_LIMIT",
+      "namespace_id": "4103",
+      "simple": { "limit": 200, "period": 60 },
+    },
+  ],
   "vars": {
     // The pages' own address, for the origin check (the same as the server's).
     "WEB_ORIGIN": "http://localhost:4001",

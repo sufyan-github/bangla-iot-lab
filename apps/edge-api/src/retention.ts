@@ -12,6 +12,7 @@ import {
   projects,
   projectVersions,
   sessions,
+  tries,
   usageEvents,
   users,
 } from './db/schema';
@@ -149,6 +150,7 @@ export async function cleanAccounts(db: Db, now: Date = new Date()) {
     db
       .delete(sessions)
       .where(sql`min(coalesce(revoked_at, expires_at), expires_at) < ${ago(ENDED_DAYS)}`),
+    db.delete(tries).where(sql`until < ${now.getTime()}`),
   ]);
   const erased = (results[9] as { meta?: { changes?: number } }).meta?.changes ?? 0;
   const counts = { closedUnfinished: closedRows.length, erasedAccounts: erased };

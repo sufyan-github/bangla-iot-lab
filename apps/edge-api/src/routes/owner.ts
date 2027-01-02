@@ -2,7 +2,7 @@ import { and, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 
 import { Hono, type Context } from 'hono';
 import { requireOwner } from '../auth/access';
 import { closeAccount, mustHandOn } from '../auth/closing';
-import { issueEmailToken } from '../auth/email-tokens';
+import { HANDED_ON, issueEmailToken } from '../auth/email-tokens';
 import { audit, endAllSessions } from '../auth/session';
 import type { AppEnv } from '../context';
 import type { Db } from '../db/client';
@@ -15,6 +15,7 @@ import {
   schools,
   users,
 } from '../db/schema';
+import { later } from '../later';
 import { tellSchoolApproved } from '../school-mail';
 
 /**
@@ -204,7 +205,7 @@ export function ownerRoutes() {
     });
     // Its first approval only, not each time it is started again.
     if (before?.status === 'pending' && change.status === 'active') {
-      await tellSchoolApproved(c, id);
+      await later(c, () => tellSchoolApproved(c, id));
     }
     return c.json({ ok: true });
   });
@@ -343,7 +344,7 @@ export function ownerRoutes() {
       const token = await issueEmailToken(db, {
         userId: person.id,
         purpose: 'reset-password',
-        email: person.email ?? 'given-by-owner',
+        email: HANDED_ON,
         lifetimeMs: OWNER_RESET_MS,
       });
       await audit(db, {

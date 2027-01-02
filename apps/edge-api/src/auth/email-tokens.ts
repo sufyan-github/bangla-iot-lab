@@ -6,8 +6,9 @@ import { randomToken, sha256 } from './crypto';
 
 /**
  * One-time links sent by email, as in apps/api: the token is 32 random bytes,
- * only its SHA-256 is stored, a new link cancels older ones for the same
- * account and purpose, and a link works once, before it expires.
+ * only its SHA-256 is stored, and a link works once, before it expires. Someone
+ * who asks twice may open either email: using one link ends the others for the
+ * same account and purpose (D-174).
  */
 export type EmailTokenPurpose = (typeof EMAIL_TOKEN_PURPOSES)[number];
 
@@ -22,30 +23,19 @@ export async function issueEmailToken(
   db: Db,
   entry: { userId: string; purpose: EmailTokenPurpose; email: string; lifetimeMs?: number },
 ): Promise<string> {
-  const now = new Date();
   const token = randomToken();
-  // Cancel the older links and make the new one together.
-  await db.batch([
-    db
-      .update(emailTokens)
-      .set({ usedAt: now })
-      .where(
-        and(
-          eq(emailTokens.userId, entry.userId),
-          eq(emailTokens.purpose, entry.purpose),
-          isNull(emailTokens.usedAt),
-        ),
-      ),
-    db.insert(emailTokens).values({
-      userId: entry.userId,
-      purpose: entry.purpose,
-      email: entry.email,
-      tokenHash: await sha256(token),
-      expiresAt: new Date(now.getTime() + (entry.lifetimeMs ?? TOKEN_LIFETIME_MS[entry.purpose])),
-    }),
-  ]);
+  await db.insert(emailTokens).values({
+    userId: entry.userId,
+    purpose: entry.purpose,
+    email: entry.email,
+    tokenHash: await sha256(token),
+    expiresAt: new Date(Date.now() + (entry.lifetimeMs ?? TOKEN_LIFETIME_MS[entry.purpose])),
+  });
   return token;
 }
+
+/** In place of an address, for a link handed on by a person: it proves no email. */
+export const HANDED_ON = 'handed-on';
 
 /** The link's details while it still works, without using it up. */
 export async function peekEmailToken(db: Db, token: string) {
@@ -89,5 +79,16 @@ export async function useEmailToken(
       ),
     )
     .returning({ userId: emailTokens.userId, email: emailTokens.email });
-  return row ?? null;
+  if (!row) return null;
+  await db
+    .update(emailTokens)
+    .set({ usedAt: new Date() })
+    .where(
+      and(
+        eq(emailTokens.userId, row.userId),
+        eq(emailTokens.purpose, purpose),
+        isNull(emailTokens.usedAt),
+      ),
+    );
+  return row;
 }
