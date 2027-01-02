@@ -143,7 +143,7 @@ describe('signing in safely on D1', () => {
       .where(eq(users.email, 'owner@example.com'));
     await signIn('owner@example.com', FIRST);
     const [person] = await db.select().from(users).where(eq(users.email, 'handed@example.com'));
-    const made = await server.call('POST', `/v1/owner/people/${person!.id}/reset-link`, {});
+    const made = await server.office('POST', `/v1/owner/people/${person!.id}/reset-link`, {});
     server.signOutLocally();
     await reset(made.body.link.split('#')[1], 'another long password', 'handed@example.com');
     expect((await signIn('handed@example.com', 'another long password')).body.error).toBe(

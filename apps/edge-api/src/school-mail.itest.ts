@@ -47,7 +47,7 @@ describe('emails about a school on D1', () => {
     expect((await server.call('POST', '/v1/auth/verify-email', { token: link })).status).toBe(200);
   };
   const act = async (id: string, action: string) =>
-    (await server.call('POST', `/v1/owner/schools/${id}/${action}`)).status;
+    (await server.office('POST', `/v1/owner/schools/${id}/${action}`)).status;
   const idOf = async (name: string) =>
     (await db.select().from(schools).where(eq(schools.name, name)))[0]!.id;
 
@@ -74,7 +74,7 @@ describe('emails about a school on D1', () => {
     const [mail, ...more] = await about(OWNER, ASKED);
     expect(more).toHaveLength(0);
     expect(mail!.subject).toContain('পদ্মা উচ্চ বিদ্যালয়');
-    for (const fact of ['রাজশাহী', 'রিনা পারভীন', 'rina@example.com', '/admin/']) {
+    for (const fact of ['রাজশাহী', 'রিনা পারভীন', 'rina@example.com', 'https://office.example']) {
       expect(mail!.text).toContain(fact);
     }
   });

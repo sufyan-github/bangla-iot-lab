@@ -39,7 +39,9 @@ describe('classes on D1', () => {
   };
   const approve = async (schoolId: string) => {
     await signIn('owner@example.com');
-    expect((await server.call('POST', `/v1/owner/schools/${schoolId}/activate`)).status).toBe(200);
+    expect((await server.office('POST', `/v1/owner/schools/${schoolId}/activate`)).status).toBe(
+      200,
+    );
   };
   const make = (schoolId: string, name: string) =>
     server.call('POST', '/v1/classes', { schoolId, name, grade: 7, schoolConsent: true });
@@ -242,7 +244,7 @@ describe('classes on D1', () => {
 
   it('stops everything in a suspended school, and starts it again', async () => {
     await signIn('owner@example.com');
-    await server.call('POST', `/v1/owner/schools/${schoolId}/suspend`);
+    await server.office('POST', `/v1/owner/schools/${schoolId}/suspend`);
     expect((await join(code, 'ঢেউ')).status).toBe(404);
     await signIn('rina@example.com');
     expect((await server.call('GET', `/v1/classes/${classId}/board`)).status).toBe(404);

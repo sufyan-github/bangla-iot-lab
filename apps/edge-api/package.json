@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --port 4001",
+    "office:dev": "OFFICE_EMAIL=${OFFICE_EMAIL:?give the owner's email} node scripts/access-stand-in.mjs & wrangler dev -c wrangler.office.jsonc --port 4191",
     "types": "wrangler types",
     "typecheck": "wrangler types >/dev/null && tsc --noEmit -p tsconfig.json",
     "db:generate": "drizzle-kit generate",
@@ -17,6 +18,7 @@
     "@banglalab/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.27",
+    "jose": "^6.3.1",
     "typebox": "^1.4.7"
   },
   "devDependencies": {

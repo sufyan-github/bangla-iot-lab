@@ -143,7 +143,7 @@ export default function OwnerPage() {
   }, []);
   useEffect(() => void refresh(), [refresh]);
   useEffect(() => {
-    if (me?.user.platformRole === 'platform_admin') void loadOverview();
+    if (me) void loadOverview();
   }, [me, loadOverview]);
 
   if (me === undefined) {
@@ -153,18 +153,8 @@ export default function OwnerPage() {
       </main>
     );
   }
-  // Signing in is the lab's own page; it brings the owner back here.
+  // Access let them in, but the lab does not know them as its owner; or the net is away.
   if (me === null) {
-    return (
-      <main className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6">
-        <Banner variant="default" description={t('admin.signInFirst')} />
-        <a href="/account" className="text-kumo-link underline">
-          {t('admin.signIn')}
-        </a>
-      </main>
-    );
-  }
-  if (me.user.platformRole !== 'platform_admin') {
     return (
       <main className="mx-auto w-full max-w-4xl px-4 py-6">
         <Banner variant="alert" description={t('owner.notOwner')} data-testid="owner-only" />
@@ -613,7 +603,6 @@ function Schools({ onChanged }: { onChanged: () => void }) {
 
 function People({ onChanged }: { onChanged: () => void }) {
   const { t, number } = useT();
-  const me = useAccount((s) => s.me)!;
   const [q, setQ] = useState('');
   const [kind, setKind] = useState('');
   const byStatus = kind === 'suspended' || kind === 'closed';
@@ -708,8 +697,7 @@ function People({ onChanged }: { onChanged: () => void }) {
             </Table.Header>
             <Table.Body>
               {list.rows.map((person) => {
-                const protectedOne =
-                  person.id === me.user.id || person.platformRole === 'platform_admin';
+                const protectedOne = person.platformRole === 'platform_admin';
                 const ask = (key: string) =>
                   t(`owner.confirm.person.${key}` as MessageKey, { name: person.displayName });
                 return (

@@ -54,6 +54,7 @@ describe('the designed emails (D-149)', () => {
         'o@example.com',
         { name: 'School', district: null },
         { name: 'Rina', email: 'r@example.com' },
+        null,
       ),
       emails.schoolApproved('r@example.com', 'Rina', 'School'),
     ]) {
@@ -70,13 +71,14 @@ describe('the designed emails (D-149)', () => {
       'o@example.com',
       { name, district: '<b>' },
       { name: '<i>Rina', email: 'r@example.com' },
+      'https://office.example',
     );
     const approved = emails.schoolApproved('r@example.com', '<i>Rina', name);
     for (const mail of [asked, approved]) {
       expect(mail.html).not.toMatch(/<img|<i>|<b>/);
       expect(mail.subject).not.toMatch(/[\r\n]/);
     }
-    expect(asked.html).toContain('href="https://lab.example/admin/"');
+    expect(asked.html).toContain('href="https://office.example"');
     expect(asked.html).toContain('r@example.com');
     expect(approved.html).toContain('href="https://lab.example/account"');
   });

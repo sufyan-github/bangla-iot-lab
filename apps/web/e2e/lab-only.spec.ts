@@ -28,7 +28,7 @@ test('no sign-in: the account pages say what this version has', async ({ page })
   await page.goto('/');
   await expect(page.getByTestId('open-example-uno')).toBeVisible();
   await expect(page.getByTestId('nav-account')).toHaveCount(0);
-  for (const path of ['/account', '/account/verify', '/owner']) {
+  for (const path of ['/account', '/account/verify']) {
     await page.goto(path);
     await expect(page.getByTestId('lab-only-page')).toBeVisible();
   }

@@ -20,18 +20,16 @@ export async function requireUser(c: Context<AppEnv>): Promise<SignedIn> {
   return who;
 }
 
-/** The signed-in lab owner (a platform admin), or a 401 or 403. */
-export async function requireOwner(c: Context<AppEnv>): Promise<SignedIn> {
-  const who = await requireUser(c);
-  if (who.platformRole !== 'platform_admin') {
-    throw new HTTPException(403, {
-      res: new Response(JSON.stringify({ error: 'owners-only' }), {
-        status: 403,
-        headers: { 'content-type': 'application/json' },
-      }),
-    });
+/**
+ * The lab's owner, as the office has made sure of (src/office.ts, D-175), or a
+ * 403. Being signed in to the lab itself is never enough.
+ */
+export async function requireOwner(c: Context<AppEnv>): Promise<{ userId: string }> {
+  const owner = c.get('owner');
+  if (!owner) {
+    throw new HTTPException(403, { res: Response.json({ error: 'owners-only' }, { status: 403 }) });
   }
-  return who;
+  return owner;
 }
 
 /** True when the user holds the role in a working school now. */

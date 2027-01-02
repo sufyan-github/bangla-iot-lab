@@ -5,7 +5,7 @@ import { database } from './db/client';
 import { uuidv7 } from './db/ids';
 import { progressEvents, projects, projectVersions, usageEvents, users } from './db/schema';
 import { runRetention } from './retention';
-import { extendPaidUntil } from './routes/payments';
+import { extendPaidUntil } from './routes/owner-payments';
 import { testServer } from './test-env';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -76,8 +76,8 @@ describe('usage, bKash payments and the 7-day rule (D-146)', () => {
     ).toEqual({
       error: 'payments-closed',
     });
-    // The student is not the owner.
-    expect((await server.call('GET', '/v1/owner/payments')).status).toBe(403);
+    // The owner's list is not on this server at all (D-175).
+    expect((await server.call('GET', '/v1/owner/payments')).status).toBe(404);
   });
 
   it('takes a TrxID once payments are open, and lets the owner approve it', async () => {
@@ -86,7 +86,7 @@ describe('usage, bKash payments and the 7-day rule (D-146)', () => {
       identifier: 'owner@example.com',
       password: await ph('a long enough password', 'owner@example.com'),
     });
-    const set = await server.call('PUT', '/v1/owner/payment-settings', {
+    const set = await server.office('PUT', '/v1/owner/payment-settings', {
       bkashNumber: '01712345678',
       prices: [
         { months: 12, amount: 1000 },
@@ -95,7 +95,7 @@ describe('usage, bKash payments and the 7-day rule (D-146)', () => {
       open: true,
     });
     expect(set.status).toBe(200);
-    expect((await server.call('GET', '/v1/owner/usage')).body.people).toBe(2);
+    expect((await server.office('GET', '/v1/owner/usage')).body.people).toBe(2);
 
     await server.call('POST', '/v1/auth/sign-out');
     await server.call('POST', '/v1/auth/sign-in', {
@@ -124,13 +124,13 @@ describe('usage, bKash payments and the 7-day rule (D-146)', () => {
       identifier: 'owner@example.com',
       password: await ph('a long enough password', 'owner@example.com'),
     });
-    const list = await server.call('GET', '/v1/owner/payments?status=pending');
+    const list = await server.office('GET', '/v1/owner/payments?status=pending');
     expect(list.body.payments).toHaveLength(1);
     expect(list.body.payments[0]).toMatchObject({ trxId: 'ABC1234567', amount: 100, months: 1 });
     const id = list.body.payments[0].id;
-    const approved = await server.call('POST', `/v1/owner/payments/${id}/approve`);
+    const approved = await server.office('POST', `/v1/owner/payments/${id}/approve`);
     expect(approved.status).toBe(200);
-    expect((await server.call('POST', `/v1/owner/payments/${id}/approve`)).body).toEqual({
+    expect((await server.office('POST', `/v1/owner/payments/${id}/approve`)).body).toEqual({
       error: 'not-waiting',
     });
     const [student] = await db.select().from(users).where(eq(users.id, ids.student!));

@@ -347,8 +347,8 @@ export function accountEmails(origin: string) {
       to: string,
       school: { name: string; district: string | null },
       teacher: { name: string; email: string | null },
+      office: string | null,
     ): MailMessage => {
-      const url = `${origin}/admin/`;
       const rows = [
         ['বিদ্যালয়', school.name],
         ['জেলা', school.district],
@@ -369,11 +369,13 @@ export function accountEmails(origin: string) {
           heading: 'নতুন বিদ্যালয় অনুমোদন চেয়েছে',
           table: `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 14px;font-size:15px;line-height:1.5;color:${COLORS.ink};">${cells.join('')}</table>`,
           body: [about],
-          button: {
-            label: 'দপ্তরে গিয়ে দেখুন',
-            url,
-            note: 'অনুমোদন দিতে দপ্তরের “বিদ্যালয়” ট্যাব খুলুন। বোতাম না চললে এই ঠিকানা:',
-          },
+          ...(office && {
+            button: {
+              label: 'দপ্তরে গিয়ে দেখুন',
+              url: office,
+              note: 'অনুমোদন দিতে দপ্তরের “বিদ্যালয়” পাতা খুলুন। বোতাম না চললে এই ঠিকানা:',
+            },
+          }),
           english: {
             heading: 'A school is waiting for approval.',
             body: `${escapeHtml(school.name)}, asked by ${escapeHtml(teacher.name)}. Open the lab office to look and approve.`,
@@ -385,8 +387,8 @@ export function accountEmails(origin: string) {
           ...rows.map(([label, value]) => `${label}: ${oneLine(value)}`),
           '',
           about,
-          'অনুমোদন দিতে দপ্তরের “বিদ্যালয়” ট্যাব খুলুন:',
-          url,
+          'অনুমোদন দিতে দপ্তরের “বিদ্যালয়” পাতা খুলুন।',
+          ...(office ? [office] : []),
           '',
           `A school is waiting for approval: ${oneLine(school.name)}, asked by ${oneLine(teacher.name)}. Open the lab office to look and approve.`,
         ].join('\n'),

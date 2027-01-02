@@ -40,18 +40,18 @@ describe('the lab office on D1', () => {
   afterAll(() => server.dispose());
 
   it('counts schools and people, paid ones too', async () => {
-    const overview = await server.call('GET', '/v1/owner/overview');
+    const overview = await server.office('GET', '/v1/owner/overview');
     expect(overview.body.schools).toMatchObject({ pending: 1, active: 0 });
     expect(overview.body.people).toMatchObject({ staff: 1, adults: 1, paid: 1, newThisWeek: 2 });
   });
 
   it('lists and searches schools and people, and approves a school', async () => {
-    const list = await server.call('GET', '/v1/owner/schools?q=rajshahi');
+    const list = await server.office('GET', '/v1/owner/schools?q=rajshahi');
     expect(list.body.schools).toHaveLength(1);
     expect(list.body.schools[0]).toMatchObject({ status: 'pending', teachers: 1 });
     const id = list.body.schools[0].id;
-    expect((await server.call('POST', `/v1/owner/schools/${id}/activate`)).status).toBe(200);
-    const paid = await server.call('GET', '/v1/owner/people?kind=paid');
+    expect((await server.office('POST', `/v1/owner/schools/${id}/activate`)).status).toBe(200);
+    const paid = await server.office('GET', '/v1/owner/people?kind=paid');
     expect(paid.body.people.map((p: { displayName: string }) => p.displayName)).toEqual([
       'Teacher',
     ]);
@@ -59,18 +59,18 @@ describe('the lab office on D1', () => {
   });
 
   it('suspends a person but never the owner, and shows what was done', async () => {
-    const people = await server.call('GET', '/v1/owner/people');
+    const people = await server.office('GET', '/v1/owner/people');
     const byName = (n: string) =>
       people.body.people.find((p: { displayName: string }) => p.displayName === n).id;
-    expect((await server.call('POST', `/v1/owner/people/${byName('Owner')}/suspend`)).body).toEqual(
-      {
-        error: 'protected-account',
-      },
-    );
     expect(
-      (await server.call('POST', `/v1/owner/people/${byName('Teacher')}/suspend`)).status,
+      (await server.office('POST', `/v1/owner/people/${byName('Owner')}/suspend`)).body,
+    ).toEqual({
+      error: 'protected-account',
+    });
+    expect(
+      (await server.office('POST', `/v1/owner/people/${byName('Teacher')}/suspend`)).status,
     ).toBe(200);
-    const activity = await server.call('GET', '/v1/owner/activity');
+    const activity = await server.office('GET', '/v1/owner/activity');
     expect(activity.body.entries[0]).toMatchObject({ action: 'owner.suspend', actor: 'Owner' });
   });
 });

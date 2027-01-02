@@ -34,3 +34,4 @@ worker-configuration.d.ts
 
 # The live deploy settings: they name the owner's Cloudflare database (D-146)
 apps/edge-api/wrangler.deploy.jsonc
+apps/edge-api/wrangler.office.deploy.jsonc

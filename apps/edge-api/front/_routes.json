@@ -1,1 +1,1 @@
-{ "version": 1, "include": ["/v1/*", "/admin", "/admin/*"], "exclude": [] }
+{ "version": 1, "include": ["/v1/*"], "exclude": [] }

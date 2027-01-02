@@ -120,12 +120,6 @@ function Header() {
           {t('nav.privacy')}
         </NavLink>
       )}
-      {/* The lab office is its own app at /admin (D-146): a full page load, not a route. */}
-      {me?.user.platformRole === 'platform_admin' && (
-        <a href="/admin/" className={link({ isActive: false })} data-testid="nav-owner">
-          {t('nav.owner')}
-        </a>
-      )}
     </>
   );
 
@@ -256,12 +250,6 @@ function Header() {
   );
 }
 
-/** The old address of the lab office: it moved to its own app (D-146). */
-function ToAdmin() {
-  useEffect(() => window.location.replace('/admin/'), []);
-  return null;
-}
-
 /**
  * Pages that are someone's own work: they need an account, and say so to a
  * visitor. Every other page is open to all (D-150).
@@ -318,7 +306,6 @@ export function App() {
             {LAB_ONLY ? (
               <>
                 <Route path="/account/*" element={<LabOnlyPage />} />
-                <Route path="/owner" element={<LabOnlyPage />} />
               </>
             ) : (
               <>
@@ -328,7 +315,6 @@ export function App() {
                   <Route path="/join" element={<Navigate to="/account?start=class" replace />} />
                 )}
                 <Route path="/account/pay" element={<PayPage />} />
-                <Route path="/owner" element={<ToAdmin />} />
                 <Route path="/account/verify" element={<EmailLinkPage expected="verify-email" />} />
                 <Route
                   path="/account/approve"

@@ -335,7 +335,7 @@ test('the logic lab is in the menu, and the menu fits every screen', async ({ pa
   await expect(page.getByTestId('logic-lab')).toBeVisible();
   if (isMobile) return;
   // The lab's owner has one item more, and a name in place of the two buttons.
-  const owner = {
+  const me = {
     user: {
       id: '00000000-0000-4000-8000-000000000002',
       kind: 'adult',
@@ -343,18 +343,17 @@ test('the logic lab is in the menu, and the menu fits every screen', async ({ pa
       locale: 'bn',
       account: 'individual',
       username: null,
-      platformRole: 'platform_admin',
       plan: 'free',
     },
     schools: [],
     classes: [],
   };
-  for (const who of ['visitor', 'owner']) {
-    if (who === 'owner') {
+  for (const who of ['visitor', 'signed in']) {
+    if (who === 'signed in') {
       await page.route('**/v1/**', (route) => route.fulfill({ status: 404, json: {} }));
-      await page.route('**/v1/me', (route) => route.fulfill({ json: owner }));
+      await page.route('**/v1/me', (route) => route.fulfill({ json: me }));
       await page.reload();
-      await expect(page.getByTestId('nav-owner')).toHaveCount(1);
+      await expect(page.getByTestId('nav-account')).toContainText('মো.');
     }
     for (const language of ['bn', 'en']) {
       for (const width of [768, 1024, 1100, 1280]) {

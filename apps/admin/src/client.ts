@@ -1,17 +1,19 @@
 import { create } from 'zustand';
 
-/** Who is signed in, as the server describes them; only what the office needs. */
+/** Who is here, as the office's server has made sure of, and where the lab is. */
 export interface Me {
-  user: { id: string; displayName: string; platformRole: string | null };
+  owner: { name: string; email: string };
+  lab: string;
 }
 
 /** An answer from the server: the body, or the error code it gave (or "offline"). */
 export type Answer<T> = { ok: true; value: T } | { ok: false; error: string };
 
 /**
- * Calls the server, which shares this page's address (D-146), with the
- * session cookie. A body makes it a POST unless another method is given.
- * Never throws.
+ * Calls the office's server. Cloudflare Access stands before it (D-175): once
+ * its sign-in has run out it answers with a way to sign in again, which only a
+ * page can follow, so the page is loaded anew. A body makes it a POST unless
+ * another method is given. Never throws.
  */
 export async function call<T>(
   path: string,
@@ -22,9 +24,14 @@ export async function call<T>(
     const response = await fetch(path, {
       method: body === undefined ? 'GET' : (method ?? 'POST'),
       credentials: 'same-origin',
+      redirect: 'manual',
       headers: body === undefined ? {} : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    if (response.type === 'opaqueredirect') {
+      window.location.reload();
+      return { ok: false, error: 'signed-out' };
+    }
     const json = (await response.json().catch(() => ({}))) as { error?: string };
     if (!response.ok) return { ok: false, error: json.error ?? `status-${response.status}` };
     return { ok: true, value: json as T };
@@ -33,7 +40,7 @@ export async function call<T>(
   }
 }
 
-/** The account: undefined while asking, null when signed out. Signing in is the lab's page. */
+/** The owner: undefined while asking, null when the server does not know them as one. */
 export const useAccount = create<{ me: Me | null | undefined; refresh(): Promise<void> }>(
   (set) => ({
     me: undefined,

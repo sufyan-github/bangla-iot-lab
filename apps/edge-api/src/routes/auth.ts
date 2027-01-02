@@ -386,7 +386,6 @@ export function authRoutes() {
         displayName: who.displayName,
         locale: who.locale,
         ownAccount,
-        platformRole: who.platformRole,
         account:
           who.kind === 'adult'
             ? roles.length > 0

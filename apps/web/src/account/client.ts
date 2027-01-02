@@ -17,8 +17,6 @@ export interface Me {
     account: 'staff' | 'individual' | 'class';
     /** A learner's own sign-in name, if they have one. */
     username: string | null;
-    /** "platform_admin" for the lab's owners. */
-    platformRole: string | null;
     /** The email or sign-in name its password is hashed with in the browser (D-146). */
     signInName?: string | null;
     /** D-146: whether the account's history is kept in full, and until when. */

@@ -1,0 +1,42 @@
+// The lab office (D-175): a Worker of its own beside the lab's, for the owner
+// alone, with the same database. Cloudflare Access stands before it, and the
+// Worker checks Access's token itself (src/auth/cloudflare-access.ts).
+//
+// Here the settings are for development, with a stand-in for Access:
+//   pnpm --filter @banglalab/edge-api office:dev
+// Live ones are in wrangler.office.deploy.jsonc, which is kept out of git.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "bangla-iot-lab-office",
+  "main": "src/office.ts",
+  "compatibility_date": "2026-11-20",
+  "preview_urls": false,
+  "assets": {
+    "directory": "../admin/dist",
+    "not_found_handling": "single-page-application",
+    // Every file goes through the check.
+    "run_worker_first": true,
+    "binding": "ASSETS",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bangla-iot-lab",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "vars": {
+    // The lab's own address, for the links the owner hands on.
+    "WEB_ORIGIN": "http://localhost:4001",
+    // The office's own, which every change must come from.
+    "OFFICE_ORIGIN": "http://localhost:4190",
+    // Live: "lab", with the service binding LAB_POST to the lab's Worker.
+    "MAIL_TRANSPORT": "local",
+    "MAIL_FROM": "Bangla IoT Lab <no-reply@example.invalid>",
+    "DEV_MAILBOX": "false",
+    // Without both of these the office lets no one in.
+    "ACCESS_TEAM": "http://localhost:4190",
+    "ACCESS_AUD": "office-in-development",
+  },
+}

@@ -1,25 +1,23 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 /**
- * The lab office (D-146): a separate app at /admin, built into the lab's own
- * output (apps/web/dist/admin) so that one Worker serves the lab, the office
- * and the server from one address, and the owner's sign-in is the lab's.
- * Build it after the lab, whose build empties that folder.
+ * The lab office (D-175): an app of its own, served by a Worker of its own
+ * (apps/edge-api/src/office.ts) at an address of its own, behind Cloudflare
+ * Access. Nothing of it is in the lab's files.
  */
 export default defineConfig({
-  base: '/admin/',
   plugins: [react(), tailwindcss()],
   build: {
-    outDir: fileURLToPath(new URL('../web/dist/admin', import.meta.url)),
     emptyOutDir: true,
   },
   server: {
     port: 5174,
     strictPort: true,
-    // In development the server runs with `pnpm --filter @banglalab/edge-api dev`.
-    proxy: { '/v1': 'http://localhost:4001' },
+    // In development the server runs with `pnpm --filter @banglalab/edge-api office:dev`.
+    proxy: {
+      '/v1': { target: 'http://localhost:4190', headers: { origin: 'http://localhost:4190' } },
+    },
   },
 });

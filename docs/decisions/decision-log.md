@@ -3799,3 +3799,32 @@ Asked for by the owner on 3 January 2027, after a test of every way in.
   `ratelimits` of `wrangler.jsonc` in the deploying settings.
 - Not done: a second proof for the owner's sign-in, which comes with the lab
   office's own address.
+
+## D-175 — The lab office on its own, behind Cloudflare Access
+
+Chosen by the owner on 3 January 2027: the office is to be out of reach of the
+lab's site, whatever address is tried. This replaces D-146's office at `/admin`.
+
+- **A Worker of its own** (`apps/edge-api/src/office.ts`, settings in
+  `wrangler.office.jsonc`), at its own address, with the same database. The
+  lab's server has no owner's routes, and its pages no link, route or file of
+  the office; even its owner, signed in there, finds nothing. The lab's `/me`
+  no longer says who is the owner.
+- **Two doors, and both must open.** Cloudflare Access lets in only the emails
+  the owner allows. The office then checks Access's signed token itself, on
+  every request and every file, and that the email is the lab's owner's,
+  confirmed and not suspended. With its settings missing, it lets in no one.
+- **Checked by signature** with `jose`: a Worker with static files is not handed
+  `ctx.access`.
+- **Changes only from its own page:** the `Origin` must be named and be the
+  office's own. No other site may frame it, and nothing of it is kept or indexed.
+- **No second copy of the email key.** The office sends through the lab's Worker
+  by a service binding (`Post`), which the internet cannot reach.
+- This is the owner's second proof that D-174 left open: a stolen password or
+  session of the lab opens nothing of the office.
+- For development and tests, `scripts/access-stand-in.mjs` plays Access's part.
+  The office itself has no way round its door.
+- **Going live is in order:** Access first, then the office with its team and
+  audience, tried by the owner, and only then the lab without its old office.
+- Words of the office are still in the shared `messages.ts`, and so in the lab's
+  files: labels only, no data. They move out with the office's new look.

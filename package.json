@@ -35,7 +35,8 @@
     "parts:coverage": "pnpm --filter @banglalab/parts run coverage",
     "esp32:charts": "node scripts/esp32-charts.mjs",
     "esp32:board": "pnpm --filter @banglalab/web exec tsx scripts/export-esp32-board.tsx",
-    "build:site": "VITE_API_URL= VITE_SCHOOLS=1 pnpm --filter @banglalab/web build:cloudflare && pnpm --filter @banglalab/admin build"
+    "build:site": "VITE_API_URL= VITE_SCHOOLS=1 pnpm --filter @banglalab/web build:cloudflare",
+    "build:office": "pnpm --filter @banglalab/admin build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

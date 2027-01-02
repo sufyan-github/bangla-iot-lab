@@ -60,7 +60,14 @@ export async function tellOwnersOfSchool(c: Context<AppEnv>, teacherId: string):
     waiting.flatMap((school) =>
       owners.flatMap((owner) =>
         owner.email
-          ? [mail.schoolAsked(owner.email, school, { name: school.teacher, email: school.email })]
+          ? [
+              mail.schoolAsked(
+                owner.email,
+                school,
+                { name: school.teacher, email: school.email },
+                config.officeOrigin,
+              ),
+            ]
           : [],
       ),
     ),

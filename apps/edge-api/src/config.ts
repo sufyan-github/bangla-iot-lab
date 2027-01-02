@@ -4,7 +4,10 @@
  */
 export interface Config {
   webOrigin: string;
-  mailTransport: 'local' | 'resend';
+  /** The lab office's address (D-175), for the owner's emails; null where there is none. */
+  officeOrigin: string | null;
+  /** "lab": the office's, which sends through the lab's server. */
+  mailTransport: 'local' | 'resend' | 'lab';
   mailFrom: string;
   /** Development and tests only: GET /v1/dev/mail shows the local mailbox. */
   devMailbox: boolean;
@@ -22,12 +25,13 @@ export interface Config {
 }
 
 export function loadConfig(env: Env): Config {
-  const transport = env.MAIL_TRANSPORT ?? 'local';
-  if (transport !== 'local' && transport !== 'resend') {
+  const transport: string = env.MAIL_TRANSPORT ?? 'local';
+  if (transport !== 'local' && transport !== 'resend' && transport !== 'lab') {
     throw new Error(`MAIL_TRANSPORT "${transport}" is not supported`);
   }
   return {
     webOrigin: env.WEB_ORIGIN,
+    officeOrigin: (env as { OFFICE_ORIGIN?: string }).OFFICE_ORIGIN || null,
     mailTransport: transport,
     mailFrom: env.MAIL_FROM,
     devMailbox: env.DEV_MAILBOX === 'true',
