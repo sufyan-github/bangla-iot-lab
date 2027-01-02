@@ -1,9 +1,7 @@
 import { Link } from 'react-router';
 import { LAB_ONLY } from '../api';
 import { useT } from '../i18n';
-
-/** Where anyone may write about the lab (D-170). */
-const CONTACT = 'sufyan.tech.nexus@gmail.com';
+import { CONTACT } from './contact';
 
 /**
  * The foot of every page but the lab itself (D-170): who makes the lab, where

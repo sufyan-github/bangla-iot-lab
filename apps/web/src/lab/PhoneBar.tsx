@@ -178,7 +178,7 @@ export function PartsSheet({ open, onClose }: { open: boolean; onClose: () => vo
 }
 
 /** What is not needed at every moment, behind three dots. */
-export function PhoneMore({ children }: { children: ReactNode }) {
+export function PhoneMore({ children, more }: { children: ReactNode; more?: ReactNode }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -214,14 +214,14 @@ export function PhoneMore({ children }: { children: ReactNode }) {
       {open && (
         <div
           data-testid="lab-more-menu"
-          // Choosing something puts the menu away.
-          onClick={() => setOpen(false)}
           className="absolute top-12 right-0 z-40 rounded-xl border border-line bg-surface p-2 shadow-[var(--shadow-raised)]"
         >
           <p className="px-1 pb-1.5 text-xs font-semibold whitespace-nowrap text-ink-soft">
             {t('phone.view')}
           </p>
-          {children}
+          {/* Choosing a view puts the menu away; what is under it may open a window of its own. */}
+          <div onClick={() => setOpen(false)}>{children}</div>
+          {more}
         </div>
       )}
     </div>

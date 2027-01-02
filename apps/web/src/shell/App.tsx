@@ -5,6 +5,7 @@ import { useAccount } from '../account/client';
 import { HomePage } from '../home/HomePage';
 import { AccountPrompt } from '../account/AccountPrompt';
 import { NEEDS_ACCOUNT, useVisitor } from '../account/visitor';
+import { SharedPage } from '../share/SharedPage';
 import { Footer } from './Footer';
 import { PrivacyPage } from './PrivacyPage';
 import { SignInWall } from './SignInWall';
@@ -77,7 +78,7 @@ function ThemeIcon({ choice }: { choice: ThemeChoice }) {
 }
 
 /** The lab itself: it fills the window, with no foot, and on a phone no header. */
-const IN_LAB = /^\/(lab|try|fix)\//;
+const IN_LAB = /^\/(lab|try|fix|s)\//;
 
 function Header() {
   const { t, locale } = useT();
@@ -307,6 +308,7 @@ export function App() {
             <Route path="/lab/:projectId" element={<LabPage />} />
             <Route path="/try/:example" element={<TryExample />} />
             <Route path="/fix/:number" element={<FixCircuit />} />
+            <Route path="/s/:code" element={<SharedPage />} />
             <Route path="/start/:what/:id?" element={<StartWork />} />
             <Route path="/lessons" element={<LessonsPage />} />
             <Route path="/glossary" element={<GlossaryPage />} />

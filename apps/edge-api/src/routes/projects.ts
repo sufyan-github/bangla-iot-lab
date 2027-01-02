@@ -15,8 +15,8 @@ import { body } from '../validate';
  * the routes of apps/api/src/routes/projects.ts on Workers and D1. Each save
  * adds a version; nothing is rewritten, and removing only hides it.
  *
- * D-146: this is the history a free account keeps for 7 days and a paid one
- * keeps in full (src/retention.ts). Reading a document is CPU time, and the
+ * D-146, D-171: a free account always keeps its five newest circuits and a
+ * paid one all of them (src/retention.ts). Reading a document is CPU time, and the
  * free plan gives 10 ms a request, so the largest is half of apps/api's.
  */
 export const MAX_DOCUMENT_BYTES = 512 * 1024;
@@ -24,7 +24,7 @@ export const MAX_DOCUMENT_BYTES = 512 * 1024;
 export const MAX_PROJECTS = 200;
 
 /** A circuit as the lab saves it, checked only for shape; the lab checks it fully when it opens it. */
-const ProjectDocument = Type.Object({
+export const ProjectDocument = Type.Object({
   name: Type.String({ maxLength: 80 }),
   circuit: Type.Object(
     { schemaVersion: Type.Integer({ minimum: 1 }) },
@@ -37,7 +37,7 @@ const ProjectDocument = Type.Object({
 const Uuid = '^[0-9a-fA-F-]{36}$';
 
 /** The person's own circuit that is not removed, or null. */
-async function own(db: Db, userId: string, id: string) {
+export async function own(db: Db, userId: string, id: string) {
   const [row] = await db
     .select()
     .from(projects)

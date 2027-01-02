@@ -14,6 +14,7 @@ import { useAccount } from '../account/client';
 import { canvasBox } from '../lab/geometry';
 import { ResumeLesson } from '../lessons/ResumeLesson';
 import { Scene } from '../lab/Scene';
+import { ShareButton } from '../share/ShareButton';
 import { projectStore, type ProjectContent, type ProjectRecord } from '../storage/projects';
 import { useMyProjects } from '../storage/useMyProjects';
 import { useVisitor } from '../account/visitor';
@@ -283,6 +284,11 @@ export function HomePage() {
                       </span>
                     )}
                     <span className="flex-1" />
+                    <ShareButton
+                      projectId={project.id}
+                      iconOnly
+                      className="btn btn-quiet min-h-10 px-2.5"
+                    />
                     {me && (
                       <button
                         type="button"

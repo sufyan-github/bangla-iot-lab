@@ -14,6 +14,7 @@ import { ownerRoutes } from './routes/owner';
 import { paymentRoutes } from './routes/payments';
 import { progressRoutes } from './routes/progress';
 import { projectRoutes } from './routes/projects';
+import { shareRoutes } from './routes/shares';
 import { usageRoutes } from './routes/usage';
 
 /** The server: every route under /v1, as in apps/api. */
@@ -68,6 +69,7 @@ export function createApp() {
   app.route('/', paymentRoutes());
   app.route('/', ownerRoutes());
   app.route('/', projectRoutes());
+  app.route('/', shareRoutes());
   app.route('/', progressRoutes());
   app.route('/', compileRoutes());
   app.route('/', closingRoutes());

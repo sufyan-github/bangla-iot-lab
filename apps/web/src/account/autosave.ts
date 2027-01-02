@@ -6,13 +6,13 @@ import { documentOf, saveToCloud } from './cloud';
 /**
  * Circuits saved to the account by themselves (D-146), so a student's work
  * and history are in their account without pressing anything: a paid account
- * keeps it all, a free one keeps the last 7 days.
+ * keeps it all, a free one its five newest circuits (D-171).
  *
  * The lab already saves to the device about a second after each change; then
  * this waits for the circuit to be left alone for a while, and saves at most
  * once a minute for each circuit, as each save is a new version kept on the
  * server. Unchanged circuits are not sent again. Offline, it tries again
- * later. If the account's copy is gone (a free account's after 7 days), the
+ * later. If the account's copy is gone (a free account's, beyond those five, after 7 days), the
  * circuit is saved as a new one.
  */
 const QUIET_MS = 10_000;

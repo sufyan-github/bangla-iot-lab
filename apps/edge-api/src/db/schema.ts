@@ -102,8 +102,8 @@ export const users = sqliteTable(
     locale: text('locale').notNull().default('bn'),
     /**
      * Until when the account's history is kept in full (D-146): set by the
-     * owner when a bKash payment is approved. Null, or past, is the free use,
-     * whose history is kept for 7 days.
+     * owner when a bKash payment is approved. Null, or past, is the free use:
+     * 7 days of history, and the five newest circuits.
      */
     paidUntil: at('paid_until'),
     createdAt: createdAt(),
@@ -253,6 +253,39 @@ export const projectVersions = sqliteTable(
     unique('project_versions_unique').on(t.projectId, t.version),
     check('project_versions_positive', sql`${t.version} > 0`),
     index('project_versions_created_idx').on(t.createdAt),
+  ],
+);
+
+/**
+ * A circuit open to anyone who has its link (D-171): a copy made when it was
+ * shared, so that work going on in the circuit is not shown. One open link to
+ * a circuit; a closed one is kept, so that its address can say it was closed.
+ */
+export const shares = sqliteTable(
+  'shares',
+  {
+    id: id(),
+    /** In the link's address, as /s/7KQ2MXPA. */
+    code: text('code').notNull().unique(),
+    projectId: ref('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    document: text('document', { mode: 'json' }).notNull(),
+    /** Whether others may make a copy of their own. */
+    allowCopy: integer('allow_copy', { mode: 'boolean' }).notNull(),
+    /** Whether the page says who made it. Never for a learner. */
+    showName: integer('show_name', { mode: 'boolean' }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: at('updated_at')
+      .notNull()
+      .$defaultFn(() => new Date()),
+    closedAt: at('closed_at'),
+  },
+  (t) => [
+    uniqueIndex('shares_one_open')
+      .on(t.projectId)
+      .where(sql`${t.closedAt} IS NULL`),
+    index('shares_project_idx').on(t.projectId),
   ],
 );
 

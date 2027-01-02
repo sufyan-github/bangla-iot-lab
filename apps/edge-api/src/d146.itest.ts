@@ -172,6 +172,13 @@ describe('usage, bKash payments and the 7-day rule (D-146)', () => {
       await db.insert(projects).values([
         { id: stale, ownerId: userId, title: 'old', updatedAt: old, createdAt: old },
         { id: active, ownerId: userId, title: 'in use', updatedAt: recent, createdAt: old },
+        // Four more, older than the week but newer than the first: with the one in use, the five kept.
+        ...[1, 2, 3, 4].map((n) => ({
+          ownerId: userId,
+          title: `kept ${n}`,
+          updatedAt: new Date(old.getTime() + n * 1000),
+          createdAt: old,
+        })),
       ]);
       await db.insert(projectVersions).values([
         { projectId: stale, version: 1, schemaVersion: 1, document: {}, createdAt: old },
@@ -196,9 +203,11 @@ describe('usage, bKash payments and the 7-day rule (D-146)', () => {
           .where(eq(projects.ownerId, userId))
       ).map((r) => r.v),
     });
-    expect(await left(freeId)).toEqual({ usage: 1, projects: ['in use'], versions: [3] });
+    const free = await left(freeId);
+    expect(free).toMatchObject({ usage: 1, versions: [3] });
+    expect(free.projects.sort()).toEqual(['in use', 'kept 1', 'kept 2', 'kept 3', 'kept 4']);
     const paid = await left(ids.student!);
-    expect(paid.projects.sort()).toEqual(['in use', 'old']);
+    expect(paid.projects).toHaveLength(6);
     expect(paid.versions).toHaveLength(4);
     // The owner's own use is not touched, and the run is recorded with counts only.
     const [audit] = await db.all<{ metadata: string }>(

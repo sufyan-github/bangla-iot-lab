@@ -1,3 +1,4 @@
+import { ledCircuitExample } from '@banglalab/shared';
 import { expect, test, type Page } from '@playwright/test';
 
 /** Visitors (D-150): the lab is open to look round, and asks for an account when work starts. */
@@ -539,4 +540,157 @@ test('the wires of the first circuit stand out from the page, light and dark', a
     const contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     expect(contrast, colorScheme).toBeGreaterThanOrEqual(least);
   }
+});
+
+/** A server that keeps circuits and links as the real one answers (apps/edge-api), for these tests. */
+async function shareServer(page: Page, signedIn: boolean) {
+  const kept = { share: null as Record<string, unknown> | null, document: null as unknown };
+  const user = {
+    id: '00000000-0000-4000-8000-000000000003',
+    kind: 'adult',
+    displayName: 'নীলা',
+    locale: 'bn',
+    account: 'individual',
+    username: null,
+    platformRole: null,
+    plan: 'free',
+  };
+  const project = '00000000-0000-4000-8000-0000000000aa';
+  await page.route('**/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const body = route.request().postDataJSON() as Record<string, unknown> | null;
+    const answer = (json: unknown, status = 200) => route.fulfill({ status, json });
+    if (path === '/v1/me')
+      return signedIn
+        ? answer({ user, schools: [], classes: [] })
+        : answer({ error: 'signed-out' }, 401);
+    if (path === '/v1/projects' && body) return answer({ id: project, version: 1 }, 201);
+    if (path === '/v1/projects') return answer({ projects: [] });
+    if (path === `/v1/projects/${project}/share/close`) {
+      kept.share = null;
+      return answer({ ok: true });
+    }
+    if (path === `/v1/projects/${project}/share`) {
+      if (body) {
+        kept.share = {
+          code: '7KQ2MXPA',
+          copy: body.copy,
+          name: body.name,
+          updatedAt: new Date().toISOString(),
+        };
+        kept.document = body.document;
+      }
+      return answer({ share: kept.share });
+    }
+    if (path === '/v1/shared/7KQ2MXPA')
+      return kept.share
+        ? answer({
+            copy: kept.share.copy,
+            by: kept.share.name ? 'নীলা' : null,
+            document: kept.document,
+          })
+        : answer({ error: 'link-closed' }, 404);
+    if (path.startsWith('/v1/shared/')) return answer({ error: 'no-such-link' }, 404);
+    return answer({ ok: true });
+  });
+  return kept;
+}
+
+test('a circuit is shared by a link, which can be closed (D-171)', async ({ page, isMobile }) => {
+  const kept = await shareServer(page, true);
+  await page.goto('/');
+  await page.getByTestId('open-example-uno').click();
+  await expect(page).toHaveURL(/\/lab\//);
+  if (isMobile) await page.getByTestId('lab-more').click();
+  await page.getByTestId('share').click();
+  const box = page.getByTestId('share-window');
+  await expect(box.getByTestId('share-made')).toHaveCount(0);
+  await expect(box.getByTestId('share-name')).not.toBeChecked();
+  await box.getByTestId('share-make').click();
+  await expect(box.getByTestId('share-address')).toHaveValue(/\/s\/7KQ2MXPA$/);
+  // A ready-made program is named by its text alone: the lab has the rest.
+  const sent = kept.document as { programs: Record<string, { hex: unknown }>; name: string };
+  expect(sent.programs.UNO1!.hex).toBeNull();
+  await expect(box.getByTestId('share-not-uploaded')).toHaveCount(0);
+  await expect(box.getByTestId('share-whatsapp')).toHaveAttribute('href', /wa\.me.*7KQ2MXPA/);
+  await box.getByTestId('share-qr').click();
+  await expect(box.getByTestId('share-qr-picture')).toBeVisible();
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(wide).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await box.getByTestId('share-name').check();
+  await box.getByTestId('share-copy').uncheck();
+  await box.getByTestId('share-make').click();
+  await expect(box.getByTestId('share-said')).not.toBeEmpty();
+  expect(kept.share).toMatchObject({ name: true, copy: false });
+  await box.getByTestId('share-stop').click();
+  await expect(box.getByTestId('share-made')).toHaveCount(0);
+  expect(kept.share).toBeNull();
+  await page.goto('/s/7KQ2MXPA');
+  await expect(page.getByTestId('shared-error')).toHaveAttribute('data-error', 'link-closed');
+  await page.goto('/s/WRONG');
+  await expect(page.getByTestId('shared-error')).toHaveAttribute('data-error', 'no-such-link');
+});
+
+const LINKED = {
+  name: 'রাতের বাতি',
+  circuit: ledCircuitExample(),
+  // Not programs of anything on the board: left out, not run.
+  programs: { GHOST: { source: 1 }, UNO9: { source: 'x' } },
+};
+
+test('a link runs for anyone, and changing it asks for an account and comes back to a copy (D-171)', async ({
+  page,
+}) => {
+  const kept = await shareServer(page, false);
+  kept.share = { code: '7KQ2MXPA', copy: true, name: true };
+  kept.document = LINKED;
+  await page.goto('/s/7KQ2MXPA');
+  await expect(page.getByTestId('shared-by')).toContainText('নীলা');
+  await page.getByTestId('run').click();
+  await expect(page.locator('[data-part="LED1"]')).toHaveAttribute('data-led-state', 'on');
+  await page.locator('[data-hit="LED1"]').click();
+  await page.getByTestId('quick-flip').click();
+  await expect(prompt(page)).toBeVisible();
+  await expect(page.getByTestId('prompt-new')).toHaveAttribute(
+    'href',
+    /next=%2Fs%2F7KQ2MXPA%3Fcopy%3D1$/,
+  );
+  await expect(page.locator('[data-part="LED1"]')).toHaveAttribute('data-led-state', 'on');
+  await page.getByTestId('prompt-later').click();
+
+  // Signed in by then, the address makes the copy and opens it.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  const later = await shareServer(page, true);
+  later.share = kept.share;
+  later.document = LINKED;
+  await page.goto('/s/7KQ2MXPA?copy=1');
+  await expect(page).toHaveURL(/\/lab\//);
+  await expect(page.getByTestId('project-name')).toHaveValue('রাতের বাতি');
+  await page.locator('[data-hit="LED1"]').click();
+  await page.getByTestId('quick-flip').click();
+  await page.getByTestId('run').click();
+  await expect(page.locator('[data-part="LED1"]')).toHaveAttribute('data-led-state', 'reversed');
+  await page.goto('/');
+  await expect(page.getByTestId('project-link')).toHaveCount(1);
+});
+
+test('a link that is only to look at says so, and one that is no circuit does not open (D-171)', async ({
+  page,
+}) => {
+  const kept = await shareServer(page, true);
+  kept.share = { code: '7KQ2MXPA', copy: false, name: false };
+  kept.document = LINKED;
+  await page.goto('/s/7KQ2MXPA');
+  await expect(page.getByTestId('shared-strip')).toBeVisible();
+  await expect(page.getByTestId('shared-copy')).toHaveCount(0);
+  await page.locator('[data-hit="LED1"]').click();
+  await page.getByTestId('quick-flip').click();
+  await expect(page.getByTestId('notice')).toBeVisible();
+  await expect(prompt(page)).toBeHidden();
+  // Never copied by the address either.
+  await page.goto('/s/7KQ2MXPA?copy=1');
+  await expect(page.getByTestId('shared-strip')).toBeVisible();
+  kept.document = { name: '<b>x</b>', circuit: { schemaVersion: 2, components: 'no' } };
+  await page.goto('/s/7KQ2MXPA');
+  await expect(page.getByTestId('shared-error')).toHaveAttribute('data-error', 'cannot-open');
 });

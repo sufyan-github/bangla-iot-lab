@@ -49,7 +49,7 @@ const SECTIONS: readonly { title: MessageKey; lines: readonly MessageKey[] }[] =
   },
   {
     title: 'privacy.who',
-    lines: ['privacy.who.owner', 'privacy.who.others'],
+    lines: ['privacy.who.owner', 'privacy.who.others', 'privacy.who.link'],
   },
   {
     title: 'privacy.never',

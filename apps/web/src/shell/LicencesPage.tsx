@@ -46,6 +46,14 @@ const NOTICES = [
     source: `${REPOSITORY}/tree/main/packages/lessons/content`,
   },
   {
+    id: 'qrcode-generator',
+    name: 'QR Code Generator for JavaScript',
+    licence: 'MIT',
+    text: 'Copyright 2009 Kazuhiko Arase. Draws the QR codes of shared circuits. “QR Code” is a registered trademark of DENSO WAVE INCORPORATED.',
+    file: 'THIRD_PARTY_LICENSES.md',
+    source: 'https://github.com/kazuhikoarase/qrcode-generator',
+  },
+  {
     id: 'wasi-libc',
     name: 'wasi-libc',
     licence: 'MIT, BSD, ISC, Apache-2.0, CC0',

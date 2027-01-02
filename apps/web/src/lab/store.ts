@@ -29,7 +29,7 @@ import {
   type WireStyle,
 } from '@banglalab/shared';
 import { track } from '../account/usage';
-import { needsAccount } from '../account/visitor';
+import { isVisitor, needsAccount } from '../account/visitor';
 import type {
   BleNote,
   BoardStatus,
@@ -49,6 +49,14 @@ import { signals } from './signals';
 import { starterProgram } from './starters';
 
 export type Tool = 'select' | 'wire' | 'probe' | BoardPartType;
+
+/** Whose link a circuit was opened from, and whether it may be copied (D-171). */
+export interface SharedFrom {
+  code: string;
+  copy: boolean;
+}
+/** What is said briefly over the board: why an edit was refused. */
+export type Notice = EditError | 'copy-first' | 'only-to-look';
 
 /** Where the multimeter's two probes are touching; `last` is the one placed most recently. */
 export interface MeterProbes {
@@ -96,6 +104,10 @@ interface LabState {
    * removing or programming asks for an account and changes nothing.
    */
   viewOnly: boolean;
+  /** A circuit opened from someone's link (D-171), where viewOnly is for everyone. */
+  sharedFrom: SharedFrom | null;
+  /** What a change to a view-only circuit gets instead: an account, or a word on copying it. */
+  refuseChange(): void;
   name: string;
   circuit: CircuitDocument;
   /** Program and uploaded firmware for each board, by board id. */
@@ -151,13 +163,13 @@ interface LabState {
   /** The multimeter's probes. Not part of the saved circuit. */
   meter: MeterProbes;
   /** Why the last edit was refused, shown briefly to the student. */
-  notice: EditError | null;
+  notice: Notice | null;
   saveState: SaveState;
   /** Circuits to go back to, oldest first, and those undone that can be redone. */
   past: HistoryEntry[];
   future: HistoryEntry[];
 
-  open(project: ProjectContent & { id: string }, viewOnly?: boolean): void;
+  open(project: ProjectContent & { id: string }, viewOnly?: boolean, sharedFrom?: SharedFrom): void;
   close(): void;
   setName(name: string): void;
   /**
@@ -231,7 +243,7 @@ interface LabState {
   setEngine(boardId: string, engine: 'library' | 'emulator'): void;
   setPressed(id: string, down: boolean): void;
   setProbes(probes: Probe[]): void;
-  setNotice(notice: EditError | null): void;
+  setNotice(notice: Notice | null): void;
   setRunning(running: boolean): void;
   /** Holds time still, or lets it run on (D-112). */
   setPaused(paused: boolean): void;
@@ -263,6 +275,16 @@ const STOPPED = {
   timeDependent: false,
 };
 
+/** True when the two sheets are alike but for which switches are on. */
+function onlySwitches(a: LogicSheet, b: LogicSheet): boolean {
+  const without = (sheet: LogicSheet) =>
+    JSON.stringify({
+      ...sheet,
+      elements: sheet.elements.map((e) => (e.kind === 'input' ? { ...e, on: false } : e)),
+    });
+  return without(a) === without(b);
+}
+
 /** Where the style for new wires is remembered on the device. */
 const WIRE_STYLE_KEY = 'banglalab.wireStyle';
 function readWireStyle(): WireStyle {
@@ -280,7 +302,7 @@ export const useLab = create<LabState>((set, get) => {
   /** For a visitor's example: asks for an account in place of the change, and says so. */
   const refused = (): boolean => {
     if (!get().viewOnly) return false;
-    needsAccount('change');
+    get().refuseChange();
     return true;
   };
   /** A visitor tried to drag something: asked about when they let go, not under their finger. */
@@ -371,6 +393,14 @@ export const useLab = create<LabState>((set, get) => {
   return {
     projectId: null,
     viewOnly: false,
+    sharedFrom: null,
+    refuseChange() {
+      const shared = get().sharedFrom;
+      if (!shared) needsAccount('change');
+      else if (!shared.copy) set({ notice: 'only-to-look' });
+      else if (isVisitor()) needsAccount('change', `/s/${shared.code}?copy=1`);
+      else set({ notice: 'copy-first' });
+    },
     name: '',
     circuit: emptyCircuit(),
     programs: {},
@@ -392,11 +422,12 @@ export const useLab = create<LabState>((set, get) => {
     future: [],
     ...STOPPED,
 
-    open(project, viewOnly = false) {
+    open(project, viewOnly = false, sharedFrom) {
       lastEdit = null;
       refusedDrag = false;
       set({
         viewOnly,
+        sharedFrom: sharedFrom ?? null,
         meter: NO_PROBES,
         past: [],
         future: [],
@@ -425,6 +456,7 @@ export const useLab = create<LabState>((set, get) => {
       set({
         projectId: null,
         viewOnly: false,
+        sharedFrom: null,
         selectedId: null,
         ...NO_WIRE,
         past: [],
@@ -448,6 +480,11 @@ export const useLab = create<LabState>((set, get) => {
         if (result.ok) result = { ...result, id, ids };
       }
       if (result.ok && result.sheet !== before) {
+        // Someone else's: its switches may be tried, and nothing else changed.
+        if (get().viewOnly && !onlySwitches(before, result.sheet)) {
+          refused();
+          return { ok: true, sheet: before };
+        }
         set({
           sheet: result.sheet,
           sheetPast: [...get().sheetPast, before].slice(-HISTORY_LIMIT),

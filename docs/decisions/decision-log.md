@@ -3684,3 +3684,33 @@ Asked for by the owner on 2 January 2027.
   keeps its own.
 - **The home page's circuit had wires nearly the colour of the page in dark
   mode.** They have a colour of their own there now, and a test measures it.
+
+## D-171 — Links to circuits, and five circuits kept for free
+
+Chosen by the owner on 2 January 2027 from a sample, as the first step in
+reaching schools: students show one another what they made, and a free account
+is worth relying on.
+
+- **A link (`/s/<code>`) opens a circuit for anyone**, to look at and run with
+  no account. Copying it asks for a free one, and comes back to the copy.
+- **It shows a copy made when it was shared**, not work going on. "Show the
+  circuit as it is now" brings it up to date at the same link. One open link
+  to a circuit; closed, its address says so and what it showed is emptied.
+- **What goes with it:** the circuit, the programs with what was built from
+  them (a visitor cannot build), the logic sheet. Not the observation table.
+  The window warns of passwords in code.
+- **Names are off at first, and never shown for a learner**; the server sees to
+  that, whatever the page asks. Nothing lists the links, codes are 8 characters
+  from 31, and search engines are told to leave them out. Each opened circuit
+  has a way to write to the lab about it; the owner stops a bad one by
+  suspending the account.
+- **Everything in a link is checked before it opens**, as anyone may have made
+  it. Programs run where the lab's own do: an emulator or WebAssembly in a
+  worker.
+- **The 7-day rule (D-146) now leaves a free account its five newest
+  circuits**, those with an open link first. Use, lesson progress, and circuits
+  beyond the five still go after 7 days. Paid accounts keep everything.
+- The privacy page says all of this. Live, the database needs migration
+  `0003_share_links.sql` before the Worker that uses it.
+- Not done: a preview picture when a link is pasted in a chat, and a list of
+  links in the lab office.

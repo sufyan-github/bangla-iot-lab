@@ -31,6 +31,9 @@ const SheetView = lazy(() => import('./SheetView').then((m) => ({ default: m.She
 import { LessonPanel } from '../lessons/LessonPanel';
 import { RunCheckCard, useRunCheckWatch } from '../lessons/RunCheck';
 import { TutorButton, TutorCard, useTutorWatch } from './Tutor';
+import { ShareButton } from '../share/ShareButton';
+import { CopyButton, SharedStrip } from '../share/SharedStrip';
+import type { SharedCircuit } from '../account/share';
 import { RepairStrip } from './RepairStrip';
 import { useRepair, useRepairWatch } from './repair';
 import { TimeControls } from './TimeControls';
@@ -193,7 +196,12 @@ const EDIT_MESSAGES: Partial<Record<string, MessageKey>> = {
   'board-limit': 'edit.board-limit',
   'driver-limit': 'edit.driver-limit',
   'corner-limit': 'edit.corner-limit',
+  'copy-first': 'shared.copyFirst',
+  'only-to-look': 'shared.onlyToLook',
 };
+
+/** A circuit with something on its logic sheet. */
+const hasSheet = (content: SharedCircuit['content']) => (content.sheet?.elements.length ?? 0) > 0;
 
 function Notice() {
   const notice = useLab((s) => s.notice);
@@ -437,12 +445,22 @@ const TAB_LABELS = {
 
 /**
  * The lab, on the circuit in the address; or on an example, for a visitor to run as it is (D-150);
- * or on a broken circuit to mend, where the lab does not tell what is wrong (D-169).
+ * or on a broken circuit to mend, where the lab does not tell what is wrong (D-169);
+ * or on a circuit from someone's link, to run and to copy (D-171).
  */
-export function LabPage({ example, repair }: { example?: ExampleId; repair?: Repair }) {
+export function LabPage({
+  example,
+  repair,
+  shared,
+}: {
+  example?: ExampleId;
+  repair?: Repair;
+  shared?: SharedCircuit;
+}) {
+  const own = !example && !repair && !shared;
   const { projectId } = useParams();
-  const status = useProject(projectId, example, repair);
-  useAutosave(status === 'ready' && !example && !repair);
+  const status = useProject(projectId, example, repair, shared);
+  useAutosave(status === 'ready' && own);
   // An example opens switched on: seeing it work is what the visitor came for.
   useEffect(() => {
     if (example && status === 'ready') useLab.getState().setRunning(true);
@@ -520,7 +538,10 @@ export function LabPage({ example, repair }: { example?: ExampleId; repair?: Rep
   /** The breadboard is where the circuit is built; the diagram is the same circuit as a schematic. */
   // ?view=sheet opens at the logic sheet, as from the logic lab (D-147).
   const [view, setView] = useState<'board' | 'diagram' | 'sheet'>(() =>
-    new URLSearchParams(window.location.search).get('view') === 'sheet' ? 'sheet' : 'board',
+    new URLSearchParams(window.location.search).get('view') === 'sheet' ||
+    (shared && hasSheet(shared.content) && shared.content.circuit.components.length <= 1)
+      ? 'sheet'
+      : 'board',
   );
   // A lesson on the logic sheet opens there.
   const sheetLesson = useLessonState((s) => s.lesson?.sheet === true);
@@ -562,9 +583,9 @@ export function LabPage({ example, repair }: { example?: ExampleId; repair?: Rep
       className="flex shrink-0 gap-0.5 rounded-xl bg-paper p-1 shadow-[var(--shadow-raised)] lg:shadow-none"
     >
       {/* An example has nothing on its logic sheet, and drawing there is a change. */}
-      {(example || repair
-        ? (['board', 'diagram'] as const)
-        : (['board', 'diagram', 'sheet'] as const)
+      {(own || (shared && hasSheet(shared.content))
+        ? (['board', 'diagram', 'sheet'] as const)
+        : (['board', 'diagram'] as const)
       ).map((id) => (
         <button
           key={id}
@@ -741,7 +762,7 @@ export function LabPage({ example, repair }: { example?: ExampleId; repair?: Rep
             data-testid="project-name"
             value={name}
             maxLength={80}
-            readOnly={example !== undefined || repair !== undefined}
+            readOnly={!own}
             onChange={(event) => setName(event.target.value)}
             className="min-h-11 min-w-0 flex-1 truncate rounded-lg border-2 border-transparent bg-transparent px-2 text-base font-semibold hover:border-line focus:border-line lg:text-lg"
           />
@@ -790,6 +811,8 @@ export function LabPage({ example, repair }: { example?: ExampleId; repair?: Rep
               </span>
               <span className="max-sm:sr-only">{t('visitor.makeOwn')}</span>
             </button>
+          ) : shared ? (
+            <CopyButton shared={shared} />
           ) : repair ? null : (
             <span
               data-testid="save-state"
@@ -820,6 +843,9 @@ export function LabPage({ example, repair }: { example?: ExampleId; repair?: Rep
           )}
           {/* A broken circuit has help of its own, which does not name the fault at once. */}
           {!repair && <TutorButton />}
+          {own && wide && projectId && (
+            <ShareButton projectId={projectId} className="btn btn-secondary shrink-0 px-3" />
+          )}
           {wide ? (
             <button
               type="button"
@@ -832,13 +858,26 @@ export function LabPage({ example, repair }: { example?: ExampleId; repair?: Rep
               {t(running ? 'lab.stop' : 'lab.run')}
             </button>
           ) : (
-            <PhoneMore>{viewSwitch}</PhoneMore>
+            <PhoneMore
+              more={
+                own &&
+                projectId && (
+                  <ShareButton
+                    projectId={projectId}
+                    className="btn btn-secondary mt-2 min-h-11 w-full px-3"
+                  />
+                )
+              }
+            >
+              {viewSwitch}
+            </PhoneMore>
           )}
         </div>
 
         {/* The breadboard's two rails, as under every page's title. */}
         <span aria-hidden className="rails shrink-0" />
         {repair && <RepairStrip />}
+        {shared && <SharedStrip shared={shared} />}
 
         <div className="flex min-h-0 flex-1">
           {/* The parts, as a narrow rail beside the board that opens while it is in use. */}

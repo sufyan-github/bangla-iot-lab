@@ -137,6 +137,7 @@ The starter firmware and the Bangla font are covered in `NOTICE`.
 | process-warning | 5.1.1 | MIT |
 | property-information | 7.2.0 | MIT |
 | quick-format-unescaped | 4.0.4 | MIT |
+| qrcode-generator | 2.0.4 | MIT |
 | react | 19.3.1 | MIT |
 | react-day-picker | 9.14.0 | MIT |
 | react-dom | 19.3.1 | MIT |

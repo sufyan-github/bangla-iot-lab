@@ -22,8 +22,10 @@ import {
  * (D-101, D-156; `cleanAccounts` below).
  *
  * For every account without paid time (paid_until empty or past), history
- * older than 7 days is deleted: usage records, lesson progress, circuits not
- * saved for 7 days, and the older saved versions of the circuits it keeps.
+ * older than 7 days is deleted: usage records, lesson progress, and the older
+ * saved versions of its circuits. Its five newest circuits are always kept,
+ * those with an open link before the others, so that a link goes on working
+ * (D-171); a circuit beyond those goes once it has not been saved for 7 days.
  * The account itself stays. A paid account keeps everything until its paid
  * time ends; then the same rule applies. The lab's owners (platform roles)
  * are left out, as their own use is testing the lab.
@@ -31,6 +33,8 @@ import {
  * It is all deletes in the database, so it fits the free plan's 10 ms of CPU.
  */
 export const FREE_HISTORY_DAYS = 7;
+/** Circuits a free account keeps however old they are (D-171). */
+export const FREE_KEPT_CIRCUITS = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface RetentionCounts {
@@ -45,12 +49,21 @@ export async function runRetention(db: Db, now: Date = new Date()): Promise<Rete
   const nowMs = now.getTime();
   /** Accounts on the free use whose history the rule applies to. */
   const free = sql`(SELECT id FROM users WHERE (paid_until IS NULL OR paid_until <= ${nowMs}) AND platform_role IS NULL)`;
-  const staleProjects = sql`(SELECT id FROM projects WHERE owner_id IN ${free} AND updated_at < ${cutoff})`;
+  /** Each account's circuits in the order they are worth keeping; a removed one is worth nothing. */
+  const ranked = sql`(SELECT p.id, p.updated_at, row_number() OVER (
+      PARTITION BY p.owner_id
+      ORDER BY p.deleted_at IS NOT NULL,
+        EXISTS (SELECT 1 FROM shares s WHERE s.project_id = p.id AND s.closed_at IS NULL) DESC,
+        p.updated_at DESC
+    ) AS place, p.deleted_at
+    FROM projects p WHERE p.owner_id IN ${free})`;
+  const staleProjects = sql`(SELECT id FROM ${ranked} WHERE updated_at < ${cutoff}
+    AND (place > ${FREE_KEPT_CIRCUITS} OR deleted_at IS NOT NULL))`;
 
   const results = await db.batch([
     db.delete(usageEvents).where(sql`user_id IN ${free} AND occurred_at < ${cutoff}`),
     db.delete(progressEvents).where(sql`learner_id IN ${free} AND occurred_at < ${cutoff}`),
-    // Circuits not saved for a week go, with every version.
+    // Circuits not saved for a week go, beyond the five kept; their versions and links go with them.
     db.delete(projectVersions).where(sql`project_id IN ${staleProjects}`),
     db.delete(projects).where(sql`id IN ${staleProjects}`),
     // Circuits still in use keep their newest version; older ones go after a week.

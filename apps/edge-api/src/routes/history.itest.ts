@@ -87,7 +87,7 @@ describe('circuits and lesson progress kept in the account, on D1 (D-146)', () =
     expect((await server.call('GET', '/v1/assignments')).body).toEqual({ assignments: [] });
   });
 
-  it('lets the 7-day rule clear a free account history, and keeps it once paid', async () => {
+  it('lets the 7-day rule clear a free account history but its five newest circuits', async () => {
     // Age everything by 8 days, as if saved a week and a day ago.
     const old = Date.now() - 8 * DAY;
     await db.run(
@@ -104,15 +104,15 @@ describe('circuits and lesson progress kept in the account, on D1 (D-146)', () =
     await runRetention(db);
     expect((await server.call('GET', '/v1/projects')).body.projects).toHaveLength(1);
 
-    // Free again: the circuits and progress go, the account stays.
+    // Free again: progress and the circuit removed by hand go, and the one there is stays (D-171).
     await db.update(users).set({ paidUntil: null }).where(eq(users.id, userId));
     const counts = await runRetention(db);
-    expect(counts.projects).toBe(2);
+    expect(counts.projects).toBe(1);
     expect(counts.progressEvents).toBe(3);
-    expect((await server.call('GET', '/v1/projects')).body.projects).toHaveLength(0);
+    expect((await server.call('GET', '/v1/projects')).body.projects).toHaveLength(1);
     expect((await server.call('GET', '/v1/me/progress')).body.lessons).toHaveLength(0);
-    expect(await db.select().from(projectVersions)).toHaveLength(0);
-    expect(await db.select().from(projects)).toHaveLength(0);
+    expect(await db.select().from(projectVersions)).toHaveLength(1);
+    expect(await db.select().from(projects)).toHaveLength(1);
     expect(await db.select().from(progressEvents)).toHaveLength(0);
     expect((await server.call('GET', '/v1/me')).status).toBe(200);
   });

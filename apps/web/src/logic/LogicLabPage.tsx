@@ -21,6 +21,7 @@ import { useLab } from '../lab/store';
 import { lessonProjects, startLesson } from '../lessons/start';
 import { PageBand } from '../shell/PageBand';
 import { useHashScroll } from '../shell/useHashScroll';
+import { ShareButton } from '../share/ShareButton';
 import { projectStore } from '../storage/projects';
 import { useMyProjects } from '../storage/useMyProjects';
 import { DevicesTab } from './DevicesTab';
@@ -703,6 +704,7 @@ function SheetTab({ projectId, onNew }: { projectId: string; onNew: () => void }
         <button type="button" className="btn btn-secondary" onClick={onNew}>
           {t('logic.newSheet')}
         </button>
+        <ShareButton projectId={projectId} className="btn btn-secondary" />
         <Link to={`/lab/${projectId}?view=sheet`} className="btn btn-secondary">
           {t('logic.openInLab')}
         </Link>

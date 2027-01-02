@@ -5,6 +5,7 @@ import { useLessonState } from '../lessons/progress';
 import { exampleContent, type ExampleId } from '../home/examples';
 import { projectStore, type ProjectRecord } from '../storage/projects';
 import type { Repair } from '@banglalab/lessons';
+import type { SharedCircuit } from '../account/share';
 import { repairContent, useRepair } from './repair';
 import { useLab } from './store';
 
@@ -21,14 +22,26 @@ const EXAMPLE_ID = 'example';
 
 /**
  * Opens the project in the URL, or an example for a visitor to run as it is
- * (D-150), or a broken circuit to mend (D-169); and closes it when the page is left.
+ * (D-150), or a broken circuit to mend (D-169), or one from someone's link
+ * (D-171); and closes it when the page is left.
  */
-export function useProject(id: string | undefined, example?: ExampleId, repair?: Repair) {
+export function useProject(
+  id: string | undefined,
+  example?: ExampleId,
+  repair?: Repair,
+  shared?: SharedCircuit,
+) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing'>('loading');
   useEffect(() => {
     let cancelled = false;
     setStatus('loading');
-    const content = example ? exampleContent(example) : repair ? repairContent(repair) : undefined;
+    const content = example
+      ? exampleContent(example)
+      : repair
+        ? repairContent(repair)
+        : shared
+          ? Promise.resolve(shared.content)
+          : undefined;
     const found: Promise<ProjectRecord | undefined> = content
       ? content.then((content) => ({
           ...content,
@@ -42,7 +55,8 @@ export function useProject(id: string | undefined, example?: ExampleId, repair?:
       .then((project) => {
         if (cancelled) return;
         if (project) {
-          useLab.getState().open(project, example !== undefined);
+          const from = shared && { code: shared.code, copy: shared.copy };
+          useLab.getState().open(project, Boolean(example ?? shared), from);
           if (repair) useRepair.getState().open(repair);
           useLessonState.getState().open(project.id, project.lesson);
           if (project.lesson) track('lesson-open', project.lesson.id);
@@ -55,7 +69,7 @@ export function useProject(id: string | undefined, example?: ExampleId, repair?:
       useLessonState.getState().close();
       useRepair.getState().close();
     };
-  }, [id, example, repair]);
+  }, [id, example, repair, shared]);
   return status;
 }
 
