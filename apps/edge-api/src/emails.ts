@@ -36,10 +36,18 @@ export function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
+/** Typed text on one line, for a subject or plain text. */
+const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+/** Where someone may write to the lab, as in the site's footer. */
+const CONTACT = 'sufyan.tech.nexus@gmail.com';
+
 interface Letter {
   /** The line an inbox shows after the subject. */
   preheader: string;
   heading: string;
+  /** Facts set out above the paragraphs, as an HTML table. */
+  table?: string;
   /** Paragraphs in Bangla, as HTML: put names in with escapeHtml. */
   body: string[];
   button?: { label: string; url: string; note: string };
@@ -87,6 +95,7 @@ function designed(origin: string, letter: Letter): string {
     </td></tr>
     <tr><td style="padding:26px 24px 8px;">
       <h1 style="margin:0 0 12px;font-size:21px;line-height:1.4;color:${COLORS.ink};">${letter.heading}</h1>
+      ${letter.table ?? ''}
       ${letter.body.map(p).join('\n      ')}
       ${button}
     </td></tr>
@@ -292,6 +301,96 @@ export function accountEmails(origin: string) {
           url,
           '',
           'আপনি না চাইলে কিছু করতে হবে না। / If you did not ask, there is nothing to do.',
+        ].join('\n'),
+      };
+    },
+
+    /** To the lab's owner: a school waits for approval (D-173). */
+    schoolAsked: (
+      to: string,
+      school: { name: string; district: string | null },
+      teacher: { name: string; email: string | null },
+    ): MailMessage => {
+      const url = `${origin}/admin/`;
+      const rows = [
+        ['বিদ্যালয়', school.name],
+        ['জেলা', school.district],
+        ['শিক্ষক', teacher.name],
+        ['ইমেইল', teacher.email],
+      ].filter((row): row is [string, string] => Boolean(row[1]));
+      const cells = rows.map(
+        ([label, value]) =>
+          `<tr><td style="padding:5px 14px 5px 0;color:${COLORS.soft};white-space:nowrap;vertical-align:top;">${label}</td><td style="padding:5px 0;font-weight:600;word-break:break-word;">${escapeHtml(value)}</td></tr>`,
+      );
+      const about =
+        'শিক্ষক তাঁর ইমেইল নিশ্চিত করেছেন। আপনি অনুমোদন দিলে তিনি ক্লাস খুলতে আর অন্য শিক্ষককে ডাকতে পারবেন। চেনা না লাগলে আগে ইমেইলে যাচাই করে নিন।';
+      return {
+        to,
+        subject: `নতুন বিদ্যালয় অনুমোদন চেয়েছে: ${oneLine(school.name)}`,
+        html: designed(origin, {
+          preheader: `${escapeHtml([school.name, school.district].filter(Boolean).join(', '))}। দেখে অনুমোদন দিন।`,
+          heading: 'নতুন বিদ্যালয় অনুমোদন চেয়েছে',
+          table: `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 14px;font-size:15px;line-height:1.5;color:${COLORS.ink};">${cells.join('')}</table>`,
+          body: [about],
+          button: {
+            label: 'দপ্তরে গিয়ে দেখুন',
+            url,
+            note: 'অনুমোদন দিতে দপ্তরের “বিদ্যালয়” ট্যাব খুলুন। বোতাম না চললে এই ঠিকানা:',
+          },
+          english: {
+            heading: 'A school is waiting for approval.',
+            body: `${escapeHtml(school.name)}, asked by ${escapeHtml(teacher.name)}. Open the lab office to look and approve.`,
+          },
+          footer: 'ল্যাবের মালিক বলে এই ইমেইল পেয়েছেন। / You get this as the lab’s owner.',
+        }),
+        text: [
+          'নতুন বিদ্যালয় অনুমোদন চেয়েছে।',
+          ...rows.map(([label, value]) => `${label}: ${oneLine(value)}`),
+          '',
+          about,
+          'অনুমোদন দিতে দপ্তরের “বিদ্যালয়” ট্যাব খুলুন:',
+          url,
+          '',
+          `A school is waiting for approval: ${oneLine(school.name)}, asked by ${oneLine(teacher.name)}. Open the lab office to look and approve.`,
+        ].join('\n'),
+      };
+    },
+
+    /** To the school's admin, once, when the owner approves it (D-173). */
+    schoolApproved: (to: string, name: string, school: string): MailMessage => {
+      const url = `${origin}/account`;
+      const steps = [
+        '“নতুন ক্লাস”-এ ক্লাসের নাম আর শ্রেণি দিন।',
+        'যে কোড আসবে সেটা বোর্ডে লিখে দিন।',
+        'আজকের পাঠ বেছে দিন। কে কোন ধাপে আছে, আপনার পাতায় দেখা যাবে।',
+      ];
+      const nothingElse = 'ছাত্রদের ইমেইল, ফোন নম্বর বা আসল নাম লাগে না, শুধু একটা ডাকনাম।';
+      const english =
+        'You can now open a class, write its code on the board and choose today’s lesson. Learners need only the code and a nickname.';
+      return {
+        to,
+        subject: 'বাংলা IoT ল্যাব: আপনার বিদ্যালয় অনুমোদন পেয়েছে / Your school is approved',
+        html: designed(origin, {
+          preheader: 'এখন ক্লাস খুলে ছাত্রদের কোড দিতে পারবেন।',
+          heading: 'আপনার বিদ্যালয় অনুমোদন পেয়েছে',
+          body: [
+            `${escapeHtml(name)}, “<strong>${escapeHtml(school)}</strong>” এখন বাংলা IoT ল্যাবে চালু। প্রথম ক্লাসটা এভাবে শুরু করুন:`,
+            steps.map((step, i) => `<strong>${'১২৩'[i]}.</strong> ${step}`).join('<br>'),
+            nothingElse,
+          ],
+          button: { label: 'ক্লাস খুলুন', url, note: 'বোতাম না চললে এই ঠিকানা খুলুন:' },
+          english: { heading: 'Your school is approved.', body: english },
+          footer: `আপনি এই বিদ্যালয়ের জন্য আবেদন না করে থাকলে আমাদের জানান: ${CONTACT} / If you did not ask for this, please tell us.`,
+        }),
+        text: [
+          `${oneLine(name)}, “${oneLine(school)}” এখন বাংলা IoT ল্যাবে চালু। প্রথম ক্লাসটা এভাবে শুরু করুন:`,
+          ...steps.map((step, i) => `${'১২৩'[i]}. ${step}`),
+          nothingElse,
+          url,
+          '',
+          `Your school is approved. ${english}`,
+          '',
+          `আপনি এই বিদ্যালয়ের জন্য আবেদন না করে থাকলে আমাদের জানান / If you did not ask for this, please tell us: ${CONTACT}`,
         ].join('\n'),
       };
     },

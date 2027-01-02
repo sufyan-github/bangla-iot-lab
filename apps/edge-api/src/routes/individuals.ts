@@ -12,6 +12,7 @@ import { isUniqueViolation } from '../db/errors';
 import { uuidv7 } from '../db/ids';
 import { consentRecords, guardianLinks, users } from '../db/schema';
 import { accountEmails } from '../emails';
+import { tellOwnersOfSchool } from '../school-mail';
 import { body } from '../validate';
 import { Email, Name, Password } from './auth';
 
@@ -214,6 +215,8 @@ export function individualRoutes() {
     if (!used) return c.json({ error: 'link-not-working' }, 404);
     await db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, used.userId));
     await audit(db, { actorId: used.userId, action: 'auth.verify-email' });
+    // Only now: a sign-up with someone else's address, or none, reaches no one (D-173).
+    await tellOwnersOfSchool(c, used.userId);
     await startSession(c, used.userId, input.keep ?? false);
     return c.json({ ok: true });
   });

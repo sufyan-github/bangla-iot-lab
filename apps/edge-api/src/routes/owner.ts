@@ -15,6 +15,7 @@ import {
   schools,
   users,
 } from '../db/schema';
+import { tellSchoolApproved } from '../school-mail';
 
 /**
  * The lab owner's panel (D-097): every school and every person, and the few
@@ -184,6 +185,10 @@ export function ownerRoutes() {
               ? { archivedAt: null, status: 'active' as const }
               : null;
     if (!change) return c.json({ error: 'bad-request' }, 400);
+    const [before] = await db
+      .select({ status: schools.status })
+      .from(schools)
+      .where(eq(schools.id, id));
     const [changed] = await db
       .update(schools)
       .set(change)
@@ -197,6 +202,10 @@ export function ownerRoutes() {
       targetType: 'school',
       targetId: id,
     });
+    // Its first approval only, not each time it is started again.
+    if (before?.status === 'pending' && change.status === 'active') {
+      await tellSchoolApproved(c, id);
+    }
     return c.json({ ok: true });
   });
 

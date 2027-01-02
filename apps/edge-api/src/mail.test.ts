@@ -50,9 +50,34 @@ describe('the designed emails (D-149)', () => {
       emails.reset('a@example.com', 'Rahim', 'T', false),
       emails.reset('g@example.com', 'তুহিন', 'T', true),
       emails.close('g@example.com', 'তুহিন', 'tuhin.07', 'T'),
+      emails.schoolAsked(
+        'o@example.com',
+        { name: 'School', district: null },
+        { name: 'Rina', email: 'r@example.com' },
+      ),
+      emails.schoolApproved('r@example.com', 'Rina', 'School'),
     ]) {
       expect(mail.html).toMatch(/^<!doctype html>/);
       expect(mail.text.length).toBeGreaterThan(40);
     }
+  });
+
+  it('keep a school’s typed name harmless, in the design and in the subject', async () => {
+    const { accountEmails } = await import('./emails');
+    const emails = accountEmails('https://lab.example');
+    const name = '<img src=x onerror=alert(1)>\r\nBcc: everyone@example.com';
+    const asked = emails.schoolAsked(
+      'o@example.com',
+      { name, district: '<b>' },
+      { name: '<i>Rina', email: 'r@example.com' },
+    );
+    const approved = emails.schoolApproved('r@example.com', '<i>Rina', name);
+    for (const mail of [asked, approved]) {
+      expect(mail.html).not.toMatch(/<img|<i>|<b>/);
+      expect(mail.subject).not.toMatch(/[\r\n]/);
+    }
+    expect(asked.html).toContain('href="https://lab.example/admin/"');
+    expect(asked.html).toContain('r@example.com');
+    expect(approved.html).toContain('href="https://lab.example/account"');
   });
 });

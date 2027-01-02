@@ -364,7 +364,8 @@ export const bn = {
   'account.tab.classes': 'ক্লাস',
   'account.tab.school': 'বিদ্যালয়',
   'account.tab.account': 'আমার অ্যাকাউন্ট',
-  'account.schoolPending': '“{name}” ল্যাবের অনুমোদনের অপেক্ষায়। অনুমোদন হলে এখানেই ক্লাস খোলা যাবে।',
+  'account.schoolPending':
+    '“{name}” ল্যাবের অনুমোদনের অপেক্ষায়। অনুমোদন হলে ইমেইলে জানানো হবে, আর এখানেই ক্লাস খোলা যাবে।',
   'account.schoolSuspended':
     '“{name}” ল্যাব আপাতত স্থগিত রেখেছে: ক্লাসে যোগ দেওয়া আর নতুন ক্লাস বা আমন্ত্রণ বন্ধ। ল্যাবের সঙ্গে যোগাযোগ করুন।',
   'account.newKeyNote': 'এটা একবারই দেখানো হবে। ছাত্রকে দিন।',
@@ -2797,7 +2798,7 @@ export const en: Record<MessageKey, string> = {
   'account.tab.school': 'School',
   'account.tab.account': 'My account',
   'account.schoolPending':
-    '“{name}” is waiting for the lab’s approval. Once approved, you can open classes here.',
+    '“{name}” is waiting for the lab’s approval. We will email you when it is approved, and you can open classes here.',
   'account.schoolSuspended':
     'The lab has suspended “{name}” for now: its classes cannot be joined, and no new classes or invitations can be made. Contact the lab.',
   'account.newKeyNote': 'This is shown only once. Give it to the learner.',

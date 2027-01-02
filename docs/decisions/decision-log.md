@@ -3752,3 +3752,19 @@ until the owner has approved each one.
 - Not done: an email to the teacher on approval, and to the owner when a
   school asks. Classes do not end by themselves. Before real schools use this,
   a lawyer should see how minors' data is handled.
+
+## D-173 — Emails about a school's approval
+
+Chosen by the owner on 3 January 2027 from samples of both.
+
+- **To the lab's owner when a school waits**, with its name, district, and the
+  teacher's name and email. It goes only after the teacher has confirmed their
+  email, so false sign-ups do not fill the owner's inbox; someone whose account
+  was there already has done that. It goes to each platform admin's own address.
+- **To the school's admin when the owner approves it**, with three steps to the
+  first class. Only the first approval: starting a suspended or closed school
+  again sends nothing. Nothing goes to an address nobody has confirmed.
+- **No approval from the email itself.** Its button opens the lab office, which
+  asks who you are.
+- An email that cannot be sent is logged and stops nothing: the school is in
+  the office, and its state on the teacher's page.

@@ -9,6 +9,7 @@ import { audit } from '../auth/session';
 import type { AppEnv } from '../context';
 import { uuidv7 } from '../db/ids';
 import { classes, schoolMemberships, schools, teacherInvites, users } from '../db/schema';
+import { tellOwnersOfSchool } from '../school-mail';
 import { body } from '../validate';
 import { Name } from './auth';
 
@@ -95,6 +96,7 @@ export function schoolRoutes() {
       ]),
     ]);
     await note(c, who.userId, schoolId, 'school.ask', 'school', schoolId);
+    await tellOwnersOfSchool(c, who.userId);
     return c.json({ schoolId }, 201);
   });
 
